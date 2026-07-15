@@ -13,6 +13,3 @@
 작업 내용 캡쳐 (optional) 😁
 
 기타
-
-/label ~feat
-/title [FEAT] 제목을 입력하세요
