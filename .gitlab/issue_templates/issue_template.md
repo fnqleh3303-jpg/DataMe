@@ -15,3 +15,4 @@
 기타
 
 /label ~feat
+/title [FEAT] 제목을 입력하세요
