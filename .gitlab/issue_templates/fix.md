@@ -14,4 +14,4 @@
 
 기타
 
-/label ~fix
+/label ~bugfix
