@@ -15,7 +15,7 @@ import iconSetting from '@/assets/icons/setting.svg'
 const navItems = [
   { label: '정보 업데이트', to: '/upload', primary: true },
   { label: '내 프로필', to: '' },
-  { label: '내 AI', to: '' },
+  { label: '내 AI', to: '/chat' },
   { label: '내 채팅', to: '' },
   { label: '내 친구', to: '' },
 ]

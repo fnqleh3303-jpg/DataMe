@@ -49,6 +49,13 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/chat',
+      name: 'chat-self',
+      // 나 자신과 대화 (내 AI 와 채팅)
+      component: () => import('@/views/ChatSelfView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/about',
       name: 'about',
       component: () => import('@/views/AboutView.vue'),

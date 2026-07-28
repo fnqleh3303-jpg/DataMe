@@ -46,6 +46,13 @@
   /* 완료된 단계 배지 (보라 → 민트, 브랜드 그라데이션과 다름) */
   --dm-gradient-step: linear-gradient(to right, #b8a6e8, #99e5c7);
 
+  /* 나 자신과 대화 화면 (Figma 238:774 / 238:974) */
+  --dm-surface-white-60: rgba(255, 255, 255, 0.6); /* 추천 질문 · 입력 필드 */
+  --dm-surface-white-65: rgba(255, 255, 255, 0.65); /* AI 말풍선 */
+  --dm-border-violet-30: rgba(184, 166, 232, 0.3); /* 사이드바 · 히스토리 카드 보더 */
+  /* 빈 상태 아이콘 원 (연보라 → 살몬) */
+  --dm-gradient-chat-icon: linear-gradient(to right, #b8a6e8, #fa948c);
+
   /* 모서리 반경 */
   --dm-radius-sm: 9.6px;
   --dm-radius-md: 12px; /* radius/12 */
