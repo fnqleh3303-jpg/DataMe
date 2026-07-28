@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <g transform="translate(3 6)"><path d="M0 1H18C17.0681 1 16.6022 1 16.2346 1.15224C15.7446 1.35523 15.3552 1.74458 15.1522 2.23463C15 2.60218 15 3.06812 15 4V10C15 11.8856 15 12.8284 14.4142 13.4142C13.8284 14 12.8856 14 11 14H7C5.11438 14 4.17157 14 3.58579 13.4142C3 12.8284 3 11.8856 3 10V4C3 3.06812 3 2.60218 2.84776 2.23463C2.64477 1.74458 2.25542 1.35523 1.76537 1.15224C1.39782 1 0.931883 1 0 1Z" stroke="#6F658B" stroke-width="2" stroke-linecap="round"/></g>
+  <g transform="translate(9 16) rotate(-90)"><path d="M1 1H4" stroke="#6F658B" stroke-width="2" stroke-linecap="round"/></g>
+  <g transform="translate(13 16) rotate(-90)"><path d="M1 1H4" stroke="#6F658B" stroke-width="2" stroke-linecap="round"/></g>
+  <g transform="translate(14.932 2) scale(-1 1)"><path d="M4.86371 1.37059C4.74976 1.26427 4.49867 1.17033 4.14938 1.10332C3.80009 1.03632 3.37212 1 2.93186 1C2.49159 1 2.06362 1.03632 1.71433 1.10332C1.36504 1.17033 1.11395 1.26427 1 1.37059" stroke="#6F658B" stroke-width="2" stroke-linecap="round"/></g>
+</svg>

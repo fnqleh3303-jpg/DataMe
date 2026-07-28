@@ -35,6 +35,15 @@
   --dm-kakao: #fee500;
   --dm-naver: #03c75a;
 
+  /* 채팅 업로드 · 분석 진행 중 화면 (Figma 219:614 / 224:641) */
+  --dm-surface-white-50: rgba(255, 255, 255, 0.5); /* 파일 카드 · 드롭존 */
+  --dm-surface-violet-12: rgba(184, 166, 232, 0.12); /* 분석 범위 카드 */
+  --dm-surface-violet-14: rgba(184, 166, 232, 0.14); /* 진행 중 안내 박스 */
+  --dm-border-violet-35: rgba(184, 166, 232, 0.35); /* 파일 카드 보더 */
+  --dm-border-violet-60: rgba(184, 166, 232, 0.6); /* 드롭존 점선 보더 */
+  /* 완료된 단계 배지 (보라 → 민트, 브랜드 그라데이션과 다름) */
+  --dm-gradient-step: linear-gradient(to right, #b8a6e8, #99e5c7);
+
   /* 모서리 반경 */
   --dm-radius-sm: 9.6px;
   --dm-radius-md: 12px; /* radius/12 */

@@ -28,6 +28,27 @@ const router = createRouter({
       component: () => import('@/views/RegisterView.vue'),
     },
     {
+      path: '/upload',
+      name: 'chat-upload',
+      // 채팅 데이터 업로드 화면
+      component: () => import('@/views/ChatUploadView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/analyzing',
+      name: 'analyzing',
+      // 분석 진행 중 화면
+      component: () => import('@/views/AnalyzingView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/analysis-done',
+      name: 'analysis-done',
+      // 분석 완료 화면
+      component: () => import('@/views/AnalysisDoneView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/about',
       name: 'about',
       component: () => import('@/views/AboutView.vue'),
