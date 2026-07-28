@@ -1,0 +1,131 @@
+<!--
+  AppHeader = 로그인 후 서비스 화면이 공유하는 상단 헤더
+  Figma: 219:615 (Top Nav) — AppLayout 안에서만 쓰인다.
+
+  메뉴를 추가/수정할 때는 아래 navItems 배열만 고치면 된다.
+  아직 만들지 않은 페이지는 to 를 비워두면 링크가 아닌 텍스트로 표시된다.
+-->
+<script setup>
+import { RouterLink } from 'vue-router'
+import iconSearch from '@/assets/icons/search.svg'
+import iconBell from '@/assets/icons/bell.svg'
+import iconSetting from '@/assets/icons/setting.svg'
+
+// 메뉴 목록 (to: 라우터 경로 / 없으면 준비중 메뉴, primary: 그라데이션 강조)
+const navItems = [
+  { label: '정보 업데이트', to: '/upload', primary: true },
+  { label: '내 프로필', to: '' },
+  { label: '내 AI', to: '' },
+  { label: '내 채팅', to: '' },
+  { label: '내 친구', to: '' },
+]
+</script>
+
+<template>
+  <header class="header">
+    <RouterLink to="/" class="logo">DataMe</RouterLink>
+
+    <div class="menu">
+      <template v-for="item in navItems" :key="item.label">
+        <RouterLink
+          v-if="item.to"
+          :to="item.to"
+          class="nav-item"
+          :class="{ primary: item.primary }"
+        >
+          {{ item.label }}
+        </RouterLink>
+        <span v-else class="nav-item">{{ item.label }}</span>
+      </template>
+
+      <button type="button" class="icon-btn" aria-label="검색">
+        <img :src="iconSearch" alt="" width="24" height="24" />
+      </button>
+
+      <button type="button" class="icon-btn" aria-label="알림">
+        <img :src="iconBell" alt="" width="24" height="24" />
+      </button>
+
+      <!-- 설정만 다른 메뉴처럼 좌우 여백을 갖는다 (디자인 그대로) -->
+      <button type="button" class="icon-btn boxed" aria-label="설정">
+        <img :src="iconSetting" alt="" width="24" height="24" />
+      </button>
+    </div>
+  </header>
+</template>
+
+<style scoped>
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  height: 100px;
+  padding: 14px 40px;
+  background: var(--dm-bg);
+  border-bottom: 1px solid var(--dm-border-violet-40);
+}
+
+.logo {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-item {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+.nav-item:not(.primary):hover {
+  color: var(--dm-brand-purple);
+}
+
+/* 현재 위치를 나타내는 강조 메뉴 */
+.nav-item.primary {
+  background: var(--dm-gradient-brand);
+  color: #fff;
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.icon-btn.boxed {
+  padding: 8px 14px;
+}
+.icon-btn:hover {
+  opacity: 0.65;
+}
+.icon-btn img {
+  display: block;
+}
+
+@media (max-width: 1100px) {
+  .header {
+    padding: 14px 20px;
+  }
+  /* 좁은 화면에서는 메뉴 글자를 접고 아이콘만 남긴다 */
+  .nav-item:not(.primary) {
+    display: none;
+  }
+}
+</style>

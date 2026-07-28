@@ -259,7 +259,9 @@ const chatMessages = [
   border-radius: var(--dm-radius-22);
   background: var(--dm-white-62);
   /* 드롭섀도우 + inside stroke */
-  box-shadow: var(--dm-shadow-card), inset 0 0 0 1px var(--dm-white-90);
+  box-shadow:
+    var(--dm-shadow-card),
+    inset 0 0 0 1px var(--dm-white-90);
   backdrop-filter: blur(8px);
 }
 .card-progress {
