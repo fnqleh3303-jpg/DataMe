@@ -1,0 +1,268 @@
+<!--
+  로그인 페이지
+  Figma: 206:599 "1-2. 로그인 (Relationship Prism)" / 컬럼 206:604 (600 x 776)
+  헤더·푸터는 DefaultLayout 이 담당한다 (회원가입 화면과 동일).
+-->
+<script setup>
+import { ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import FormField from '@/components/common/FormField.vue'
+import BaseButton from '@/components/common/BaseButton.vue'
+import BaseCheckbox from '@/components/common/BaseCheckbox.vue'
+import kakaoIcon from '@/assets/icons/kakao.svg'
+import naverIcon from '@/assets/icons/naver.svg'
+import googleIcon from '@/assets/icons/google.svg'
+
+const form = ref({
+  userId: '',
+  password: '',
+})
+const autoLogin = ref(false)
+// 소셜 로그인 클릭 시 어떤 제공자를 눌렀는지 보관 (API 연결 전 임시)
+const pendingProvider = ref(null)
+
+// Figma 206:648 — 소셜 로그인 3종
+const socials = [
+  { key: 'kakao', label: '카카오로 계속하기', icon: kakaoIcon },
+  { key: 'naver', label: '네이버로 계속하기', icon: naverIcon },
+  { key: 'google', label: 'Google로 계속하기', icon: googleIcon },
+]
+
+function submit() {
+  // TODO: 백엔드 로그인 API 연결 (api/auth.js)
+}
+
+function loginWith(provider) {
+  pendingProvider.value = provider
+  // TODO: 소셜 로그인(OAuth) 연결 — provider: 'kakao' | 'naver' | 'google'
+}
+</script>
+
+<template>
+  <div class="page">
+    <div class="column">
+      <h1 class="title">로그인</h1>
+
+      <FormField
+        v-model="form.userId"
+        class="field-first"
+        size="lg"
+        label="아이디"
+        placeholder="아이디를 입력하세요"
+      />
+
+      <FormField
+        v-model="form.password"
+        class="field-gap"
+        size="lg"
+        label="비밀번호"
+        type="password"
+        placeholder="비밀번호를 입력하세요"
+      />
+
+      <!-- 자동 로그인 / 찾기 (206:619) -->
+      <div class="opt-row">
+        <BaseCheckbox v-model="autoLogin">자동 로그인</BaseCheckbox>
+        <div class="find-row">
+          <RouterLink to="/find-id" class="find-link">아이디 찾기</RouterLink>
+          <span class="find-sep">|</span>
+          <RouterLink to="/find-password" class="find-link">비밀번호 찾기</RouterLink>
+        </div>
+      </div>
+
+      <BaseButton class="login-btn" variant="gradient" size="lg" block @click="submit">
+        로그인
+      </BaseButton>
+
+      <!-- 또는 (206:633) -->
+      <div class="div-row">
+        <span class="div-line" />
+        <span class="div-text">또는</span>
+        <span class="div-line" />
+      </div>
+
+      <!-- 소셜 로그인 (206:648) -->
+      <div class="socials">
+        <button
+          v-for="s in socials"
+          :key="s.key"
+          type="button"
+          class="social"
+          :class="s.key"
+          :aria-label="s.label"
+          @click="loginWith(s.key)"
+        >
+          <img :src="s.icon" alt="" class="social-icon" width="27" height="27" />
+        </button>
+      </div>
+
+      <!-- 회원가입 안내 (206:665) -->
+      <div class="signup-row">
+        <span class="signup-text">아직 계정이 없으신가요?</span>
+        <RouterLink to="/register" class="signup-link">회원가입</RouterLink>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* Figma 206:603 — 화면 가운데 정렬 */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Figma 206:604 Column — 폭 600px */
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 600px;
+  max-width: 100%;
+}
+
+/* 206:605 = 48px 스페이서 */
+.title {
+  margin-top: 48px;
+  width: 100%;
+  font-size: 33px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+  text-align: center;
+}
+
+/* 206:607(6px) + 206:608(48px) = 54px */
+.field-first {
+  margin-top: 54px;
+}
+/* 206:613 / 206:618 = 24px */
+.field-gap {
+  margin-top: 24px;
+}
+
+/* 206:619 OptRow */
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  width: 100%;
+}
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  line-height: var(--dm-lh-tight);
+  white-space: nowrap;
+}
+.find-link {
+  color: var(--dm-text-muted);
+}
+.find-sep {
+  color: var(--dm-divider-text);
+}
+
+/* 206:629 = 36px */
+.login-btn {
+  margin-top: 36px;
+}
+
+/* 206:633 DivRow — 206:632 = 42px */
+.div-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 42px;
+  width: 100%;
+}
+.div-line {
+  flex: 1 0 0;
+  min-width: 0;
+  height: 1.5px;
+  background: var(--dm-divider-violet-16);
+}
+.div-text {
+  font-size: 18px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+  white-space: nowrap;
+}
+
+/*
+  206:648 소셜 (206:637 36px + 206:644 15px = 51px)
+  Figma 는 절대 좌표(x 169.5 / 265.5 / 361.5, 간격 28.5)로 배치돼 있는데,
+  가운데 정렬 + gap 28.5 로 옮겼다. (차이 1.5px 이내)
+*/
+.socials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28.5px;
+  margin-top: 51px;
+  height: 75px;
+  width: 100%;
+}
+.social {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 67.5px;
+  height: 67.5px;
+  border: none;
+  border-radius: 18px;
+  cursor: pointer;
+}
+.social.kakao {
+  background: var(--dm-kakao);
+}
+.social.naver {
+  background: var(--dm-naver);
+}
+.social.google {
+  background: var(--dm-surface-white-55);
+  border: 1.5px solid var(--dm-border-violet-45);
+}
+.social-icon {
+  display: block;
+  width: 27px;
+  height: 27px;
+}
+
+/* 206:665 SignupRow — 206:664 = 60px */
+.signup-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 60px;
+  width: 100%;
+  font-size: 19.5px;
+  line-height: var(--dm-lh-tight);
+  white-space: nowrap;
+}
+.signup-text {
+  color: var(--dm-text-muted);
+}
+.signup-link {
+  font-weight: 500;
+  color: var(--dm-text-heading);
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .column {
+    padding: 0 20px;
+  }
+  .opt-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+}
+</style>

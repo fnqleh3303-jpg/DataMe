@@ -1,23 +1,35 @@
 // ────────────────────────────────────────────────────────────
 // 라우터 = "길 안내판"
 // 어떤 주소(path)로 들어오면 어떤 페이지(view)를 보여줄지 연결한다.
+// meta.layout 으로 페이지별 레이아웃을 지정한다. (App.vue 가 읽음)
 // ────────────────────────────────────────────────────────────
 
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '@/views/HomeView.vue'
+import MainView from '@/views/MainView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: HomeView,
+      name: 'main',
+      component: MainView,
+      meta: { layout: 'landing' },
+    },
+    {
+      path: '/login',
+      name: 'login',
+      // lazy-load: 이 페이지는 실제로 방문할 때만 불러온다 (초기 로딩 가벼워짐)
+      component: () => import('@/views/LoginView.vue'),
+    },
+    {
+      path: '/register',
+      name: 'register',
+      component: () => import('@/views/RegisterView.vue'),
     },
     {
       path: '/about',
       name: 'about',
-      // lazy-load: 이 페이지는 실제로 방문할 때만 불러온다 (초기 로딩 가벼워짐)
       component: () => import('@/views/AboutView.vue'),
     },
   ],
