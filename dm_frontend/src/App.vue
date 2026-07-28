@@ -1,14 +1,27 @@
 <!--
-  App.vue = "건물 전체(최상위 껍데기)"
-  공통 레이아웃으로 감싸고, 그 안에 현재 주소에 맞는 페이지(RouterView)를 그린다.
+  App.vue = 최상위 껍데기
+  라우트의 meta.layout 값에 따라 레이아웃을 골라 씌운다.
+    meta: { layout: 'landing' } → LandingLayout
+    (지정 없음)                  → DefaultLayout
 -->
 <script setup>
-import { RouterView } from 'vue-router'
+import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import LandingLayout from '@/layouts/LandingLayout.vue'
+
+const route = useRoute()
+
+const layouts = {
+  default: DefaultLayout,
+  landing: LandingLayout,
+}
+
+const layout = computed(() => layouts[route.meta.layout] ?? DefaultLayout)
 </script>
 
 <template>
-  <DefaultLayout>
+  <component :is="layout">
     <RouterView />
-  </DefaultLayout>
+  </component>
 </template>

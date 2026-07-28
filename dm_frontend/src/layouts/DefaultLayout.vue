@@ -1,28 +1,25 @@
 <!--
-  DefaultLayout = "공통 인테리어"
-  어느 페이지를 가도 똑같이 보이는 부분(상단 헤더 / 하단 푸터)을 담는다.
-  가운데 <slot /> 자리에 각 페이지(views)의 내용이 끼워진다.
+  DefaultLayout = 앱 화면(회원가입 등)이 공유하는 뼈대
+  Figma: 206:744 (Header) + 공용 SiteFooter
 -->
 <script setup>
 import { RouterLink } from 'vue-router'
+import SiteFooter from '@/components/common/SiteFooter.vue'
 </script>
 
 <template>
   <div class="layout">
+    <!-- Header (Figma 206:744) -->
     <header class="header">
-      <RouterLink to="/" class="logo">DM</RouterLink>
-      <nav class="nav">
-        <RouterLink to="/">Home</RouterLink>
-        <RouterLink to="/about">About</RouterLink>
-      </nav>
+      <RouterLink to="/" class="brand">DataMe</RouterLink>
+      <RouterLink to="/login" class="header-link">로그인</RouterLink>
     </header>
 
-    <!-- 페이지 내용이 여기 들어온다 -->
     <main class="content">
       <slot />
     </main>
 
-    <footer class="footer">© 2026 DM</footer>
+    <SiteFooter />
   </div>
 </template>
 
@@ -31,32 +28,41 @@ import { RouterLink } from 'vue-router'
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background: var(--dm-bg);
 }
+
 .header {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 1rem 2rem;
-  border-bottom: 1px solid var(--color-border);
+  justify-content: space-between;
+  height: 100px;
+  padding: 20px 88px;
+  background: var(--dm-bg);
+  border: 1px solid var(--dm-border-violet-40);
+  white-space: nowrap;
 }
-.logo {
-  font-weight: bold;
+.brand {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
 }
-.nav {
-  display: flex;
-  gap: 1rem;
+.header-link {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
 }
+
 .content {
   flex: 1;
-  padding: 2rem;
-  max-width: 1024px;
-  margin: 0 auto;
-  width: 100%;
+  display: flex;
+  flex-direction: column;
 }
-.footer {
-  padding: 1rem 2rem;
-  border-top: 1px solid var(--color-border);
-  font-size: 0.85rem;
-  text-align: center;
+
+@media (max-width: 1200px) {
+  .header {
+    padding: 20px 32px;
+  }
 }
 </style>

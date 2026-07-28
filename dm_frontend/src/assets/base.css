@@ -1,53 +1,99 @@
-/* color palette from <https://github.com/vuejs/theme> */
+/* ────────────────────────────────────────────────────────────
+   디자인 토큰 (Figma: DataMe — Full App)
+   Figma Variables / 색상 스타일을 CSS 변수로 옮겨둔 것.
+   컴포넌트에서는 hex 를 직접 쓰지 말고 여기 변수를 참조한다.
+   ──────────────────────────────────────────────────────────── */
 :root {
-  --vt-c-white: #ffffff;
-  --vt-c-white-soft: #f8f8f8;
-  --vt-c-white-mute: #f2f2f2;
+  /* 폰트 */
+  --dm-font-kr: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* 디자인상 Inter 지정 구간. 한글은 Inter 에 글리프가 없어 Noto Sans KR 로 폴백 */
+  --dm-font-en: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  --vt-c-black: #181818;
-  --vt-c-black-soft: #222222;
-  --vt-c-black-mute: #282828;
+  /* 페이지 배경 */
+  --dm-bg: #fbf7f0; /* 회원가입 등 앱 화면 */
+  --dm-bg-landing: #faf7f2; /* 랜딩 (White Merino) */
 
-  --vt-c-indigo: #2c3e50;
+  /* 텍스트 */
+  --dm-text-heading: #2f254a;
+  --dm-text-muted: #6f658b;
+  --dm-text-placeholder: rgba(111, 101, 139, 0.6);
 
-  --vt-c-divider-light-1: rgba(60, 60, 60, 0.29);
-  --vt-c-divider-light-2: rgba(60, 60, 60, 0.12);
-  --vt-c-divider-dark-1: rgba(84, 84, 84, 0.65);
-  --vt-c-divider-dark-2: rgba(84, 84, 84, 0.48);
+  /* 표면 / 테두리 */
+  --dm-surface-white-55: rgba(255, 255, 255, 0.55); /* White 55% */
+  --dm-border-violet-40: rgba(184, 166, 232, 0.4); /* 헤더 보더 */
+  --dm-border-violet-45: rgba(184, 166, 232, 0.45); /* 인풋 보더 */
 
-  --vt-c-text-light-1: var(--vt-c-indigo);
-  --vt-c-text-light-2: rgba(60, 60, 60, 0.66);
-  --vt-c-text-dark-1: var(--vt-c-white);
-  --vt-c-text-dark-2: rgba(235, 235, 235, 0.64);
+  /* 브랜드 그라데이션 (버튼) */
+  --dm-brand-purple: #6b4da6;
+  --dm-gradient-brand: linear-gradient(to right, #6b4da6, #fa948c);
+
+  /* 로그인 화면 (Figma 206:599) */
+  --dm-checkbox-bg: rgba(184, 166, 232, 0.18);
+  --dm-checkbox-border: rgba(107, 77, 166, 0.6);
+  --dm-divider-violet-16: rgba(184, 166, 232, 0.16); /* "또는" 구분선 */
+  --dm-divider-text: #d9d9d9; /* 링크 사이 | 색 */
+  --dm-kakao: #fee500;
+  --dm-naver: #03c75a;
+
+  /* 모서리 반경 */
+  --dm-radius-sm: 9.6px;
+  --dm-radius-md: 12px; /* radius/12 */
+  --dm-radius-lg: 14.4px;
+
+  /* 랜딩 확장 팔레트 (Figma Variables) */
+  --dm-violet-15: #241f2e; /* color/violet/15 */
+  --dm-violet-24: #3a3545; /* color/violet/24 */
+  --dm-violet-30: #4a4457; /* color/violet/30 */
+  --dm-violet-18-14: rgba(42, 39, 51, 0.14); /* color/violet/18 14% */
+  --dm-grey-57: #8d879c; /* color/grey/57 */
+  --dm-blue-74: #a08bf0; /* color/blue/74 */
+  --dm-blue-63-30: rgba(124, 102, 217, 0.3); /* color/blue/63 30% */
+  --dm-blue-63-35: rgba(124, 102, 217, 0.35); /* color/blue/63 35% */
+  --dm-blue-81-22: rgba(185, 167, 245, 0.22); /* color/blue/81 22% */
+  --dm-spring-green-77: #9fe8d2; /* color/spring green/77 */
+  --dm-spring-green-77-30: rgba(159, 232, 210, 0.3); /* color/spring green/77 30% */
+  --dm-red-82-25: rgba(255, 180, 163, 0.25); /* color/red/82 25% */
+  --dm-white-62: rgba(255, 255, 255, 0.62);
+  --dm-white-70: rgba(255, 255, 255, 0.7);
+  --dm-white-75: rgba(255, 255, 255, 0.75);
+  --dm-white-85: rgba(255, 255, 255, 0.85);
+  --dm-white-90: rgba(255, 255, 255, 0.9);
+
+  /* 랜딩 그라데이션 / 그림자 */
+  --dm-gradient-blue: linear-gradient(120.54deg, #a08bf0 0%, #7c66d9 100%);
+  --dm-gradient-avatar: linear-gradient(135deg, #a08bf0 0%, #9fe8d2 100%);
+  --dm-shadow-card: 0 24px 60px 0 rgba(124, 102, 217, 0.16);
+  --dm-radius-pill: 999px;
+  --dm-radius-16: 16px;
+  --dm-radius-22: 22px;
+
+  /* 푸터 팔레트 (Figma Variables) */
+  --dm-violet-18: #2a2733; /* color/violet/18 */
+  --dm-violet-18-8: rgba(42, 39, 51, 0.08); /* color/violet/18 8% */
+  --dm-violet-62: #9a92ab; /* color/violet/62 */
+  --dm-grey-43: #6b6577; /* color/grey/43 */
+  --dm-blue-63: #7c66d9; /* color/blue/63 */
+  --dm-blue-81-25: rgba(185, 167, 245, 0.25); /* color/blue/81 25% */
+  --dm-spring-green-40: #2f9e7f; /* color/spring green/40 */
+  --dm-spring-green-77-35: rgba(159, 232, 210, 0.35); /* color/spring green/77 35% */
+  --dm-red-62: #e0705c; /* color/red/62 */
+  --dm-red-82-30: rgba(255, 180, 163, 0.3); /* color/red/82 30% */
+
+  /* 레이아웃 */
+  --dm-container-max: 1400px; /* width/1400 */
+  --dm-line-height-relaxed: 22.4px; /* line height/22_4 */
+  /* Figma 텍스트 박스는 폰트 크기의 약 1.2배 높이. 전역 1.6 을 덮어쓸 때 사용 */
+  --dm-lh-tight: 1.2;
 }
 
-/* semantic color variables for this project */
+/* 프로젝트 공통 의미 변수 (위 토큰을 가리킴) */
 :root {
-  --color-background: var(--vt-c-white);
-  --color-background-soft: var(--vt-c-white-soft);
-  --color-background-mute: var(--vt-c-white-mute);
-
-  --color-border: var(--vt-c-divider-light-2);
-  --color-border-hover: var(--vt-c-divider-light-1);
-
-  --color-heading: var(--vt-c-text-light-1);
-  --color-text: var(--vt-c-text-light-1);
-
-  --section-gap: 160px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: var(--vt-c-black);
-    --color-background-soft: var(--vt-c-black-soft);
-    --color-background-mute: var(--vt-c-black-mute);
-
-    --color-border: var(--vt-c-divider-dark-2);
-    --color-border-hover: var(--vt-c-divider-dark-1);
-
-    --color-heading: var(--vt-c-text-dark-1);
-    --color-text: var(--vt-c-text-dark-2);
-  }
+  --color-background: var(--dm-bg);
+  --color-border: var(--dm-border-violet-45);
+  --color-border-hover: var(--dm-border-violet-40);
+  --color-heading: var(--dm-text-heading);
+  --color-text: var(--dm-text-heading);
+  --color-text-muted: var(--dm-text-muted);
 }
 
 *,
@@ -62,23 +108,8 @@ body {
   min-height: 100vh;
   color: var(--color-text);
   background: var(--color-background);
-  transition:
-    color 0.5s,
-    background-color 0.5s;
   line-height: 1.6;
-  font-family:
-    Inter,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    'Fira Sans',
-    'Droid Sans',
-    'Helvetica Neue',
-    sans-serif;
+  font-family: var(--dm-font-kr);
   font-size: 15px;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
