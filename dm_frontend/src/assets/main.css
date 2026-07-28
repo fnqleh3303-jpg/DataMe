@@ -1,0 +1,18 @@
+@import './base.css';
+
+/* 전역 기본 스타일 (레이아웃은 각 컴포넌트에서 담당) */
+#app {
+  font-weight: normal;
+}
+
+a {
+  text-decoration: none;
+  color: hsla(160, 100%, 37%, 1);
+  transition: 0.4s;
+}
+
+@media (hover: hover) {
+  a:hover {
+    color: hsla(160, 100%, 45%, 1);
+  }
+}
