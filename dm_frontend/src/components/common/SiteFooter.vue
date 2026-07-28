@@ -43,35 +43,33 @@ const principles = [
 <style scoped>
 .footer {
   position: relative;
-  padding: 37px 260px 44px;
+  padding: 36px 64px 44px;
   background: var(--dm-surface-white-55);
   border-top: 1px solid var(--dm-violet-18-8);
-  backdrop-filter: blur(5px);
-  font-family: var(--dm-font-en);
+  backdrop-filter: blur(10px);
+  font-family: inherit;
 }
 .footer-container {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
   max-width: var(--dm-container-max);
   width: 100%;
+  margin: 0 auto;
 }
 .footer-title {
-  font-size: 12.1px;
+  font-size: 13px;
+  font-weight: 600;
   line-height: var(--dm-lh-tight);
   color: var(--dm-violet-62);
+  margin-bottom: 22px;
 }
 
 .principles {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 48px;
 }
 .principle {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  flex: 1;
 }
 .principle-icon {
   display: flex;
@@ -81,6 +79,7 @@ const principles = [
   height: 36px;
   border-radius: var(--dm-radius-md);
   font-size: 16px;
+  margin-bottom: 12px;
 }
 .principle-icon.blue {
   background: var(--dm-blue-81-25);
@@ -95,24 +94,25 @@ const principles = [
   color: var(--dm-red-62);
 }
 .principle-name {
-  padding-top: 6px;
-  font-size: 13.9px;
+  font-size: 15px;
+  font-weight: 700;
   line-height: var(--dm-lh-tight);
   color: var(--dm-violet-18);
+  margin-bottom: 6px;
 }
 .principle-desc {
-  font-size: 13.1px;
-  line-height: var(--dm-line-height-relaxed);
+  font-size: 14px;
+  line-height: 1.6;
   color: var(--dm-grey-43);
 }
 
-/* 좁은 화면 대응 (Figma 는 1920px 고정 폭 기준) */
-@media (max-width: 1200px) {
+/* 좁은 화면 대응 */
+@media (max-width: 900px) {
   .footer {
-    padding: 37px 32px 44px;
+    padding: 36px 32px 44px;
   }
   .principles {
-    flex-direction: column;
+    grid-template-columns: 1fr;
     gap: 24px;
   }
 }
