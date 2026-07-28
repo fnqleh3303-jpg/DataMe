@@ -22,8 +22,7 @@ const result = {
 const router = useRouter()
 
 function openResult() {
-  // TODO: 프로필 화면(5-1. 내 프로필)이 만들어지면 그곳으로 이동
-  router.push('/upload')
+  router.push('/analysis-review')
 }
 </script>
 
