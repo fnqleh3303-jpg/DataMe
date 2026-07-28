@@ -49,6 +49,13 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/analysis-review',
+      name: 'analysis-review',
+      // 채팅 분석 → 사용자 검토 화면
+      component: () => import('@/views/AnalysisReviewView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/about',
       name: 'about',
       component: () => import('@/views/AboutView.vue'),
