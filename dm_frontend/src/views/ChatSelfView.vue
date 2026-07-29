@@ -25,7 +25,13 @@ const histories = ref([
     date: '7월 20일',
     summary: '친구 관계에서 분위기를 살피고 대화를 이어가는 역할을 분석했어요.',
     messages: [
-      { id: 11, role: 'user', text: '친구들 관계에서 나는 주로 어떤 포지션이야?', time: '오후 9:12', date: '7월 20일 (월)' },
+      {
+        id: 11,
+        role: 'user',
+        text: '친구들 관계에서 나는 주로 어떤 포지션이야?',
+        time: '오후 9:12',
+        date: '7월 20일 (월)',
+      },
       {
         id: 12,
         role: 'ai',
@@ -34,7 +40,13 @@ const histories = ref([
         date: '7월 20일 (월)',
         feedback: null,
       },
-      { id: 13, role: 'user', text: '왜 그렇게 생각했자?', time: '오후 9:13', date: '7월 20일 (월)' },
+      {
+        id: 13,
+        role: 'user',
+        text: '왜 그렇게 생각했자?',
+        time: '오후 9:13',
+        date: '7월 20일 (월)',
+      },
       {
         id: 14,
         role: 'ai',
@@ -51,7 +63,13 @@ const histories = ref([
     date: '7월 18일',
     summary: '최근 질문이 늘어난 이유와 관계별 말투 변화를 살펴봤어요.',
     messages: [
-      { id: 21, role: 'user', text: '최근 내 말투가 달라졌을까?', time: '오후 3:41', date: '7월 18일 (토)' },
+      {
+        id: 21,
+        role: 'user',
+        text: '최근 내 말투가 달라졌을까?',
+        time: '오후 3:41',
+        date: '7월 18일 (토)',
+      },
       {
         id: 22,
         role: 'ai',
@@ -68,7 +86,13 @@ const histories = ref([
     date: '7월 12일',
     summary: '특정 상대에게 설명이 길어지는 대화 패턴을 확인했어요.',
     messages: [
-      { id: 31, role: 'user', text: '나는 왜 이 사람에게만 설명이 길어질까?', time: '오전 11:05', date: '7월 12일 (일)' },
+      {
+        id: 31,
+        role: 'user',
+        text: '나는 왜 이 사람에게만 설명이 길어질까?',
+        time: '오전 11:05',
+        date: '7월 12일 (일)',
+      },
       {
         id: 32,
         role: 'ai',

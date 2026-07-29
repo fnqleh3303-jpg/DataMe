@@ -19,7 +19,6 @@ const navItems = [
   // 친구 → 팔로우 기능으로 바뀌어 이름만 갈았다 (경로는 그대로 /friends)
   { label: '팔로우', to: '/friends' },
   { label: '내 채팅', to: '/messages' },
-  { label: '내 친구', to: '' },
 ]
 
 // 지금 보고 있는 페이지의 메뉴를 그라데이션으로 강조한다
