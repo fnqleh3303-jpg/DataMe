@@ -26,8 +26,20 @@ const receivedChats = ref([
     unread: 2,
     lastAt: '1시간 전',
     messages: [
-      { id: 11, from: 'them', text: '안녕! 너에 대해 궁금해서 왔어.', time: '오후 8:02', date: '7월 28일 (화)' },
-      { id: 12, from: 'mine', text: '어서 와! 뭐든 물어봐 ㅎㅎ', time: '오후 8:02', date: '7월 28일 (화)' },
+      {
+        id: 11,
+        from: 'them',
+        text: '안녕! 너에 대해 궁금해서 왔어.',
+        time: '오후 8:02',
+        date: '7월 28일 (화)',
+      },
+      {
+        id: 12,
+        from: 'mine',
+        text: '어서 와! 뭐든 물어봐 ㅎㅎ',
+        time: '오후 8:02',
+        date: '7월 28일 (화)',
+      },
     ],
   },
   {
@@ -37,12 +49,48 @@ const receivedChats = ref([
     lastAt: '15시간 전',
     // Figma 240:952 의 대화 그대로 (이틀에 걸친 대화 — 날짜 구분선 확인용)
     messages: [
-      { id: 21, from: 'them', text: '안녕하세요! 저는 민서에요. 당신에 대해 궁금한 게 있어서 왔어요.', time: '오후 7:12', date: '7월 27일 (월)' },
-      { id: 22, from: 'mine', text: '안녕 민서! 반가워. 뭐가 궁금해?', time: '오후 7:12', date: '7월 27일 (월)' },
-      { id: 23, from: 'them', text: '친구들 사이에서는 어떤 편이야? 되게 활발할 것 같아.', time: '오후 7:13', date: '7월 27일 (월)' },
-      { id: 24, from: 'mine', text: '뭐 오글거리게 그런걸 물어보고 그래? 친구들이 맨날 나를 갈궈서 힘들어..', time: '오후 6:40', date: '7월 28일 (화)' },
-      { id: 25, from: 'them', text: '오 ㅋㅋ. 1대1로 얘기할 때는 어때?', time: '오후 6:41', date: '7월 28일 (화)' },
-      { id: 26, from: 'mine', text: '1대1일때는 좀 덜 놀리는거 같아.', time: '오후 6:41', date: '7월 28일 (화)' },
+      {
+        id: 21,
+        from: 'them',
+        text: '안녕하세요! 저는 민서에요. 당신에 대해 궁금한 게 있어서 왔어요.',
+        time: '오후 7:12',
+        date: '7월 27일 (월)',
+      },
+      {
+        id: 22,
+        from: 'mine',
+        text: '안녕 민서! 반가워. 뭐가 궁금해?',
+        time: '오후 7:12',
+        date: '7월 27일 (월)',
+      },
+      {
+        id: 23,
+        from: 'them',
+        text: '친구들 사이에서는 어떤 편이야? 되게 활발할 것 같아.',
+        time: '오후 7:13',
+        date: '7월 27일 (월)',
+      },
+      {
+        id: 24,
+        from: 'mine',
+        text: '뭐 오글거리게 그런걸 물어보고 그래? 친구들이 맨날 나를 갈궈서 힘들어..',
+        time: '오후 6:40',
+        date: '7월 28일 (화)',
+      },
+      {
+        id: 25,
+        from: 'them',
+        text: '오 ㅋㅋ. 1대1로 얘기할 때는 어때?',
+        time: '오후 6:41',
+        date: '7월 28일 (화)',
+      },
+      {
+        id: 26,
+        from: 'mine',
+        text: '1대1일때는 좀 덜 놀리는거 같아.',
+        time: '오후 6:41',
+        date: '7월 28일 (화)',
+      },
     ],
   },
   {
@@ -51,8 +99,20 @@ const receivedChats = ref([
     unread: 0,
     lastAt: '12시간 전',
     messages: [
-      { id: 31, from: 'them', text: '요즘 뭐하고 지내?', time: '오전 10:20', date: '7월 28일 (화)' },
-      { id: 32, from: 'mine', text: '요즘 프로젝트 하느라 바빠 ㅋㅋ 너는?', time: '오전 10:21', date: '7월 28일 (화)' },
+      {
+        id: 31,
+        from: 'them',
+        text: '요즘 뭐하고 지내?',
+        time: '오전 10:20',
+        date: '7월 28일 (화)',
+      },
+      {
+        id: 32,
+        from: 'mine',
+        text: '요즘 프로젝트 하느라 바빠 ㅋㅋ 너는?',
+        time: '오전 10:21',
+        date: '7월 28일 (화)',
+      },
     ],
   },
 ])
@@ -65,8 +125,20 @@ const sentChats = ref([
     unread: 0,
     lastAt: '2시간 전',
     messages: [
-      { id: 111, from: 'mine', text: '지훈아 안녕! 너 요즘 운동 열심히 한다며?', time: '오후 1:40', date: '7월 29일 (수)' },
-      { id: 112, from: 'them', text: '어 맞아 ㅋㅋ 요즘 헬스에 푹 빠졌어. 같이 갈래?', time: '오후 1:41', date: '7월 29일 (수)' },
+      {
+        id: 111,
+        from: 'mine',
+        text: '지훈아 안녕! 너 요즘 운동 열심히 한다며?',
+        time: '오후 1:40',
+        date: '7월 29일 (수)',
+      },
+      {
+        id: 112,
+        from: 'them',
+        text: '어 맞아 ㅋㅋ 요즘 헬스에 푹 빠졌어. 같이 갈래?',
+        time: '오후 1:41',
+        date: '7월 29일 (수)',
+      },
     ],
   },
   {
@@ -75,8 +147,20 @@ const sentChats = ref([
     unread: 0,
     lastAt: '어제',
     messages: [
-      { id: 121, from: 'mine', text: '수아야, 너는 스트레스 받으면 어떻게 풀어?', time: '오후 5:03', date: '7월 28일 (화)' },
-      { id: 122, from: 'them', text: '나는 무조건 맛있는 거 먹기! 너도 같이 먹으러 가자 ㅎㅎ', time: '오후 5:04', date: '7월 28일 (화)' },
+      {
+        id: 121,
+        from: 'mine',
+        text: '수아야, 너는 스트레스 받으면 어떻게 풀어?',
+        time: '오후 5:03',
+        date: '7월 28일 (화)',
+      },
+      {
+        id: 122,
+        from: 'them',
+        text: '나는 무조건 맛있는 거 먹기! 너도 같이 먹으러 가자 ㅎㅎ',
+        time: '오후 5:04',
+        date: '7월 28일 (화)',
+      },
     ],
   },
 ])
@@ -87,7 +171,9 @@ const selectedId = ref(2) // 디자인 기본값: 김민서 대화가 열려 있
 const draft = ref('')
 let nextId = 1000
 
-const chats = computed(() => (activeTab.value === 'received' ? receivedChats.value : sentChats.value))
+const chats = computed(() =>
+  activeTab.value === 'received' ? receivedChats.value : sentChats.value,
+)
 const current = computed(() => chats.value.find((c) => c.id === selectedId.value) ?? null)
 const isReadOnly = computed(() => activeTab.value === 'received')
 
@@ -142,7 +228,13 @@ function formatDate(date = new Date()) {
 function send() {
   const text = draft.value.trim()
   if (!text || isReadOnly.value || !current.value) return
-  current.value.messages.push({ id: nextId++, from: 'mine', text, time: formatTime(), date: formatDate() })
+  current.value.messages.push({
+    id: nextId++,
+    from: 'mine',
+    text,
+    time: formatTime(),
+    date: formatDate(),
+  })
   draft.value = ''
 
   // 상대 AI 답변 준비중 → 임시 응답

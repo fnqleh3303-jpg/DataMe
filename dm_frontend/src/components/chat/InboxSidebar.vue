@@ -118,7 +118,12 @@ onBeforeUnmount(() => {
             <template v-else>마지막 대화 {{ c.lastAt }}</template>
           </span>
         </div>
-        <button type="button" class="more" aria-label="더보기" @click.stop="toggleMenu($event, c.id)">
+        <button
+          type="button"
+          class="more"
+          aria-label="더보기"
+          @click.stop="toggleMenu($event, c.id)"
+        >
           <img :src="iconMeatball" alt="" width="24" height="24" />
         </button>
 
