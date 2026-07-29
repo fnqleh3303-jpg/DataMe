@@ -105,6 +105,20 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/friends',
+      name: 'friend-list',
+      // 내 친구 목록
+      component: () => import('@/views/FriendListView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/friends/:id',
+      name: 'friend-profile',
+      // 내 친구 공개 프로필
+      component: () => import('@/views/FriendProfileView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/analysis-review',
       name: 'analysis-review',
       // 채팅 분석 → 사용자 검토 화면

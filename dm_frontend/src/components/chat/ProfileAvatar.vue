@@ -22,12 +22,14 @@ const ringWidth = computed(() => Math.max(2, Math.round(props.size * 0.07)))
 </script>
 
 <template>
-  <div
-    class="wrap"
-    :class="{ ring }"
-    :style="ring ? { padding: ringWidth + 'px' } : undefined"
-  >
-    <img v-if="src" :src="src" alt="" class="face" :style="{ width: size + 'px', height: size + 'px' }" />
+  <div class="wrap" :class="{ ring }" :style="ring ? { padding: ringWidth + 'px' } : undefined">
+    <img
+      v-if="src"
+      :src="src"
+      alt=""
+      class="face"
+      :style="{ width: size + 'px', height: size + 'px' }"
+    />
     <div
       v-else
       class="face initial"

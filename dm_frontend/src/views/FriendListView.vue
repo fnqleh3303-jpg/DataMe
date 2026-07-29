@@ -1,0 +1,244 @@
+<!--
+  FriendListView = 팔로우 목록 ('/friends')
+  Figma: 8-1. 내 친구 목록 (Relationship Prism)
+         원본(흑백) 107:1505 / 변환본 274:958
+
+  8-1 은 앱 셸 화면이라 확대 배율이 없다 — 시안 값을 그대로 쓴다.
+    루트 1200×900, Column 760 을 가운데(x=220) 배치, padding 24 → 본문 712
+    Column padding-top 40 / TitleBlock 78 / 그 아래 24+20 빈칸 / 카드 120, 간격 24
+
+  전환 버튼은 시안에 hidden 으로 들어 있던 Tabs 프레임 규격을 그대로 썼다.
+    Tabs 712×47, padding 4, Tab 350×39 두 개 (4 + 350 + 4 + 350 + 4 = 712)
+    시안의 탭 이름은 "친구 목록 / 이전 대화" 였지만 팔로잉 / 팔로워 로 바꿨다.
+
+  ⚠️ 기능이 친구 → 팔로우 로 바뀌면서 시안 문구를 갈아치웠다.
+     · 제목 "내 친구" → "내 팔로우", 설명도 팔로우 기준으로 다시 썼다
+     · 이름 옆 "친구" 배지 자리에는 서로 팔로우일 때만 "맞팔" 을 붙인다
+     · 카드를 누르면 공개 프로필(8-2)로 가고, 오른쪽 X 는 팔로우/팔로워 취소 자리다
+       (취소 동작은 백엔드 연결 후 — 지금은 클릭만 받는다)
+
+  ⚠️ 값은 모두 더미다. 사람은 시안에 적힌 세 명 그대로다.
+     팔로잉 3명 / 팔로워 2명 — 김준형만 맞팔이 아니라 팔로잉에만 있다.
+-->
+<script setup>
+import { computed, ref } from 'vue'
+import FriendCard from '@/components/friend/FriendCard.vue'
+
+// 내가 팔로우하는 사람
+const following = [
+  {
+    id: 1,
+    name: '김민주',
+    mutual: true,
+    summary: '유쾌한 공감형 · 프로필 완성도 76%',
+  },
+  {
+    id: 2,
+    name: '김민서',
+    mutual: true,
+    summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
+  },
+  {
+    id: 3,
+    name: '김준형',
+    mutual: false,
+    summary: '조용한 분위기 메이커 · 프로필 완성도 80%',
+  },
+]
+
+// 나를 팔로우하는 사람
+const followers = [
+  {
+    id: 1,
+    name: '김민주',
+    mutual: true,
+    summary: '유쾌한 공감형 · 프로필 완성도 76%',
+  },
+  {
+    id: 2,
+    name: '김민서',
+    mutual: true,
+    summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
+  },
+]
+
+const tabs = computed(() => [
+  { key: 'following', label: '팔로잉', count: following.length, hint: '내가 팔로우하는 사람' },
+  { key: 'followers', label: '팔로워', count: followers.length, hint: '나를 팔로우하는 사람' },
+])
+
+const activeTab = ref('following')
+const current = computed(() => tabs.value.find((tab) => tab.key === activeTab.value))
+const people = computed(() => (activeTab.value === 'following' ? following : followers))
+
+function cancelFollow(person) {
+  // TODO: 팔로잉이면 팔로우 취소, 팔로워면 삭제 요청을 보낸다 (백엔드 연결 후)
+  void person
+}
+</script>
+
+<template>
+  <div class="page">
+    <div class="column">
+      <header class="title-block">
+        <p class="eyebrow">팔로우</p>
+        <h1 class="title">내 팔로우</h1>
+        <p class="lead">팔로우한 사람의 공개 프로필을 보고 AI와 대화할 수 있어요.</p>
+      </header>
+
+      <!-- 시안 Tabs 규격 (712×47, 탭 350×39) -->
+      <div class="tabs" role="tablist">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          class="tab"
+          :class="{ active: activeTab === tab.key }"
+          :aria-selected="activeTab === tab.key"
+          :title="tab.hint"
+          @click="activeTab = tab.key"
+        >
+          {{ tab.label }}
+          <span class="count">{{ tab.count }}</span>
+        </button>
+      </div>
+
+      <p class="hint">{{ current.hint }} {{ current.count }}명</p>
+
+      <ul v-if="people.length" class="friends">
+        <FriendCard
+          v-for="person in people"
+          :key="person.id"
+          :name="person.name"
+          :badge="person.mutual ? '맞팔' : ''"
+          :summary="person.summary"
+          :to="`/friends/${person.id}`"
+          :cancel-label="activeTab === 'following' ? '팔로우 취소' : '팔로워 삭제'"
+          @cancel="cancelFollow(person)"
+        />
+      </ul>
+      <p v-else class="empty">
+        {{ activeTab === 'following' ? '아직 팔로우한 사람이 없어요.' : '아직 팔로워가 없어요.' }}
+      </p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+/* 시안 Column 760 ÷ 배율 없음, 좌우 padding 24 → 본문 712 */
+.column {
+  width: min(760px, 100%);
+  padding: 40px 24px 48px;
+}
+
+/* 라벨 14 + 8 + 제목 31 + 8 + 설명 17 = 78 (시안 TitleBlock 높이) */
+.title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.eyebrow {
+  font-size: 12px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+}
+.title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+}
+.lead {
+  font-size: 14px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+}
+
+/* ── 팔로잉 / 팔로워 전환 ──────────────────── */
+.tabs {
+  display: flex;
+  gap: 4px;
+  height: 47px;
+  /* 시안 Tabs 는 TitleBlock 아래 24 빈칸 뒤에 온다 */
+  margin-top: 24px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--dm-surface-violet-12);
+}
+.tab {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.24s ease,
+    color 0.24s ease;
+}
+.tab:hover:not(.active) {
+  color: var(--dm-brand-purple);
+}
+.tab.active {
+  background: var(--dm-gradient-brand);
+  color: #fff;
+}
+
+/* 숫자는 살짝 흐리게 붙여 둔다 */
+.count {
+  font-weight: 700;
+  color: var(--dm-brand-purple);
+}
+.tab.active .count {
+  color: var(--dm-text-on-brand-faint);
+}
+
+.hint {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+}
+
+/* 시안: 카드 사이 간격 24 */
+.friends {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin-top: 40px;
+  font-size: 13px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}
+</style>
