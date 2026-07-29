@@ -1,14 +1,16 @@
 package com.b204.datame._util.exception;
 
 import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame.user.Exception.UserExepction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
 @Slf4j
-@ControllerAdvice
+@RestControllerAdvice
 public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiResponse<Void>> handleIllegalArgument(IllegalArgumentException e) {
@@ -26,14 +28,25 @@ public class GlobalExceptionHandler {
         log.warn("유효성 검증 실패: {}", message);
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error(400, message));
+                .body(ApiResponse.error(HttpStatus.BAD_REQUEST.value(), message));
     }
 
+
+    // 이메일 예외 처리
+    @ExceptionHandler(UserExepction.class)
+    public ResponseEntity<ApiResponse<Void>> handleValidation(UserExepction e) {
+        log.warn("이메일에서 예외 발생: {}", e.getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
+    
+    // 전역 예외 핸들러
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
         log.error("Exception 발생: ", e);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.error(500, "INTERNAL_SERVER_ERROR"));
+                .body(ApiResponse.error(HttpStatus.INTERNAL_SERVER_ERROR.value(), "INTERNAL_SERVER_ERROR"));
     }
 }
