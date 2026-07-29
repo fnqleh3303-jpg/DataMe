@@ -1,0 +1,19 @@
+@'
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environment
+.env
+
+# Cache
+.pytest_cache/
+.ruff_cache/
+.coverage
+'@ | Out-File -Encoding utf8 .gitignore
