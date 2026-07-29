@@ -6,19 +6,23 @@
   아직 만들지 않은 페이지는 to 를 비워두면 링크가 아닌 텍스트로 표시된다.
 -->
 <script setup>
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import iconSearch from '@/assets/icons/search.svg'
 import iconBell from '@/assets/icons/bell.svg'
 import iconSetting from '@/assets/icons/setting.svg'
 
-// 메뉴 목록 (to: 라우터 경로 / 없으면 준비중 메뉴, primary: 그라데이션 강조)
+// 메뉴 목록 (to: 라우터 경로 / 없으면 준비중 메뉴)
 const navItems = [
-  { label: '정보 업데이트', to: '/upload', primary: true },
+  { label: '정보 업데이트', to: '/upload' },
   { label: '내 AI', to: '/chat' },
   { label: '내 프로필', to: '/profile' },
-  { label: '내 채팅', to: '' },
+  { label: '내 채팅', to: '/messages' },
   { label: '내 친구', to: '' },
 ]
+
+// 지금 보고 있는 페이지의 메뉴를 그라데이션으로 강조한다
+const route = useRoute()
+const isActive = (item) => item.to && route.path.startsWith(item.to)
 </script>
 
 <template>
@@ -31,7 +35,7 @@ const navItems = [
           v-if="item.to"
           :to="item.to"
           class="nav-item"
-          :class="{ primary: item.primary }"
+          :class="{ primary: isActive(item) }"
         >
           {{ item.label }}
         </RouterLink>

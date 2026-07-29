@@ -56,6 +56,20 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/messages',
+      name: 'messages',
+      // 메시지함 (받은 대화 = 남이 내 AI 와 / 보낸 대화 = 내가 남의 AI 와)
+      component: () => import('@/views/ChatInboxView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/share-requests',
+      name: 'share-requests',
+      // 공개 요청 (보낸/받은 대화 공개 요청 목록)
+      component: () => import('@/views/ShareRequestsView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/profile',
       name: 'profile',
       // 내 프로필 (종합 / 관계별)

@@ -25,20 +25,22 @@ const histories = ref([
     date: '7월 20일',
     summary: '친구 관계에서 분위기를 살피고 대화를 이어가는 역할을 분석했어요.',
     messages: [
-      { id: 11, role: 'user', text: '친구들 관계에서 나는 주로 어떤 포지션이야?', time: '오후 9:12' },
+      { id: 11, role: 'user', text: '친구들 관계에서 나는 주로 어떤 포지션이야?', time: '오후 9:12', date: '7월 20일 (월)' },
       {
         id: 12,
         role: 'ai',
         text: '나는 친구들 사이에서 조용한 분위기 메이커인 편 ㅋㅋ',
         time: '오후 9:12',
+        date: '7월 20일 (월)',
         feedback: null,
       },
-      { id: 13, role: 'user', text: '왜 그렇게 생각했자?', time: '오후 9:13' },
+      { id: 13, role: 'user', text: '왜 그렇게 생각했자?', time: '오후 9:13', date: '7월 20일 (월)' },
       {
         id: 14,
         role: 'ai',
         text: '대화량 자체는 적은데 내가 말하고 나면 친구들 대화가 더 활발해지는 경향이 있어 ㅋㅋ',
         time: '오후 9:13',
+        date: '7월 20일 (월)',
         feedback: null,
       },
     ],
@@ -49,12 +51,13 @@ const histories = ref([
     date: '7월 18일',
     summary: '최근 질문이 늘어난 이유와 관계별 말투 변화를 살펴봤어요.',
     messages: [
-      { id: 21, role: 'user', text: '최근 내 말투가 달라졌을까?', time: '오후 3:41' },
+      { id: 21, role: 'user', text: '최근 내 말투가 달라졌을까?', time: '오후 3:41', date: '7월 18일 (토)' },
       {
         id: 22,
         role: 'ai',
         text: '요즘 질문형 문장이 늘었어. 상대 이야기를 더 끌어내려는 쪽으로 변한 것 같아!',
         time: '오후 3:41',
+        date: '7월 18일 (토)',
         feedback: null,
       },
     ],
@@ -65,12 +68,13 @@ const histories = ref([
     date: '7월 12일',
     summary: '특정 상대에게 설명이 길어지는 대화 패턴을 확인했어요.',
     messages: [
-      { id: 31, role: 'user', text: '나는 왜 이 사람에게만 설명이 길어질까?', time: '오전 11:05' },
+      { id: 31, role: 'user', text: '나는 왜 이 사람에게만 설명이 길어질까?', time: '오전 11:05', date: '7월 12일 (일)' },
       {
         id: 32,
         role: 'ai',
         text: '그 상대와 대화할 땐 오해를 줄이려고 배경 설명을 먼저 하는 패턴이 있어.',
         time: '오전 11:06',
+        date: '7월 12일 (일)',
         feedback: null,
       },
     ],
@@ -115,10 +119,16 @@ function formatTime(date = new Date()) {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${m}`
 }
 
+// '7월 29일 (수)' — 인스타식 날짜 구분선용
+function formatDate(date = new Date()) {
+  const day = ['일', '월', '화', '수', '목', '금', '토'][date.getDay()]
+  return `${date.getMonth() + 1}월 ${date.getDate()}일 (${day})`
+}
+
 function send() {
   const text = draft.value.trim()
   if (!text) return
-  messages.value.push({ id: nextId++, role: 'user', text, time: formatTime() })
+  messages.value.push({ id: nextId++, role: 'user', text, time: formatTime(), date: formatDate() })
   draft.value = ''
 
   // 답변 준비중 표시 → 잠시 후 임시 응답
@@ -131,6 +141,7 @@ function send() {
       role: 'ai',
       text: '아직 진짜 답변을 배우는 중이야. 백엔드가 연결되면 내 말투로 대답해줄게 ㅎㅎ',
       time: formatTime(),
+      date: formatDate(),
       feedback: null,
     })
     aiTyping.value = false
@@ -210,7 +221,12 @@ function setFeedback(message, value) {
         <div v-else class="chat-col">
           <p class="chat-notice">나의 AI와 대화를 나눈 내역이에요.</p>
 
-          <template v-for="m in messages" :key="m.id">
+          <template v-for="(m, i) in messages" :key="m.id">
+            <!-- 날짜가 바뀌면 인스타처럼 가운데에 날짜 표시 -->
+            <p v-if="m.date && m.date !== messages[i - 1]?.date" class="date-divider">
+              {{ m.date }}
+            </p>
+
             <!-- AI(상대방): 프사 + 이름 + 말풍선 + 시간 -->
             <div v-if="m.role === 'ai'" class="row ai">
               <ProfileAvatar :size="40" :initial="userName[0]" />
@@ -348,46 +364,46 @@ function setFeedback(message, value) {
 }
 
 .empty-title {
-  margin-top: 20.8px;
-  font-size: 20.8px;
+  margin-top: 20px;
+  font-size: 20px;
   font-weight: 700;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
   text-align: center;
 }
 .empty-sub {
-  margin-top: 7.8px;
-  font-size: 18.2px;
+  margin-top: 8px;
+  font-size: 15px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
   text-align: center;
 }
 
 .suggest-label {
-  margin-top: 52px;
+  margin-top: 44px;
   width: 100%;
-  font-size: 16.9px;
+  font-size: 14px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
 }
 .suggestions {
   display: flex;
   flex-direction: column;
-  gap: 10.4px;
-  margin-top: 15.6px;
+  gap: 10px;
+  margin-top: 14px;
   width: 100%;
 }
-/* 추천 질문 카드 (238:949 — h 70.2, radius 15.6) */
+/* 추천 질문 카드 (238:949 — 데스크톱 기준으로 축소) */
 .suggestion {
   display: flex;
   align-items: center;
-  height: 70.2px;
-  padding: 18.2px 20.8px;
+  height: 56px;
+  padding: 16px 18px;
   background: var(--dm-surface-white-60);
-  border: 1.3px solid var(--dm-border-violet-40);
-  border-radius: 15.6px;
+  border: 1px solid var(--dm-border-violet-40);
+  border-radius: 14px;
   font-family: inherit;
-  font-size: 18.2px;
+  font-size: 15px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
   text-align: left;
@@ -402,10 +418,10 @@ function setFeedback(message, value) {
 .chat-col {
   display: flex;
   flex-direction: column;
-  gap: 20.8px;
+  gap: 14px;
   width: 780px;
   max-width: 100%;
-  padding: 26px 20.8px;
+  padding: 26px 20px;
 }
 
 /* 맨 위 안내 문구 (카카오톡 공지처럼 가운데 알약) */
@@ -417,6 +433,15 @@ function setFeedback(message, value) {
   font-size: 13px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
+}
+
+/* 날짜 구분선 (인스타식 — 가운데 작은 글씨) */
+.date-divider {
+  align-self: center;
+  margin: 8px 0 2px;
+  font-size: 12px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-violet-62);
 }
 
 .row {
@@ -459,26 +484,27 @@ function setFeedback(message, value) {
   padding-bottom: 2px;
 }
 
+/* 말풍선 — 메신저 기준 비율 (글자 15px, 패딩 10/16). 시안 1.3배 스케일 축소 */
 .bubble {
-  max-width: 482px;
-  padding: 15.6px 20.8px;
-  font-size: 18.2px;
-  line-height: 28.6px;
+  max-width: 420px;
+  padding: 10px 16px;
+  font-size: 15px;
+  line-height: 22px;
   word-break: break-word;
 }
 /* 유저: 그라데이션, 오른쪽 위 모서리만 뾰족 (238:1282) */
 .bubble.user {
   background: var(--dm-gradient-brand);
   color: #fff;
-  border-radius: 20.8px 5.2px 20.8px 20.8px;
+  border-radius: 18px 4px 18px 18px;
 }
 /* AI: 흰 배경 + 볼드, 왼쪽 위 모서리만 뾰족 (238:1285) */
 .bubble.ai {
   background: var(--dm-surface-white-65);
-  border: 1.3px solid var(--dm-border-violet-40);
+  border: 1px solid var(--dm-border-violet-40);
   color: var(--dm-text-heading);
   font-weight: 700;
-  border-radius: 5.2px 20.8px 20.8px 20.8px;
+  border-radius: 4px 18px 18px 18px;
 }
 
 /* ── AI 입력중 말풍선 — 점 3개가 카톡처럼 차례로 통통 ── */
@@ -486,8 +512,8 @@ function setFeedback(message, value) {
   display: flex;
   align-items: center;
   gap: 5px;
-  /* 점 3개가 글줄 높이(28.6px)와 비슷하게 보이도록 */
-  min-height: 59.8px;
+  /* 점 3개가 글줄 높이와 비슷하게 보이도록 */
+  min-height: 42px;
 }
 .typing-dot {
   width: 7px;
@@ -605,12 +631,12 @@ function setFeedback(message, value) {
   flex: 1 0 0;
   min-width: 0;
   height: 45px;
-  padding: 0 24px;
+  padding: 0 18px;
   background: var(--dm-surface-white-60);
-  border: 1.5px solid var(--dm-border-violet-40);
-  border-radius: 18px;
+  border: 1px solid var(--dm-border-violet-40);
+  border-radius: 16px;
   font-family: inherit;
-  font-size: 19.5px;
+  font-size: 15px;
   color: var(--dm-text-heading);
   outline: none;
 }
@@ -622,12 +648,12 @@ function setFeedback(message, value) {
 }
 .send {
   height: 100%;
-  padding: 0 30px;
+  padding: 0 26px;
   border: none;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--dm-gradient-brand);
   font-family: inherit;
-  font-size: 19.5px;
+  font-size: 15px;
   color: #fff;
   white-space: nowrap;
   cursor: pointer;
