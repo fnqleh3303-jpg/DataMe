@@ -14,8 +14,8 @@ public class ApiResponse<T> {
         return new ApiResponse<>(200, "OK", data);
     }
 
-    public static ApiResponse<Void> success() {
-        return new ApiResponse<>(200, "OK", null);
+    public static ApiResponse<Void> success(String msg) {
+        return new ApiResponse<>(200, msg, null);
     }
 
     public static ApiResponse<Void> error(int code, String message) {
