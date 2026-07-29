@@ -14,8 +14,8 @@ import iconSetting from '@/assets/icons/setting.svg'
 // 메뉴 목록 (to: 라우터 경로 / 없으면 준비중 메뉴, primary: 그라데이션 강조)
 const navItems = [
   { label: '정보 업데이트', to: '/upload', primary: true },
-  { label: '내 프로필', to: '' },
   { label: '내 AI', to: '/chat' },
+  { label: '내 프로필', to: '/profile' },
   { label: '내 채팅', to: '' },
   { label: '내 친구', to: '' },
 ]

@@ -9,7 +9,8 @@
   /* 디자인상 Inter 지정 구간. 한글은 Inter 에 글리프가 없어 Noto Sans KR 로 폴백 */
   --dm-font-en: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   /* 랜딩(메인) 페이지 전용 — 수정본 HTML 기준 */
-  --dm-font-landing: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --dm-font-landing:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* 페이지 배경 */
   --dm-bg: #fbf7f0; /* 회원가입 등 앱 화면 */
@@ -47,9 +48,50 @@
   --dm-gradient-step: linear-gradient(to right, #b8a6e8, #99e5c7);
 
   /* 나 자신과 대화 화면 (Figma 238:774 / 238:974) */
-  --dm-surface-white-60: rgba(255, 255, 255, 0.6); /* 추천 질문 · 입력 필드 */
-  --dm-surface-white-65: rgba(255, 255, 255, 0.65); /* AI 말풍선 */
   --dm-border-violet-30: rgba(184, 166, 232, 0.3); /* 사이드바 · 히스토리 카드 보더 */
+  /* 채팅 분석 → 사용자 검토 화면 (Figma 226:671) */
+  --dm-brand-violet: #b8a6e8;
+  --dm-brand-mint: #99e5c7;
+  --dm-brand-coral: #fa948c;
+  --dm-surface-white-60: rgba(255, 255, 255, 0.6); /* 프로필 헤더의 작은 버튼 */
+  --dm-surface-white-65: rgba(255, 255, 255, 0.65); /* 프로필 화면 카드 */
+  --dm-surface-violet-8: rgba(184, 166, 232, 0.08); /* 레이더 박스 · 워드클라우드 */
+  --dm-surface-violet-18: rgba(184, 166, 232, 0.18); /* 프로필 화면 유형 칩 */
+  --dm-text-on-brand-faint: #f2f5ff; /* 그라데이션 카드 안의 아주 연한 텍스트 */
+  --dm-surface-violet-15: rgba(184, 166, 232, 0.15); /* 지표 바 트랙 */
+  --dm-surface-violet-16: rgba(184, 166, 232, 0.16); /* 유형 칩 */
+  --dm-border-violet-50: rgba(184, 166, 232, 0.5); /* 역할 아코디언 보더 */
+  --dm-border-grey: #d9d9d9; /* 프로필 헤더 하단선 */
+  /* 카드에 마우스를 올렸을 때 살짝 떠 보이게 하는 그림자 */
+  --dm-shadow-lift: 0 10px 26px rgba(107, 77, 166, 0.14);
+  --dm-text-on-brand-sub: #ebf0ff; /* 그라데이션 카드 안의 보조 텍스트 */
+  /* 새로운 발견 카드 (보라 → 민트 → 코랄) */
+  --dm-gradient-discovery: linear-gradient(
+    to right,
+    rgba(184, 166, 232, 0.92) 0%,
+    rgba(153, 229, 199, 0.85) 50%,
+    rgba(250, 148, 140, 0.9) 100%
+  );
+  /* 대화 속 역할 아코디언 (같은 3색을 아주 연하게, 145.66도) */
+  --dm-gradient-role: linear-gradient(
+    145.66deg,
+    rgba(184, 166, 232, 0.28) 0%,
+    rgba(153, 229, 199, 0.2) 43.478%,
+    rgba(250, 148, 140, 0.22) 86.957%
+  );
+
+  /*
+    말습관 단어 색 (빨주노초파남보).
+    사용 횟수가 많은 단어부터 순서대로 쓴다.
+    크림색 배경에서도 읽히도록 순수 무지개보다 톤을 낮췄다.
+  */
+  --dm-rainbow-1: #e04a45; /* 빨 */
+  --dm-rainbow-2: #e07b2b; /* 주 */
+  --dm-rainbow-3: #c08c04; /* 노 */
+  --dm-rainbow-4: #2f9e63; /* 초 */
+  --dm-rainbow-5: #2a76c9; /* 파 */
+  --dm-rainbow-6: #3a45a0; /* 남 */
+  --dm-rainbow-7: #7a45a5; /* 보 */
 
   /* 모서리 반경 */
   --dm-radius-sm: 9.6px;
