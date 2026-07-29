@@ -16,6 +16,8 @@ const navItems = [
   { label: '정보 업데이트', to: '/upload' },
   { label: '내 AI', to: '/chat' },
   { label: '내 프로필', to: '/profile' },
+  // 친구 → 팔로우 기능으로 바뀌어 이름만 갈았다 (경로는 그대로 /friends)
+  { label: '팔로우', to: '/friends' },
   { label: '내 채팅', to: '/messages' },
   { label: '내 친구', to: '' },
 ]
