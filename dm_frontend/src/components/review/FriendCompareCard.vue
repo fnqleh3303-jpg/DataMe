@@ -6,20 +6,40 @@
   (막대 하나가 아니라 그룹 전체를 판정 영역으로 잡아 맞추기 쉽게 했다)
 -->
 <script setup>
-// all / friend 는 막대 높이(%). color 는 --dm-brand-* 토큰 이름.
-const groups = [
-  { label: '반응', color: 'violet', all: 34.7, friend: 48.6 },
-  { label: '농담', color: 'mint', all: 27.8, friend: 62.5 },
-  { label: '답장', color: 'coral', all: 43.1, friend: 51.4 },
-]
+defineProps({
+  // 카드 제목 (관계에 따라 "친구인 나" / "연인인 나" …)
+  title: {
+    type: String,
+    default: '친구인 나',
+  },
+  // [{ label, color, all, friend }] — all/friend 는 막대 높이(%), color 는 --dm-brand-* 이름
+  groups: {
+    type: Array,
+    required: true,
+  },
+  summary: {
+    type: String,
+    required: true,
+  },
+  foot: {
+    type: String,
+    default: '',
+  },
+  // 상세 화면 경로 (주면 제목 줄이 링크가 된다)
+  to: {
+    type: String,
+    default: '',
+  },
+})
 </script>
 
 <template>
   <section class="card">
-    <header class="head">
-      <span>친구인 나</span>
+    <!-- to 를 주면 제목 줄 전체가 상세 화면으로 가는 링크가 된다 -->
+    <component :is="to ? 'RouterLink' : 'header'" :to="to || undefined" class="head">
+      <span>{{ title }}</span>
       <span class="arrow">→</span>
-    </header>
+    </component>
 
     <div class="bars">
       <div
@@ -36,18 +56,18 @@ const groups = [
       </div>
     </div>
 
-    <p class="summary">친구 관계에서 농담이 늘어요</p>
-    <p class="foot">종합 프로필과 차이 보기</p>
+    <p class="summary">{{ summary }}</p>
+    <p v-if="foot" class="foot">{{ foot }}</p>
   </section>
 </template>
 
 <style scoped>
 .card {
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 488px;
   padding: 20px;
   box-shadow: inset 0 0 0 1px var(--dm-border-violet-35);
   border-radius: 16px;
@@ -145,10 +165,5 @@ const groups = [
   color: var(--dm-text-muted);
 }
 
-@media (max-width: 1000px) {
-  .card {
-    width: auto;
-    flex: 1;
-  }
-}
+/* 카드 폭은 부모(TwoCol)가 정한다 — 4-3 은 488px, 프로필은 반반 */
 </style>

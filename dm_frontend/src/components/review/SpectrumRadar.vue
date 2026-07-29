@@ -22,25 +22,41 @@ const props = defineProps({
     type: String,
     default: null,
   },
+  /*
+    기본값은 프로필·분석 화면의 작은 레이더(시안 230×202.4 ÷ 1.15).
+    스펙트럼 상세 화면은 더 크고 링이 4개이며 축 이름이 붙으므로 값을 넘겨 쓴다.
+  */
+  width: { type: Number, default: 200 },
+  height: { type: Number, default: 176 },
+  radius: { type: Number, default: 76 },
+  // 세로 중심 (축 이름이 위아래로 붙는 큰 레이더는 중심이 가운데가 아니다)
+  centerY: { type: Number, default: null },
+  // 안쪽부터 그리는 격자 육각형 비율
+  rings: { type: Array, default: () => [0.4, 0.7, 1] },
+  dotRadius: { type: Number, default: 2.5 },
+  activeDotRadius: { type: Number, default: 5 },
+  // 꼭짓점 밖에 축 이름을 표시할지
+  showLabels: { type: Boolean, default: false },
+  labelSize: { type: Number, default: 11 },
 })
 
 const emit = defineEmits(['hover'])
 
-// SVG 좌표계 (시안 230×202.4 ÷ 1.15)
-const WIDTH = 200
-const HEIGHT = 176
-const CENTER = { x: 100, y: 88 }
-const RADIUS = 76
-
-// 안쪽부터 그리는 격자 육각형 비율
-const GRID_RATIOS = [0.4, 0.7, 1]
+const WIDTH = computed(() => props.width)
+const HEIGHT = computed(() => props.height)
+const RADIUS = computed(() => props.radius)
+const CENTER = computed(() => ({
+  x: props.width / 2,
+  y: props.centerY ?? props.height / 2,
+}))
+const GRID_RATIOS = computed(() => props.rings)
 
 // deg: 12시가 -90도, 시계 방향으로 증가
 function at(deg, ratio) {
   const rad = (deg * Math.PI) / 180
   return {
-    x: CENTER.x + Math.cos(rad) * RADIUS * ratio,
-    y: CENTER.y + Math.sin(rad) * RADIUS * ratio,
+    x: CENTER.value.x + Math.cos(rad) * RADIUS.value * ratio,
+    y: CENTER.value.y + Math.sin(rad) * RADIUS.value * ratio,
   }
 }
 
@@ -54,7 +70,27 @@ function toPath(points) {
 
 // 격자 육각형들
 const gridPolygons = computed(() =>
-  GRID_RATIOS.map((ratio) => toPath(props.metrics.map((_, index) => at(angleOf(index), ratio)))),
+  GRID_RATIOS.value.map((ratio) =>
+    toPath(props.metrics.map((_, index) => at(angleOf(index), ratio))),
+  ),
+)
+
+// 꼭짓점 바깥에 놓는 축 이름 (showLabels 일 때만 쓴다)
+const axisLabels = computed(() =>
+  props.metrics.map((metric, index) => {
+    const vertex = at(angleOf(index), 1)
+    const dx = vertex.x - CENTER.value.x
+    const dy = vertex.y - CENTER.value.y
+    const len = Math.hypot(dx, dy) || 1
+    const gap = props.labelSize + 15
+    return {
+      key: metric.key,
+      label: metric.label,
+      x: vertex.x + (dx / len) * gap,
+      y: vertex.y + (dy / len) * gap,
+      anchor: Math.abs(dx) < 1 ? 'middle' : dx > 0 ? 'start' : 'end',
+    }
+  }),
 )
 
 // 중심에서 각 꼭짓점으로 뻗는 축선
@@ -83,7 +119,7 @@ const dataPoints = computed(() =>
 // 축마다 깔아두는 부채꼴 히트 영역 (보이지 않음)
 const sectors = computed(() =>
   props.metrics.map((metric, index) => {
-    const center = `${CENTER.x},${CENTER.y}`
+    const center = `${CENTER.value.x},${CENTER.value.y}`
     const from = at(angleOf(index) - 30, 1)
     const to = at(angleOf(index) + 30, 1)
     return {
@@ -99,6 +135,7 @@ const sectors = computed(() =>
   <svg
     class="radar"
     :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
+    :style="{ width: `${WIDTH}px`, height: `${HEIGHT}px` }"
     role="img"
     aria-label="6가지 대화 축 레이더 차트"
     @mouseleave="emit('hover', null)"
@@ -120,6 +157,21 @@ const sectors = computed(() =>
 
     <polygon class="data" :points="dataPolygon" />
 
+    <!-- 축 이름 (큰 레이더에서만) -->
+    <text
+      v-for="item in showLabels ? axisLabels : []"
+      :key="`label-${item.key}`"
+      class="axis-label"
+      :class="{ active: item.key === activeKey }"
+      :x="item.x"
+      :y="item.y"
+      :text-anchor="item.anchor"
+      :font-size="labelSize"
+      dominant-baseline="middle"
+    >
+      {{ item.label }}
+    </text>
+
     <circle
       v-for="point in dataPoints"
       :key="`dot-${point.key}`"
@@ -127,7 +179,7 @@ const sectors = computed(() =>
       :class="{ active: point.key === activeKey }"
       :cx="point.x"
       :cy="point.y"
-      :r="point.key === activeKey ? 5 : 2.5"
+      :r="point.key === activeKey ? activeDotRadius : dotRadius"
     />
 
     <!-- 히트 영역은 맨 위에 (보이지 않지만 마우스를 받는다) -->
@@ -144,10 +196,19 @@ const sectors = computed(() =>
 </template>
 
 <style scoped>
+/* 축 이름 — 보고 있는 축만 대표색으로 */
+.axis-label {
+  fill: var(--dm-text-muted);
+  transition: fill 0.2s;
+}
+.axis-label.active {
+  fill: var(--dm-brand-purple);
+  font-weight: 700;
+}
+
+/* 실제 크기는 inline style 로 들어온다 (기본은 작은 레이더) */
 .radar {
   display: block;
-  width: 200px;
-  height: 176px;
   flex-shrink: 0;
 }
 
