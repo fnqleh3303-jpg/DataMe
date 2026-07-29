@@ -14,14 +14,20 @@ defineProps({
     type: String,
     required: true,
   },
+  // 역할 설명 한 줄 (없으면 표시하지 않는다)
+  description: {
+    type: String,
+    default: '',
+  },
 })
 </script>
 
 <template>
-  <section class="card">
+  <section class="card" :class="{ 'with-desc': description }">
     <div class="text">
       <p class="label">대화 속 역할</p>
       <p class="role">{{ role }}</p>
+      <p v-if="description" class="desc">{{ description }}</p>
     </div>
     <img :src="iconChevron" alt="" class="chevron" />
   </section>
@@ -33,8 +39,8 @@ defineProps({
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  /* 시안(115 ÷ 1.15)은 내용보다 높이가 넉넉하다 — 여백째로 맞춘다 */
-  height: 100px;
+  /* 시안은 내용보다 높이가 넉넉하다 — 여백째로 맞춘다 */
+  min-height: 100px;
   padding: 16px;
   box-shadow: inset 0 0 0 1px var(--dm-border-violet-50);
   border-radius: 12px;
@@ -60,6 +66,17 @@ defineProps({
   font-weight: 700;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
+}
+
+/* 설명이 붙으면 시안(169.53 ÷ 1.3672)만큼 더 넉넉하게 */
+.card.with-desc {
+  min-height: 124px;
+}
+.desc {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dm-text-muted);
 }
 
 .chevron {

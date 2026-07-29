@@ -51,11 +51,17 @@
   --dm-brand-violet: #b8a6e8;
   --dm-brand-mint: #99e5c7;
   --dm-brand-coral: #fa948c;
+  --dm-surface-white-60: rgba(255, 255, 255, 0.6); /* 프로필 헤더의 작은 버튼 */
+  --dm-surface-white-65: rgba(255, 255, 255, 0.65); /* 프로필 화면 카드 */
   --dm-surface-violet-8: rgba(184, 166, 232, 0.08); /* 레이더 박스 · 워드클라우드 */
+  --dm-surface-violet-18: rgba(184, 166, 232, 0.18); /* 프로필 화면 유형 칩 */
+  --dm-text-on-brand-faint: #f2f5ff; /* 그라데이션 카드 안의 아주 연한 텍스트 */
   --dm-surface-violet-15: rgba(184, 166, 232, 0.15); /* 지표 바 트랙 */
   --dm-surface-violet-16: rgba(184, 166, 232, 0.16); /* 유형 칩 */
   --dm-border-violet-50: rgba(184, 166, 232, 0.5); /* 역할 아코디언 보더 */
   --dm-border-grey: #d9d9d9; /* 프로필 헤더 하단선 */
+  /* 카드에 마우스를 올렸을 때 살짝 떠 보이게 하는 그림자 */
+  --dm-shadow-lift: 0 10px 26px rgba(107, 77, 166, 0.14);
   --dm-text-on-brand-sub: #ebf0ff; /* 그라데이션 카드 안의 보조 텍스트 */
   /* 새로운 발견 카드 (보라 → 민트 → 코랄) */
   --dm-gradient-discovery: linear-gradient(

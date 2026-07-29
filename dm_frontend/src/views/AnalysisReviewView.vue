@@ -46,6 +46,24 @@ const metrics = [
 
 const types = ['안정형', '공주형', '천사형', '거북이형', '진행자형', '다채형']
 
+// all / friend 는 막대 높이(%), color 는 --dm-brand-* 토큰 이름
+const compareGroups = [
+  { label: '반응', color: 'violet', all: 34.7, friend: 48.6 },
+  { label: '농담', color: 'mint', all: 27.8, friend: 62.5 },
+  { label: '답장', color: 'coral', all: 43.1, friend: 51.4 },
+]
+
+// x / y 는 구름 상자 기준 단어 중심 위치(%), size 는 글자 크기(px)
+const habitWords = [
+  { text: '근데', count: 1240, size: 30, x: 61.9, y: 22.8, bold: true },
+  { text: '진짜', count: 986, size: 24, x: 23.9, y: 49.3, bold: true },
+  { text: '약간', count: 754, size: 18, x: 80, y: 57.8, bold: true },
+  { text: '아니', count: 621, size: 16, x: 19.9, y: 18.2, bold: true },
+  { text: 'ㅋㅋ', count: 543, size: 15, x: 55, y: 81.5, bold: true },
+  { text: '오늘', count: 305, size: 12, x: 9.9, y: 82.3, bold: false },
+  { text: '그냥', count: 280, size: 11, x: 85, y: 17.4, bold: false },
+]
+
 function openProfile() {
   // TODO: 5-1. 내 프로필 화면이 만들어지면 그곳으로 이동
 }
@@ -67,11 +85,23 @@ function openProfile() {
           :metrics="metrics"
           :types="types"
           summary="공감 반응이 81점으로 가장 높아요"
+          foot="상세 화면과 동일한 6가지 대화 축"
+          to="/spectrum"
         />
 
         <div class="two-col">
-          <FriendCompareCard />
-          <WordHabitCard />
+          <FriendCompareCard
+            :groups="compareGroups"
+            summary="친구 관계에서 농담이 늘어요"
+            foot="종합 프로필과 차이 보기"
+            to="/friend-me"
+          />
+          <WordHabitCard
+            :words="habitWords"
+            summary="“진짜”와 “근데”를 자주 써요"
+            foot="크기와 굵기는 사용 빈도를 나타내요"
+            to="/word-habit"
+          />
         </div>
 
         <BaseButton class="profile-btn" variant="gradient" size="lg" block @click="openProfile">

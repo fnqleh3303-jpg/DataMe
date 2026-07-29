@@ -26,6 +26,16 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  // 카드 맨 아래 작은 설명 (없으면 표시하지 않는다)
+  foot: {
+    type: String,
+    default: '',
+  },
+  // 상세 화면 경로 (주면 제목 줄이 링크가 된다)
+  to: {
+    type: String,
+    default: '',
+  },
 })
 
 // 지금 보고 있는 축 (레이더 · 지표 목록이 함께 쓴다)
@@ -38,10 +48,11 @@ function setActive(key) {
 
 <template>
   <section class="card">
-    <header class="head">
+    <!-- to 를 주면 제목 줄 전체가 상세 화면으로 가는 링크가 된다 -->
+    <component :is="props.to ? 'RouterLink' : 'header'" :to="props.to || undefined" class="head">
       <span>대화 성향 스펙트럼</span>
       <span class="arrow">→</span>
-    </header>
+    </component>
 
     <div class="box">
       <SpectrumRadar :metrics="props.metrics" :active-key="activeKey" @hover="setActive" />
@@ -72,7 +83,7 @@ function setActive(key) {
     </ul>
 
     <p class="summary">{{ props.summary }}</p>
-    <p class="foot">상세 화면과 동일한 6가지 대화 축</p>
+    <p v-if="props.foot" class="foot">{{ props.foot }}</p>
   </section>
 </template>
 

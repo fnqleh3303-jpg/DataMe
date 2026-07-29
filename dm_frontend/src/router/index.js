@@ -49,6 +49,41 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/profile',
+      name: 'profile',
+      // 내 프로필 (종합 / 관계별)
+      component: () => import('@/views/ProfileView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/history',
+      name: 'history-compare',
+      // 이전 기록 비교 (프로필 헤더의 "이전 기록 비교하기")
+      component: () => import('@/views/HistoryCompareView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/word-habit',
+      name: 'word-habit',
+      // 말습관 상세
+      component: () => import('@/views/WordHabitDetailView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/friend-me',
+      name: 'friend-me',
+      // 친구인 나 상세 (관계별로 늘어나면 파라미터를 받도록 바꾼다)
+      component: () => import('@/views/FriendMeDetailView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
+      path: '/spectrum',
+      name: 'spectrum',
+      // 대화 성향 스펙트럼 상세
+      component: () => import('@/views/SpectrumDetailView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/analysis-review',
       name: 'analysis-review',
       // 채팅 분석 → 사용자 검토 화면
