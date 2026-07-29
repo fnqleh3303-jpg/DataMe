@@ -47,6 +47,8 @@
   /* 완료된 단계 배지 (보라 → 민트, 브랜드 그라데이션과 다름) */
   --dm-gradient-step: linear-gradient(to right, #b8a6e8, #99e5c7);
 
+  /* 나 자신과 대화 화면 (Figma 238:774 / 238:974) */
+  --dm-border-violet-30: rgba(184, 166, 232, 0.3); /* 사이드바 · 히스토리 카드 보더 */
   /* 채팅 분석 → 사용자 검토 화면 (Figma 226:671) */
   --dm-brand-violet: #b8a6e8;
   --dm-brand-mint: #99e5c7;
