@@ -9,14 +9,21 @@
      한도가 풀리면 533:3442 를 열어 수치와 문구를 맞춰야 한다.
 
   들어오는 길: 내 프로필(5-1) 헤더의 "이전 기록 비교하기" 버튼
-  나가는 길:  왼쪽 위 화살표 → 다시 5-1 프로필
+  나가는 길:  헤더 메뉴 (웹이라 뒤로 가기 버튼은 두지 않는다 — 브라우저 뒤로가기가 있다)
 
   기간을 바꾸면 점수와 막대가 툭 바뀌지 않고 부드럽게 이어진다.
   (막대는 CSS transition, 숫자는 requestAnimationFrame 으로 보간)
+
+  ⚠️ 한 눈에 들어오도록 가로로 펼친 배치다. 세로로 쌓으면 화면 2.5 배가 됐다.
+     · 컬럼 600 → 1024 (내 프로필과 같은 격자)
+     · 지표 6개를 3열 격자로
+     · 카드마다 반복되던 날짜 라벨을 없애고 위에 색 설명(legend) 한 줄로
+     · 역할 변화 · 기록 목록을 좌우 2단으로
 -->
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import RelationTabs from '@/components/profile/RelationTabs.vue'
+import { subjectParticle } from '@/utils/korean'
 
 // ── 기간 (⚠️ 더미) ────────────────────────────────
 const periods = [
@@ -190,56 +197,53 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
 <template>
   <div class="page">
     <div class="column">
-      <header class="topbar">
-        <!-- 화살표 → 내 프로필(5-1) 로 돌아간다 -->
-        <RouterLink to="/profile" class="back" aria-label="내 프로필로 돌아가기" title="내 프로필">
-          <svg width="18.4" height="18.4" viewBox="0 0 18.4 18.4" fill="none" aria-hidden="true">
-            <path d="M11.5 4.6 L6.9 9.2 L11.5 13.8" stroke="currentColor" stroke-width="1.53333" />
-          </svg>
-        </RouterLink>
-        <div class="titles">
-          <h1 class="title">이전 기록 비교</h1>
-          <p class="subtitle">{{ past.date }} 기록과 {{ now.date }} 기록을 나란히 놓고 봤어요</p>
-        </div>
+      <header class="titles">
+        <h1 class="title">이전 기록 비교</h1>
+        <p class="subtitle">{{ past.date }} 기록과 {{ now.date }} 기록을 나란히 놓고 봤어요</p>
       </header>
 
       <RelationTabs v-model="activePeriod" :tabs="periods" />
 
+      <!-- 요약 — 세로로 쌓지 않고 좌우로 펼친다 -->
       <section class="summary">
-        <!-- "전와" 처럼 조사가 어긋나지 않게 "기록과" 를 끼워 넣었다 -->
-        <p class="summary-label">{{ periodLabel }} 기록과 비교하면</p>
-        <p class="summary-head">
-          <span class="summary-line">{{ biggest.label }}이(가)</span>
-          <span class="summary-line">
+        <div class="summary-main">
+          <!-- "전와" 처럼 조사가 어긋나지 않게 조사를 골라 붙인다 -->
+          <p class="summary-label">{{ periodLabel }} 기록과 비교하면</p>
+          <p class="summary-head">
+            {{ biggest.label }}{{ subjectParticle(biggest.label) }}
             {{
               biggest.delta >= 0 ? `${biggest.delta}점 올랐어요` : `${-biggest.delta}점 내려갔어요`
             }}
-          </span>
-        </p>
-        <p class="summary-foot">
-          6가지 축 가운데 {{ risen }}개가 올랐어요 · 완성도 {{ past.completion }}% →
-          {{ now.completion }}%
-        </p>
+          </p>
+        </div>
+
+        <dl class="summary-stats">
+          <div class="stat">
+            <dt>오른 지표</dt>
+            <dd>{{ risen }}<span class="of">/6</span></dd>
+          </div>
+          <div class="stat">
+            <dt>완성도</dt>
+            <dd>{{ past.completion }}%<span class="to">→</span>{{ now.completion }}%</dd>
+          </div>
+        </dl>
       </section>
 
-      <h2 class="section-title">지표별 변화</h2>
+      <!-- 구획마다 박스로 감싸 서로 구분된다 -->
+      <section class="panel">
+        <div class="section-head">
+          <h2 class="section-title">지표별 변화</h2>
+          <!-- 카드마다 날짜를 반복하지 않고 여기서 한 번만 설명한다 -->
+          <p class="legend">
+            <span class="key"><i class="dot before" />{{ past.date }}</span>
+            <span class="key"><i class="dot after" />{{ now.date }}</span>
+          </p>
+        </div>
 
-      <ul class="cards">
-        <li v-for="metric in metrics" :key="metric.key" class="card">
-          <div class="top">
-            <span class="card-label">{{ metric.label }}</span>
-            <span class="vals">
-              <span class="val">{{ metric.before }}</span>
-              <span class="arrow">→</span>
-              <!--
-                지금 점수는 마우스를 올릴 때만 강조된다.
-                굵기는 CSS 로 보간되지 않으므로 일반/굵은 두 겹을 겹쳐 두고
-                투명도를 교차시킨다 — 칸 폭이 굵은 쪽에 맞춰져 밀림이 없다. (5-3 과 같은 방식)
-              -->
-              <span class="val current">
-                <span class="plain">{{ metric.now }}</span>
-                <span class="strong" aria-hidden="true">{{ metric.now }}</span>
-              </span>
+        <ul class="metric-grid">
+          <li v-for="metric in metrics" :key="metric.key" class="card metric">
+            <div class="top">
+              <span class="card-label">{{ metric.label }}</span>
               <span
                 class="badge"
                 :class="metric.delta > 0 ? 'up' : metric.delta < 0 ? 'down' : 'flat'"
@@ -248,97 +252,119 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
                   metric.delta > 0 ? `+${metric.delta}` : metric.delta === 0 ? '±0' : metric.delta
                 }}
               </span>
-            </span>
-          </div>
+            </div>
 
-          <div class="bars">
-            <div class="bar-group">
-              <span class="bar-label">{{ past.date }}</span>
+            <div class="vals">
+              <span class="val">{{ metric.before }}</span>
+              <span class="arrow">→</span>
+              <!--
+              지금 점수는 마우스를 올릴 때만 강조된다.
+              굵기는 CSS 로 보간되지 않으므로 일반/굵은 두 겹을 겹쳐 두고
+              투명도를 교차시킨다 — 칸 폭이 굵은 쪽에 맞춰져 밀림이 없다. (5-3 과 같은 방식)
+            -->
+              <span class="val current">
+                <span class="plain">{{ metric.now }}</span>
+                <span class="strong" aria-hidden="true">{{ metric.now }}</span>
+              </span>
+            </div>
+
+            <div class="tracks">
               <div class="track">
                 <div class="fill before" :style="{ width: `${metric.beforeRatio}%` }" />
               </div>
-            </div>
-            <div class="bar-group">
-              <span class="bar-label">{{ now.date }}</span>
               <div class="track">
                 <div class="fill after" :style="{ width: `${metric.now}%` }" />
               </div>
             </div>
-          </div>
 
-          <p class="note">{{ metric.note }}</p>
-        </li>
-      </ul>
-
-      <h2 class="section-title">역할 변화</h2>
-
-      <section class="card role">
-        <div class="role-row">
-          <span class="role-side">
-            <span class="role-when">{{ past.date }}</span>
-            <span class="role-name">{{ past.role }}</span>
-          </span>
-          <span class="arrow big">→</span>
-          <span class="role-side right">
-            <span class="role-when">{{ now.date }}</span>
-            <span class="role-name accent">{{ now.role }}</span>
-          </span>
-        </div>
-        <p class="note">
-          분석한 대화가 {{ past.messages }}개에서 {{ now.messages }}개로 늘면서 역할 설명도 함께
-          바뀌었어요.
-        </p>
+            <p class="note">{{ metric.note }}</p>
+          </li>
+        </ul>
       </section>
 
-      <h2 class="section-title">기록 목록</h2>
+      <!-- 역할 변화 · 기록 목록을 좌우로 놓아 아래로 길어지지 않게 한다 -->
+      <div class="two-col">
+        <section class="panel">
+          <h2 class="section-title">역할 변화</h2>
+          <!-- 박스가 이미 하나 있으니 안쪽은 상자로 감싸지 않는다 -->
+          <div class="role">
+            <div class="role-row">
+              <span class="role-side">
+                <span class="role-when">{{ past.date }}</span>
+                <span class="role-name">{{ past.role }}</span>
+              </span>
+              <span class="arrow big">→</span>
+              <span class="role-side right">
+                <span class="role-when">{{ now.date }}</span>
+                <span class="role-name accent">{{ now.role }}</span>
+              </span>
+            </div>
+            <p class="note">
+              분석한 대화가 {{ past.messages }}개에서 {{ now.messages }}개로 늘면서 역할 설명도 함께
+              바뀌었어요.
+            </p>
+          </div>
+        </section>
 
-      <!-- 각 줄의 화살표(줄 전체가 링크) → 5-1 프로필 -->
-      <ul class="cards">
-        <li>
-          <RouterLink
-            to="/profile"
-            class="card record now"
-            :aria-label="`${now.date} 기록 프로필 보기`"
-          >
-            <span class="record-date">{{ now.date }}</span>
-            <span class="record-meta">지금 기록 · 대화 {{ now.messages }}개</span>
-            <span class="record-completion">완성도 {{ now.completion }}%</span>
-            <svg
-              class="record-arrow"
-              width="18.4"
-              height="18.4"
-              viewBox="0 0 18.4 18.4"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path d="M6.9 4.6 L11.5 9.2 L6.9 13.8" stroke="currentColor" stroke-width="1.53333" />
-            </svg>
-          </RouterLink>
-        </li>
-        <li v-for="period in periods" :key="period.key">
-          <RouterLink
-            to="/profile"
-            class="card record"
-            :aria-label="`${snapshots[period.key].date} 기록 프로필 보기`"
-          >
-            <span class="record-date">{{ snapshots[period.key].date }}</span>
-            <span class="record-meta">
-              {{ period.label }} · 대화 {{ snapshots[period.key].messages }}개
-            </span>
-            <span class="record-completion">완성도 {{ snapshots[period.key].completion }}%</span>
-            <svg
-              class="record-arrow"
-              width="18.4"
-              height="18.4"
-              viewBox="0 0 18.4 18.4"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path d="M6.9 4.6 L11.5 9.2 L6.9 13.8" stroke="currentColor" stroke-width="1.53333" />
-            </svg>
-          </RouterLink>
-        </li>
-      </ul>
+        <section class="panel">
+          <h2 class="section-title">기록 목록</h2>
+          <!-- 각 줄 전체가 링크 → 5-1 프로필 -->
+          <ul class="records">
+            <li>
+              <RouterLink
+                to="/profile"
+                class="card record now"
+                :aria-label="`${now.date} 기록 프로필 보기`"
+              >
+                <span class="record-date">{{ now.date }}</span>
+                <span class="record-meta">지금 기록 · 대화 {{ now.messages }}개</span>
+                <span class="record-completion">{{ now.completion }}%</span>
+                <svg
+                  class="record-arrow"
+                  width="18.4"
+                  height="18.4"
+                  viewBox="0 0 18.4 18.4"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6.9 4.6 L11.5 9.2 L6.9 13.8"
+                    stroke="currentColor"
+                    stroke-width="1.53333"
+                  />
+                </svg>
+              </RouterLink>
+            </li>
+            <li v-for="period in periods" :key="period.key">
+              <RouterLink
+                to="/profile"
+                class="card record"
+                :aria-label="`${snapshots[period.key].date} 기록 프로필 보기`"
+              >
+                <span class="record-date">{{ snapshots[period.key].date }}</span>
+                <span class="record-meta">
+                  {{ period.label }} · 대화 {{ snapshots[period.key].messages }}개
+                </span>
+                <span class="record-completion">{{ snapshots[period.key].completion }}%</span>
+                <svg
+                  class="record-arrow"
+                  width="18.4"
+                  height="18.4"
+                  viewBox="0 0 18.4 18.4"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6.9 4.6 L11.5 9.2 L6.9 13.8"
+                    stroke="currentColor"
+                    stroke-width="1.53333"
+                  />
+                </svg>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -352,46 +378,10 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
   width: 100%;
 }
 
-/* 5-3 · 5-4 와 같은 격자 (시안 Column 810 ÷ 1.35 = 600) */
+/* 내 프로필(5-1) 과 같은 격자 — 가로로 펼치려면 600 은 너무 좁다 */
 .column {
-  width: min(600px, 100% - 48px);
-  padding: 24px 0 48px;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-/* 뒤로 가는 화살표 — 내 프로필(5-1) 로 */
-.back {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  box-shadow: inset 0 0 0 1px var(--dm-border-violet-40);
-  border-radius: 10px;
-  background: var(--dm-surface-white-60);
-  color: var(--dm-text-muted);
-  transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.24s ease,
-    color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.back:hover {
-  transform: scale(1.06);
-  background: var(--dm-white-90);
-  color: var(--dm-brand-purple);
-  box-shadow:
-    inset 0 0 0 1px var(--dm-border-violet-50),
-    var(--dm-shadow-lift);
-}
-.back:active {
-  transform: scale(0.98);
+  width: min(1024px, 100% - 48px);
+  padding: 24px 0 40px;
 }
 
 .titles {
@@ -413,37 +403,152 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
 }
 
 .tabs {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
+/* ── 요약 (좌우 배치) ───────────────────────── */
 .summary {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 24px;
-  padding: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 16px;
+  padding: 18px 24px;
   border-radius: 16px;
   background: var(--dm-gradient-discovery);
 }
-.summary-label {
-  font-size: 13px;
-  line-height: var(--dm-lh-tight);
-  color: #fff;
-}
-.summary-head {
+.summary-main {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--dm-text-on-brand-faint);
+  gap: 4px;
 }
-.summary-line {
-  line-height: 28px;
-}
-.summary-foot {
+.summary-label {
   font-size: 12px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-on-brand-sub);
+}
+.summary-head {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: #fff;
+}
+
+.summary-stats {
+  flex-shrink: 0;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 92px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.stat dt {
+  font-size: 10px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-on-brand-sub);
+}
+.stat dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: #fff;
+  white-space: nowrap;
+}
+.stat .of,
+.stat .to {
+  font-weight: 500;
+  color: var(--dm-text-on-brand-sub);
+}
+.stat .to {
+  margin: 0 4px;
+}
+
+/*
+  ── 구획 박스 ───────────────────────────────
+  지표별 변화 · 역할 변화 · 기록 목록을 각각 박스에 담아 구분한다.
+  박스 안에 또 박스가 겹치면 탁해 보이므로,
+  겉은 흰 계열(surface-white-50) · 안쪽 항목은 연한 보라(surface-violet-8) 로 나눴다.
+*/
+.panel {
+  margin-top: 16px;
+  padding: 16px 20px 20px;
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-35);
+  border-radius: 16px;
+  background: var(--dm-surface-white-50);
+}
+/* 좌우 2단 안에서는 위 여백을 격자가 맡는다 */
+.two-col .panel {
+  margin-top: 0;
+}
+
+/* ── 구획 머리 + 색 설명 ────────────────────── */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.legend {
+  display: flex;
+  gap: 14px;
+  font-size: 11px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+}
+.key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.dot.before {
+  background: var(--dm-brand-violet);
+  opacity: 0.7;
+}
+.dot.after {
+  background: var(--dm-gradient-brand);
+}
+
+/* ── 지표 3열 격자 ─────────────────────────── */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ── 아래 2단 (역할 변화 · 기록 목록) ────────── */
+/* 두 박스의 높이를 맞춰 나란히 놓는다 */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+  margin-top: 16px;
+}
+.records {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .section-title {
@@ -484,19 +589,33 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
     inset 0 0 0 1px var(--dm-border-violet-50),
     var(--dm-shadow-lift);
 }
-.card.role {
-  margin-top: 16px;
+/* 3열에 들어가므로 여백을 조금 줄인다. 박스 안이라 배경은 연한 보라. */
+.card.metric {
+  gap: 8px;
+  padding: 14px;
+  background: var(--dm-surface-violet-8);
+}
+.card.metric:hover {
+  background: var(--dm-surface-violet-14);
+}
+
+/* 역할 변화 — 박스 안 내용 (자체 상자를 갖지 않는다) */
+.role {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   white-space: nowrap;
 }
 .card-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
@@ -558,21 +677,14 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
   color: var(--dm-text-muted);
 }
 
-.bars {
-  display: flex;
-  gap: 8px;
-}
-.bar-group {
-  flex: 1;
-  min-width: 0;
+/*
+  두 막대를 위아래로 붙여 둔다.
+  날짜는 위 legend 에서 한 번만 설명하므로 카드마다 라벨을 두지 않는다.
+*/
+.tracks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.bar-label {
-  font-size: 11px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
+  gap: 4px;
 }
 
 .track {
@@ -597,8 +709,8 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
 }
 
 .note {
-  font-size: 13px;
-  line-height: var(--dm-lh-tight);
+  font-size: 12px;
+  line-height: 1.45;
   color: var(--dm-text-muted);
 }
 
@@ -643,11 +755,12 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
 .card.record {
   flex-direction: row;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  padding: 12px 14px;
   white-space: nowrap;
 }
 .record-date {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
@@ -679,9 +792,16 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
   transform: translateX(3px);
   color: var(--dm-brand-purple);
 }
+/* 박스 안이라 줄도 연한 보라 (겉 박스와 구분) */
+.card.record {
+  background: var(--dm-surface-violet-8);
+}
+.card.record:hover {
+  background: var(--dm-surface-violet-14);
+}
 /* 지금 기록만 배경을 살짝 진하게 */
 .card.record.now {
-  background: var(--dm-surface-violet-14);
+  background: var(--dm-surface-violet-16);
 }
 .card.record.now:hover {
   background: var(--dm-surface-violet-18);
@@ -690,16 +810,39 @@ const periodLabel = computed(() => periods.find((p) => p.key === activePeriod.va
 /* 움직임을 줄이는 설정이면 크기 변화 없이 색만 바뀐다 */
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .back,
   .fill,
   .record-arrow,
   .val.current > span {
     transition: none;
   }
   .card:hover,
-  .back:hover,
   .card.record:hover .record-arrow {
     transform: none;
+  }
+}
+
+/* 좁아지면 단을 줄인다 */
+@media (max-width: 900px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+  .summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .summary-stats {
+    width: 100%;
+  }
+  .stat {
+    flex: 1;
   }
 }
 
