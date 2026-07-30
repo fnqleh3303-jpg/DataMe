@@ -7,36 +7,26 @@
        · 프레임 1200×1000 안의 Modal 640×579 (가운데 x=280)
        · 글: 대화 설명 3줄(#333333), "💬 📊 👀"(항목 아이콘),
               "방금 · 10분 전 · 1시간 전"(#999999 시각)
-       · 색: ConvoItem 선 #f7f7f7 / Seg·SegTab #f2f2f2 /
+       · 색: ConvoItem 선 #f7f7f7 /
               IconCircle #d9f5e5 · #dee8ff · #e3d9ff · #ffebd9
-     제목·필터 항목·간격은 내 구성이다.
+     제목·간격은 내 구성이다.
 
   ⚠️ 8-3 은 시안에서 Modal(닫기 버튼 있는 팝업)이지만, 여기서는 8-2 옆에 놓이는
      박스라 닫기 버튼을 뺐다.
+
+  ⚠️ 여기에는 고르는 게 없다. 어느 대화를 보여줄지는 왼쪽 프로필의 관계 버튼이
+     정하고, 이 박스는 받은 목록을 그대로 다 보여준다.
 -->
 <script setup>
-import { computed, ref } from 'vue'
-
-const props = defineProps({
+defineProps({
   name: { type: String, required: true },
   // [{ id, icon, tone, kind, title, desc, time }]
   convos: { type: Array, required: true },
+  // 왼쪽 프로필에서 고른 관계 이름 (종합이면 빈 값)
+  viewLabel: { type: String, default: '' },
 })
 
 defineEmits(['open'])
-
-// 시안의 Seg / SegTab (#f2f2f2) 자리
-const filters = [
-  { key: 'all', label: '전체' },
-  { key: '감정', label: '감정' },
-  { key: '관계', label: '관계' },
-  { key: '습관', label: '습관' },
-]
-const active = ref('all')
-
-const shown = computed(() =>
-  active.value === 'all' ? props.convos : props.convos.filter((c) => c.kind === active.value),
-)
 </script>
 
 <template>
@@ -44,29 +34,18 @@ const shown = computed(() =>
     <header class="head">
       <div class="titles">
         <h2 class="title">공개 대화</h2>
+        <!-- 왼쪽에서 관계를 고르면 그 관계로 공개한 대화만 남는다 -->
+        <span v-if="viewLabel" class="view-tag">{{ viewLabel }}</span>
         <p class="count">● {{ convos.length }}개 공개 중</p>
       </div>
-      <p class="lead">{{ name }}가 공개한 대화만 볼 수 있어요.</p>
+      <p class="lead">
+        {{ name }}가 {{ viewLabel ? `${viewLabel} 관계로 ` : '' }}공개한 대화만 볼 수 있어요.
+      </p>
     </header>
 
-    <div class="seg" role="tablist">
-      <button
-        v-for="filter in filters"
-        :key="filter.key"
-        type="button"
-        role="tab"
-        class="seg-tab"
-        :class="{ active: active === filter.key }"
-        :aria-selected="active === filter.key"
-        @click="active = filter.key"
-      >
-        {{ filter.label }}
-      </button>
-    </div>
-
     <!-- 누르면 8-4. 공개 대화 상세가 가운데 모달로 뜬다 (페이지는 그대로) -->
-    <ul v-if="shown.length" class="items">
-      <li v-for="convo in shown" :key="convo.id">
+    <ul v-if="convos.length" class="items">
+      <li v-for="convo in convos" :key="convo.id">
         <button
           type="button"
           class="item"
@@ -90,7 +69,11 @@ const shown = computed(() =>
         </button>
       </li>
     </ul>
-    <p v-else class="empty">이 갈래로 공개된 대화가 아직 없어요.</p>
+    <p v-else class="empty">
+      {{
+        viewLabel ? `${viewLabel} 관계로 공개한 대화가 아직 없어요.` : '공개된 대화가 아직 없어요.'
+      }}
+    </p>
   </section>
 </template>
 
@@ -121,6 +104,17 @@ const shown = computed(() =>
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
 }
+/* 지금 보고 있는 관계 표시 */
+.view-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--dm-surface-violet-18);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-brand-purple);
+  white-space: nowrap;
+}
 .count {
   font-size: 12px;
   font-weight: 500;
@@ -131,41 +125,6 @@ const shown = computed(() =>
   font-size: 13px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
-}
-
-/* 시안 Seg (#f2f2f2) 안에 SegTab 이 들어 있는 형태 */
-.seg {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--dm-surface-violet-12);
-}
-.seg-tab {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    box-shadow 0.2s;
-}
-.seg-tab:hover:not(.active) {
-  color: var(--dm-brand-purple);
-}
-.seg-tab.active {
-  background: var(--dm-white-90);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  color: var(--dm-text-heading);
 }
 
 .items {
@@ -294,7 +253,6 @@ const shown = computed(() =>
 
 @media (prefers-reduced-motion: reduce) {
   .item,
-  .seg-tab,
   .more,
   .more svg {
     transition: none;

@@ -112,6 +112,13 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/share',
+      name: 'share-settings',
+      // 내 프로필 공유 설정 (프로필 헤더의 "공유")
+      component: () => import('@/views/ShareSettingsView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/friends',
       name: 'friend-list',
       // 내 친구 목록

@@ -42,10 +42,11 @@ defineProps({
       이전 기록 비교하기
     </RouterLink>
 
-    <button type="button" class="chip">
+    <!-- 9. 내 프로필 공유 설정 화면으로 -->
+    <RouterLink to="/share" class="chip">
       <img :src="iconShare" alt="" class="share-icon" />
       공유
-    </button>
+    </RouterLink>
   </header>
 </template>
 

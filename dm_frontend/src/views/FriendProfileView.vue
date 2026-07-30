@@ -12,6 +12,14 @@
     컨테이너 1024 (5-1 내 프로필 · 4-3 검토 화면과 같은 값), 본문 976, gap 16
     → 왼쪽 약 448 / 오른쪽 약 512
 
+  관계별로 보기
+    친구는 관계마다 다른 프로필을 공개한다. 왼쪽 프로필의 관계 버튼을 누르면
+    · 왼쪽: AI 한마디 · 대표 성향 · 축 점수 · 대화 속 역할이 그 관계 값으로 바뀌고
+    · 오른쪽: 그 관계로 공개한 대화만 남는다 (종합은 전부)
+    · 궁합(8-7)도 지금 보고 있는 관계의 점수로 계산된다
+  데이터는 base(종합)에 관계별 덮어쓰기를 얹는 방식이다 — 관계마다 무엇이
+  달라지는지가 한눈에 보이고 중복도 없다.
+
   ⚠️ 두 시안 모두 안쪽 노드 트리는 읽지 못했다 (Figma MCP 호출 한도).
      기록에 남은 재료는 이것뿐이다.
        · 8-2: 프레임 1200×1000, Column 560×879 (가운데 x=320)
@@ -19,7 +27,7 @@
                  "◎ 대화 속 역할", "● 4개 공개 중", "공개 대화 보기",
                  "실제 인물이 아닌 대화 데이터를 기반으로 만든 AI 프로필입니다."
               색 AI Card #111111(어두운 카드) / Traits·Spectrum #f6f6f6 /
-                 Track #dddddd + Bar #111111(90%) / Chip #f3f3f3 /
+                 Track #dddddd + Bar #111111(90%) / Chip #f3f3f3 / Seg·SegTab #f2f2f2 /
                  배지 친구 #eef7f0·#39724a, 연인 #fde9f0·#9d3b63
        · 8-3: 프레임 1200×1000, Modal 640×579 (가운데 x=280)  — 나머지는 PublicConvoList 주석
      섹션 순서와 간격은 내 구성이다. 한도가 풀리면 107:1616 · 107:2331 을 열어 맞춰야 한다.
@@ -28,6 +36,7 @@
 -->
 <script setup>
 import { computed, ref, watch } from 'vue'
+import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import { useRoute, useRouter } from 'vue-router'
 import avatarDefault from '@/assets/icons/avatar-default.svg'
 import RelationBadge from '@/components/friend/RelationBadge.vue'
@@ -52,24 +61,62 @@ const myAxes = [
 const friends = {
   1: {
     name: '김민주',
+    // 내가 이 친구를 어떤 관계로 등록했는지 (이름 옆 배지 · 8-5 관계 설정의 기본값)
     relation: '친구',
     completion: 76,
     messages: '4,210',
-    headline: '유머로 마음을 여는 공감형',
-    traits: ['유머러스', '잘 웃어줌', '먼저 안부를 물음'],
-    traitNote: '가볍게 분위기를 풀고 마지막에는 진심으로 공감해요.',
-    axes: [
-      { label: '공감 반응', score: 84 },
-      { label: '표현 풍부도', score: 72 },
-      { label: '답장 속도', score: 61 },
+    // 종합 프로필 — 관계 보기는 여기에 필요한 것만 덮어쓴다
+    base: {
+      headline: '유머로 마음을 여는 공감형',
+      traitNote: '가볍게 분위기를 풀고 마지막에는 진심으로 공감해요.',
+      traits: ['유머러스', '잘 웃어줌', '먼저 안부를 물음'],
+      axes: [
+        { label: '공감 반응', score: 84 },
+        { label: '표현 풍부도', score: 72 },
+        { label: '답장 속도', score: 61 },
+      ],
+      role: '대화의 분위기를 띄우는 사람',
+      roleNote: '무거워진 대화를 농담으로 한 번 풀고, 마무리는 진지하게 맞춰줘요.',
+      matchNote: '공감의 결은 비슷하고, 민주가 대화에 유머를 더해줘요.',
+    },
+    views: [
+      { key: 'all', label: '종합' },
+      {
+        key: 'friend',
+        label: '친구',
+        headline: '농담으로 먼저 다가가는 사람',
+        traitNote: '친구에게는 장난이 먼저 나오고, 진지한 말은 뒤에 붙여요.',
+        traits: ['장난', '빠른 답장', '맞장구'],
+        axes: [
+          { label: '공감 반응', score: 88 },
+          { label: '표현 풍부도', score: 80 },
+          { label: '답장 속도', score: 72 },
+        ],
+        role: '먼저 말 붙이는 사람',
+        roleNote: '조용해지면 아무 말이나 던져서 대화를 다시 굴려요.',
+        matchNote: '친구 사이에서는 서로 편하게 말이 오가요.',
+      },
+      {
+        key: 'coworker',
+        label: '동료',
+        headline: '용건부터 챙기는 사람',
+        traitNote: '일 이야기에서는 농담을 줄이고 결론부터 말해요.',
+        traits: ['간결함', '확인 잘함'],
+        axes: [
+          { label: '공감 반응', score: 70 },
+          { label: '표현 풍부도', score: 52 },
+          { label: '답장 속도', score: 78 },
+        ],
+        role: '진행을 챙기는 사람',
+        roleNote: '빠뜨린 게 없는지 마지막에 한 번 더 물어봐요.',
+        matchNote: '업무 대화에서는 속도가 잘 맞아요.',
+      },
     ],
-    role: '대화의 분위기를 띄우는 사람',
-    roleNote: '무거워진 대화를 농담으로 한 번 풀고, 마무리는 진지하게 맞춰줘요.',
-    // 8-7 궁합 한 줄 — 시안에 적혀 있던 문구 그대로
-    matchNote: '공감의 결은 비슷하고, 민주가 대화에 유머를 더해줘요.',
+    // view = 어느 관계로 공개한 대화인지
     convos: [
       {
         id: 1,
+        view: 'friend',
         icon: '💬',
         tone: 'mint',
         kind: '감정',
@@ -91,6 +138,7 @@ const friends = {
       },
       {
         id: 2,
+        view: 'friend',
         icon: '📊',
         tone: 'blue',
         kind: '관계',
@@ -111,6 +159,7 @@ const friends = {
       },
       {
         id: 3,
+        view: 'coworker',
         icon: '👀',
         tone: 'violet',
         kind: '습관',
@@ -121,15 +170,16 @@ const friends = {
         messages: [
           {
             me: false,
-            text: '주말에 전시 갈래? 아니면 그냥 산책? 집에서 영화도 괜찮고.',
+            text: '이번 일정 두 갈래로 잡아봤어. 어느 쪽이 편해?',
             at: '19:41',
           },
-          { me: true, text: '음… 산책이 제일 좋을 것 같아.', at: '19:44' },
-          { me: false, text: 'ㅇㅋ 그럼 산책으로. 안 끌리면 중간에 바꿔도 돼.', at: '19:45' },
+          { me: true, text: '두 번째가 나을 것 같아요.', at: '19:44' },
+          { me: false, text: 'ㅇㅋ 그럼 그걸로. 중간에 막히면 바로 말해줘.', at: '19:45' },
         ],
       },
       {
         id: 4,
+        view: 'friend',
         icon: '💬',
         tone: 'warm',
         kind: '감정',
@@ -150,20 +200,56 @@ const friends = {
     relation: '친구',
     completion: 54,
     messages: '2,980',
-    headline: '답장은 진심인 고양이형',
-    traits: ['신중함', '솔직함', '오래 들어줌'],
-    traitNote: '신중하게 말을 꺼내지만, 마음을 열면 누구보다 솔직해요.',
-    axes: [
-      { label: '공감 반응', score: 77 },
-      { label: '표현 풍부도', score: 48 },
-      { label: '답장 속도', score: 35 },
+    base: {
+      headline: '답장은 진심인 고양이형',
+      traitNote: '신중하게 말을 꺼내지만, 마음을 열면 누구보다 솔직해요.',
+      traits: ['신중함', '솔직함', '오래 들어줌'],
+      axes: [
+        { label: '공감 반응', score: 77 },
+        { label: '표현 풍부도', score: 48 },
+        { label: '답장 속도', score: 35 },
+      ],
+      role: '조용히 곁을 지키는 사람',
+      roleNote: '말수는 적지만 중요한 순간에는 가장 먼저 답장해요.',
+      matchNote: '공감하는 방식은 닮았지만, 답장 속도는 꽤 달라요.',
+    },
+    views: [
+      { key: 'all', label: '종합' },
+      {
+        key: 'friend',
+        label: '친구',
+        headline: '천천히 마음을 여는 사람',
+        traitNote: '친구에게는 시간이 걸려도 결국 다 털어놓는 편이에요.',
+        traits: ['솔직함', '오래 들어줌'],
+        axes: [
+          { label: '공감 반응', score: 82 },
+          { label: '표현 풍부도', score: 55 },
+          { label: '답장 속도', score: 44 },
+        ],
+        role: '끝까지 들어주는 사람',
+        roleNote: '중간에 끊지 않고 상대 말이 끝날 때까지 기다려요.',
+        matchNote: '친구 사이에서는 공감의 결이 특히 잘 맞아요.',
+      },
+      {
+        key: 'family',
+        label: '가족',
+        headline: '말수는 적지만 챙기는 사람',
+        traitNote: '가족에게는 표현이 담백해지고 대신 행동으로 챙겨요.',
+        traits: ['담백함', '챙김'],
+        axes: [
+          { label: '공감 반응', score: 68 },
+          { label: '표현 풍부도', score: 38 },
+          { label: '답장 속도', score: 28 },
+        ],
+        role: '뒤에서 챙기는 사람',
+        roleNote: '먼저 말은 안 꺼내도 필요한 건 미리 준비해 둬요.',
+        matchNote: '가족 대화에서는 서로 속도가 느긋해요.',
+      },
     ],
-    role: '조용히 곁을 지키는 사람',
-    roleNote: '말수는 적지만 중요한 순간에는 가장 먼저 답장해요.',
-    matchNote: '공감하는 방식은 닮았지만, 답장 속도는 꽤 달라요.',
     convos: [
       {
         id: 1,
+        view: 'friend',
         icon: '💬',
         tone: 'mint',
         kind: '감정',
@@ -179,6 +265,7 @@ const friends = {
       },
       {
         id: 2,
+        view: 'friend',
         icon: '📊',
         tone: 'blue',
         kind: '관계',
@@ -192,6 +279,22 @@ const friends = {
           { me: true, text: '결론은 같은데 순서가 달라. 그거만 맞추면 될 것 같아.', at: '20:35' },
         ],
       },
+      {
+        id: 3,
+        view: 'family',
+        icon: '👀',
+        tone: 'warm',
+        kind: '습관',
+        title: '말없이 챙긴 흔적',
+        time: '지난주',
+        desc: '별말 없이 준비물을 미리 챙겨두고 나중에야 짧게 알려준 대화예요.',
+        tags: ['챙김', '담백함'],
+        messages: [
+          { me: false, text: '그거 미리 챙겨뒀어.', at: '08:12' },
+          { me: true, text: '어? 말도 없이 언제 했어.', at: '08:20' },
+          { me: false, text: '어차피 필요할 것 같아서.', at: '08:21' },
+        ],
+      },
     ],
   },
   3: {
@@ -199,21 +302,57 @@ const friends = {
     relation: '친구',
     completion: 80,
     messages: '6,540',
-    headline: '조용한 분위기 메이커',
-    traits: ['경청', '차분함', '분위기 조율'],
-    traitNote: '앞장서지는 않지만 대화가 끊기지 않게 자연스럽게 이어줘요.',
-    // ⚠️ 내 점수(myAxes)와 겹치지 않게 둔다 — 똑같으면 궁합이 100점으로 나온다
-    axes: [
-      { label: '공감 반응', score: 78 },
-      { label: '표현 풍부도', score: 70 },
-      { label: '답장 속도', score: 52 },
+    base: {
+      headline: '조용한 분위기 메이커',
+      traitNote: '앞장서지는 않지만 대화가 끊기지 않게 자연스럽게 이어줘요.',
+      traits: ['경청', '차분함', '분위기 조율'],
+      // ⚠️ 내 점수(myAxes)와 겹치지 않게 둔다 — 똑같으면 궁합이 100점으로 나온다
+      axes: [
+        { label: '공감 반응', score: 78 },
+        { label: '표현 풍부도', score: 70 },
+        { label: '답장 속도', score: 52 },
+      ],
+      role: '대화를 이어 붙이는 사람',
+      roleNote: '상대의 말끝을 받아 다음 이야기로 넘겨주는 역할을 자주 맡아요.',
+      matchNote: '세 축이 모두 비슷해서 대화 흐름이 잘 맞아요.',
+    },
+    views: [
+      { key: 'all', label: '종합' },
+      {
+        key: 'friend',
+        label: '친구',
+        headline: '말끝을 받아주는 사람',
+        traitNote: '친구 사이에서는 흐린 말끝도 알아서 이어 붙여줘요.',
+        traits: ['경청', '이어 말하기'],
+        axes: [
+          { label: '공감 반응', score: 83 },
+          { label: '표현 풍부도', score: 74 },
+          { label: '답장 속도', score: 58 },
+        ],
+        role: '대화를 이어 붙이는 사람',
+        roleNote: '누가 말을 흐리면 자연스럽게 다음 이야기로 넘겨줘요.',
+        matchNote: '친구 대화에서는 흐름이 특히 잘 맞아요.',
+      },
+      {
+        key: 'family',
+        label: '가족',
+        headline: '먼저 안부를 묻는 사람',
+        traitNote: '가족에게는 용건 없이도 먼저 연락하는 편이에요.',
+        traits: ['안부', '느긋함'],
+        axes: [
+          { label: '공감 반응', score: 72 },
+          { label: '표현 풍부도', score: 60 },
+          { label: '답장 속도', score: 40 },
+        ],
+        role: '먼저 연락하는 사람',
+        roleNote: '오래 조용해지면 별일 없어도 한 번 물어봐요.',
+        matchNote: '가족 대화에서는 서로 담백하게 오가요.',
+      },
     ],
-    role: '대화를 이어 붙이는 사람',
-    roleNote: '상대의 말끝을 받아 다음 이야기로 넘겨주는 역할을 자주 맡아요.',
-    matchNote: '세 축이 모두 비슷해서 대화 흐름이 잘 맞아요.',
     convos: [
       {
         id: 1,
+        view: 'family',
         icon: '👀',
         tone: 'violet',
         kind: '습관',
@@ -229,6 +368,7 @@ const friends = {
       },
       {
         id: 2,
+        view: 'friend',
         icon: '📊',
         tone: 'warm',
         kind: '관계',
@@ -244,6 +384,7 @@ const friends = {
       },
       {
         id: 3,
+        view: 'friend',
         icon: '💬',
         tone: 'mint',
         kind: '감정',
@@ -264,15 +405,45 @@ const friends = {
 // 없는 id 로 들어오면 첫 친구를 보여준다 (백엔드 붙으면 404 처리로 바꾼다)
 const friend = computed(() => friends[route.params.id] ?? friends[1])
 
-// 팔로우 눌림 상태 — ⚠️ 화면 안에서만 바뀐다 (백엔드가 붙으면 실제 요청으로)
-const isFollowing = ref(false)
+// ── 관계별 보기 ──────────────────────────────
+const activeView = ref('all')
+
+// base(종합) 위에 고른 관계의 값만 덮어쓴다
+const view = computed(() => {
+  const picked = friend.value.views.find((item) => item.key === activeView.value)
+  return { ...friend.value.base, ...picked }
+})
+
+// 종합은 전부, 관계 보기는 그 관계로 공개한 대화만
+const visibleConvos = computed(() =>
+  activeView.value === 'all'
+    ? friend.value.convos
+    : friend.value.convos.filter((convo) => convo.view === activeView.value),
+)
 
 /*
-  8-5(관계 설정) 과 8-7(궁합) 도 페이지가 아니라 가운데 뜨는 모달이다.
-  8-4 와 같은 방식 — 뒤 배경은 그대로 두고 그 위에 상자만 띄운다.
+  8-4 · 8-5 · 8-7 은 페이지가 아니라 가운데 뜨는 모달이다.
+  뒤 배경은 그대로 두고 그 위에 상자만 띄운다.
 */
+const picked = ref(null)
 const setupOpen = ref(false)
 const matchOpen = ref(false)
+
+// 친구가 바뀌면(주소 이동) 보기와 열려 있던 모달을 되돌린다
+watch(friend, () => {
+  activeView.value = 'all'
+  picked.value = null
+  setupOpen.value = false
+  matchOpen.value = false
+})
+
+// 관계를 바꾸면 그 관계에 없는 대화가 열려 있을 수 있으니 상세를 닫는다
+watch(activeView, () => {
+  picked.value = null
+})
+
+// 팔로우 눌림 상태 — ⚠️ 화면 안에서만 바뀐다 (백엔드가 붙으면 실제 요청으로)
+const isFollowing = ref(false)
 
 function startChat(payload) {
   // 메시지함의 "보낸 대화" 탭에서 이 친구의 AI 와 대화를 시작한다
@@ -281,129 +452,79 @@ function startChat(payload) {
   setupOpen.value = false
   router.push({ path: '/messages', query: { tab: 'sent', friend: friend.value.name } })
 }
-
-/*
-  8-4. 공개 대화 상세는 페이지가 아니라 가운데 뜨는 모달이다. (시안에서도 Modal)
-  고른 대화를 여기 담아 두면 모달이 뜨고, null 이 되면 닫힌다.
-*/
-const picked = ref(null)
-
-// 친구가 바뀌면(주소 이동) 열려 있던 모달을 모두 닫는다
-watch(friend, () => {
-  picked.value = null
-  setupOpen.value = false
-  matchOpen.value = false
-})
 </script>
 
 <template>
   <div class="page">
     <div class="container">
       <div class="body">
-        <!-- ── 왼쪽: 8-2 프로필 박스 ─────────────── -->
-        <section class="profile">
-          <header class="ident">
-            <img :src="avatarDefault" alt="" class="avatar" />
-            <div class="who">
-              <p class="name-row">
-                <span class="name">{{ friend.name }}</span>
-                <RelationBadge :relation="friend.relation" />
+        <!-- ── 왼쪽: 8-2 프로필 박스 (9번 공유 설정 화면과 같은 부품) ── -->
+        <FriendProfileCard
+          class="profile"
+          :name="friend.name"
+          :badge="friend.relation"
+          :completion="friend.completion"
+          :messages="friend.messages"
+          :view="view"
+          :views="friend.views"
+          v-model:active-view="activeView"
+        >
+          <template #actions>
+            <!--
+              시안 Add(친구 추가) 자리 — 기능이 팔로우로 바뀌어 문구만 갈았다.
+              색은 시안 그대로 #eef7f0 바탕 + #53a66f 보더 (이 화면의 초록 계열)
+              ⚠️ 누른 상태는 아직 화면 안에서만 바뀐다 (백엔드 없음)
+            -->
+            <button
+              type="button"
+              class="mini add"
+              :class="{ done: isFollowing }"
+              :aria-pressed="isFollowing"
+              @click="isFollowing = !isFollowing"
+            >
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path
+                  v-if="isFollowing"
+                  d="M2.5 6.2 L4.9 8.6 L9.5 3.6"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path v-else d="M6 2.2 V9.8 M2.2 6 H9.8" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+              {{ isFollowing ? '팔로잉' : '팔로우' }}
+            </button>
 
-                <span class="name-actions">
-                  <!--
-                    시안 Add(친구 추가) 자리 — 기능이 팔로우로 바뀌어 문구만 갈았다.
-                    색은 시안 그대로 #eef7f0 바탕 + #53a66f 보더 (이 화면의 초록 계열)
-                    ⚠️ 누른 상태는 아직 화면 안에서만 바뀐다 (백엔드 없음)
-                  -->
-                  <button
-                    type="button"
-                    class="mini add"
-                    :class="{ done: isFollowing }"
-                    :aria-pressed="isFollowing"
-                    @click="isFollowing = !isFollowing"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                      <path
-                        v-if="isFollowing"
-                        d="M2.5 6.2 L4.9 8.6 L9.5 3.6"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                      />
-                      <path
-                        v-else
-                        d="M6 2.2 V9.8 M2.2 6 H9.8"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                      />
-                    </svg>
-                    {{ isFollowing ? '팔로잉' : '팔로우' }}
-                  </button>
+            <!-- 시안 Msg — #111111 어두운 채움 + 흰 글자 → 브랜드 그라데이션 -->
+            <!-- 누르면 8-5. 관계 설정 상자가 가운데 뜬다 -->
+            <button type="button" class="mini msg" @click="setupOpen = true">
+              <!-- 8-1 카드에 있던 것과 같은 종이비행기 (선 2개) -->
+              <svg width="12" height="12" viewBox="0 0 17 17" fill="none" aria-hidden="true">
+                <path
+                  d="M1.5 8.5 L15.5 1.5 L8.5 15.5 L7 9.9 Z"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                />
+                <path d="M7 9.9 L15.5 1.5" stroke="currentColor" stroke-width="1.6" />
+              </svg>
+              메시지 전송
+            </button>
+          </template>
 
-                  <!-- 시안 Msg — #111111 어두운 채움 + 흰 글자 → 브랜드 그라데이션 -->
-                  <!-- 누르면 8-5. 관계 설정 상자가 가운데 뜬다 -->
-                  <button type="button" class="mini msg" @click="setupOpen = true">
-                    <!-- 8-1 카드에 있던 것과 같은 종이비행기 (선 2개) -->
-                    <svg width="12" height="12" viewBox="0 0 17 17" fill="none" aria-hidden="true">
-                      <path
-                        d="M1.5 8.5 L15.5 1.5 L8.5 15.5 L7 9.9 Z"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linejoin="round"
-                      />
-                      <path d="M7 9.9 L15.5 1.5" stroke="currentColor" stroke-width="1.6" />
-                    </svg>
-                    메시지 전송
-                  </button>
-                </span>
-              </p>
-              <p class="meta">
-                프로필 완성도 {{ friend.completion }}% · 분석 대화 {{ friend.messages }}개
-              </p>
-            </div>
-          </header>
-
-          <p class="section-title">✦ AI 한마디</p>
-          <!-- 시안에서 유일하게 어두웠던 카드(#111111) → 브랜드 그라데이션 -->
-          <div class="comment">
-            <p class="headline">{{ friend.headline }}</p>
-            <p class="comment-note">{{ friend.traitNote }}</p>
-          </div>
-
-          <p class="section-title">● 대표 성향</p>
-          <div class="traits">
-            <ul class="chips">
-              <li v-for="trait in friend.traits" :key="trait" class="chip">{{ trait }}</li>
-            </ul>
-            <ul class="axes">
-              <li v-for="axis in friend.axes" :key="axis.label" class="axis">
-                <span class="axis-label">{{ axis.label }}</span>
-                <span class="track">
-                  <span class="fill" :style="{ width: `${axis.score}%` }" />
-                </span>
-                <span class="axis-score">{{ axis.score }}</span>
-              </li>
-            </ul>
-          </div>
-
-          <p class="section-title">◎ 대화 속 역할</p>
-          <div class="role-box">
-            <p class="role">{{ friend.role }}</p>
-            <p class="role-note">{{ friend.roleNote }}</p>
-          </div>
-
-          <!-- 누르면 8-7. 궁합 상자가 가운데 뜬다 -->
-          <button type="button" class="match-btn" @click="matchOpen = true">
-            나와 {{ friend.name }}의 궁합 보기
-          </button>
-
-          <p class="disclaimer">실제 인물이 아닌 대화 데이터를 기반으로 만든 AI 프로필입니다.</p>
-        </section>
+          <template #footer>
+            <!-- 누르면 8-7. 궁합 상자가 가운데 뜬다 -->
+            <button type="button" class="match-btn" @click="matchOpen = true">
+              나와 {{ friend.name }}의 궁합 보기
+            </button>
+          </template>
+        </FriendProfileCard>
 
         <!-- ── 오른쪽: 8-3 공개 대화 목록 박스 ────── -->
         <PublicConvoList
           class="convo-panel"
           :name="friend.name"
-          :convos="friend.convos"
+          :convos="visibleConvos"
+          :view-label="activeView === 'all' ? '' : view.label"
           @open="picked = $event"
         />
       </div>
@@ -428,18 +549,17 @@ watch(friend, () => {
       @start="startChat"
     />
 
-    <!-- 8-7. 친구와의 궁합 -->
+    <!-- 8-7. 친구와의 궁합 — 지금 보고 있는 관계의 점수로 계산된다 -->
     <MatchModal
       :open="matchOpen"
       :name="friend.name"
-      :friend-axes="friend.axes"
+      :friend-axes="view.axes"
       :my-axes="myAxes"
-      :summary="friend.matchNote"
+      :summary="view.matchNote"
       @close="matchOpen = false"
     />
   </div>
 </template>
-
 <style scoped>
 .page {
   flex: 1;
@@ -464,59 +584,23 @@ watch(friend, () => {
 /*
   두 박스 폭은 시안 박스 크기를 비율로 쓴다.
   8-2 Column 560 : 8-3 Modal 640 → 본문 976 - gap 16 = 960 을 448 : 512 로 나눈다.
+  (박스 안쪽 모양은 FriendProfileCard · PublicConvoList 가 가지고 있다)
 */
 .profile {
   flex: 560 1 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 24px;
-  box-shadow: inset 0 0 0 1px var(--dm-border-violet-40);
-  border-radius: 16px;
-  background: var(--dm-surface-white-65);
 }
 .convo-panel {
   flex: 640 1 0;
   min-width: 0;
 }
 
-/* ── 신분 ─────────────────────────────────── */
-.ident {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding-bottom: 8px;
-}
-.avatar {
-  display: block;
-  flex-shrink: 0;
-  width: 72px;
-  height: 72px;
-}
-.who {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.name-row {
-  display: flex;
-  align-items: center;
-  /* 자리가 좁아지면 버튼이 아래 줄로 내려간다 (이름이 뭉개지지 않게) */
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
+/*
+  아래 두 묶음은 슬롯으로 넘기는 버튼들이다.
+  슬롯 내용은 넘기는 쪽(이 파일) 범위로 컴파일되므로 스타일도 여기 둔다.
+*/
 
 /* ── 이름 오른쪽 버튼 두 개 ────────────────── */
-.name-actions {
-  margin-left: auto;
-  display: flex;
-  flex-shrink: 0;
-  gap: 6px;
-}
 .mini {
   display: inline-flex;
   align-items: center;
@@ -566,143 +650,11 @@ watch(friend, () => {
 .mini.msg:hover {
   filter: brightness(0.95) saturate(1.1);
 }
-.name {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.meta {
-  font-size: 12px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-}
 
-/* 시안의 섹션 이름은 박스 바깥의 작은 회색 글자였다 */
-.section-title {
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-}
-
-/* ── AI 한마디 ─────────────────────────────── */
-.comment {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--dm-gradient-discovery);
-}
-.headline {
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 26px;
-  color: #fff;
-}
-.comment-note {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--dm-text-on-brand-sub);
-}
-
-/* ── 대표 성향 ─────────────────────────────── */
-.traits,
-.role-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  box-shadow: inset 0 0 0 1px var(--dm-border-violet-35);
-  border-radius: 12px;
-  background: var(--dm-surface-white-50);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.chip {
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--dm-surface-violet-16);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-  white-space: nowrap;
-}
-
-.axes {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.axis {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.axis-label {
-  flex-shrink: 0;
-  width: 76px;
-  font-size: 12px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-}
-.track {
-  flex: 1;
-  min-width: 0;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--dm-surface-violet-15);
-  overflow: hidden;
-}
-.fill {
-  display: block;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--dm-gradient-brand);
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.axis-score {
-  flex-shrink: 0;
-  width: 24px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-brand-purple);
-  text-align: right;
-}
-
-/* ── 대화 속 역할 ──────────────────────────── */
-.role {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-}
-.role-note {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--dm-text-muted);
-}
-
-/* ── 궁합 버튼 · 고지 ──────────────────────── */
+/* ── 궁합 버튼 ─────────────────────────────── */
 .match-btn {
   margin-top: 8px;
+  width: 100%;
   padding: 12px 16px;
   border: none;
   border-radius: 10px;
@@ -724,16 +676,9 @@ watch(friend, () => {
   transform: scale(0.98);
 }
 
-.disclaimer {
-  font-size: 12px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-placeholder);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .match-btn,
-  .mini,
-  .fill {
+  .mini {
     transition: none;
   }
   .match-btn:hover,
