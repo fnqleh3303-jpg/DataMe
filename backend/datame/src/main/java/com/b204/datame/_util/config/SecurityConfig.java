@@ -1,5 +1,6 @@
 package com.b204.datame._util.config;
 
+import com.b204.datame._util.security.converter.DataMeJwtPrincipalConverter;
 import com.b204.datame.user.domain.UserRoleType;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
@@ -41,6 +43,7 @@ public class SecurityConfig {
     ) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
@@ -48,7 +51,6 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/sign-up",
                                 "/auth/login",
-                                "/auth/logout",
                                 "/auth/token/refresh",
                                 "/auth/email-verifications/**"
                         ).permitAll()
@@ -83,13 +85,21 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        authoritiesConverter.setAuthoritiesClaimName("roles");
-        authoritiesConverter.setAuthorityPrefix("ROLE_");
+    public JwtAuthenticationConverter jwtAuthenticationConverter(
+            DataMeJwtPrincipalConverter principalConverter
 
-        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
-        authenticationConverter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+    ) {
+        // jwt에서 커스텀 principal을 생성
+        JwtAuthenticationConverter authenticationConverter =
+                new JwtAuthenticationConverter();
+        authenticationConverter.setJwtPrincipalConverter(
+                principalConverter
+        );
+        // 권한 목록을 이미 앞에서 넣었으므로 빈 리스트를 반환
+        authenticationConverter.setJwtGrantedAuthoritiesConverter(
+                jwt -> List.of()
+        );
+
         return authenticationConverter;
     }
 
