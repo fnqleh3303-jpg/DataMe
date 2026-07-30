@@ -4,12 +4,15 @@
 
   메뉴를 추가/수정할 때는 아래 navItems 배열만 고치면 된다.
   아직 만들지 않은 페이지는 to 를 비워두면 링크가 아닌 텍스트로 표시된다.
+
+  돋보기를 누르면 8-8 사용자 검색이 페이지 이동 없이 가운데 상자로 뜬다.
 -->
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import NotificationDropdown from '@/components/layout/NotificationDropdown.vue'
 import SettingsModal from '@/components/layout/SettingsModal.vue'
+import UserSearchModal from '@/components/search/UserSearchModal.vue'
 import iconSearch from '@/assets/icons/search.svg'
 import iconBell from '@/assets/icons/bell.svg'
 import iconSetting from '@/assets/icons/setting.svg'
@@ -28,6 +31,15 @@ const navItems = [
 const route = useRoute()
 const isActive = (item) => item.to && route.path.startsWith(item.to)
 
+// 8-8 사용자 검색 상자
+const searchOpen = ref(false)
+// 검색 결과를 눌러 페이지가 바뀌면 상자를 닫는다
+watch(
+  () => route.fullPath,
+  () => {
+    searchOpen.value = false
+  },
+)
 // 알림 드롭다운 — 벨 버튼 아래에 오른쪽 끝을 맞춰 띄운다
 const notifOpen = ref(false)
 const notifPos = ref({ top: 0, left: 0 })
@@ -67,7 +79,13 @@ const settingsOpen = ref(false)
         <span v-else class="nav-item">{{ item.label }}</span>
       </template>
 
-      <button type="button" class="icon-btn" aria-label="검색">
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="사용자 검색"
+        :aria-expanded="searchOpen"
+        @click="searchOpen = true"
+      >
         <img :src="iconSearch" alt="" width="24" height="24" />
       </button>
 
@@ -88,6 +106,9 @@ const settingsOpen = ref(false)
 
       <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
     </div>
+
+    <!-- 8-8 · 8-8-a. 사용자 검색 — 뒤 배경을 흐린 채 가운데 뜬다 -->
+    <UserSearchModal :open="searchOpen" @close="searchOpen = false" />
   </header>
 </template>
 

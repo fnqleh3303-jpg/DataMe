@@ -59,7 +59,12 @@ watch(
       lockScroll()
       holdsLock = true
       await nextTick()
-      boxRef.value?.focus()
+      /*
+        안에 data-autofocus 가 붙은 요소(검색창 같은 것)가 있으면 거기로,
+        없으면 상자 자체로 포커스를 옮긴다.
+      */
+      const target = boxRef.value?.querySelector('[data-autofocus]')
+      ;(target ?? boxRef.value)?.focus()
     } else if (!open && holdsLock) {
       unlockScroll()
       holdsLock = false
