@@ -1,6 +1,7 @@
 package com.b204.datame.user.auth.service;
 
 import com.b204.datame._util.config.EmailVerificationProperties;
+import com.b204.datame._util.crypto.UserDataKeyGenerator;
 import com.b204.datame._util.security.JwtTokenProvider;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserExepction;
@@ -16,6 +17,7 @@ import com.b204.datame.user.domain.UserRoleType;
 import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -33,21 +35,33 @@ public class UserAuthService {
 
     private final EmailVerificationProperties emailVerificationProperties;
     private final UserRepository userRepository;
+    // email 관련
     private final EmailSender emailSender;
     private final EmailVerificationCodeStore verificationCodeStore;
+    
+    // jwt 관련
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
     private final RefreshTokenService refreshTokenService;
 
+    // 암호화 관련
+    private final UserDataKeyGenerator userDataKeyGenerator;
+    @Value("${crypto.rsa.key-id}")
+    private String wrappingKeyId;
+
     @Transactional
     public void signUp(SignUpRequestDto signUpRequestDto) {
+        byte[] wrappedAesKey =
+                userDataKeyGenerator.generateWrappedAesKey();
+
         UserEntity user = UserEntity.builder()
                 .name(signUpRequestDto.getName())
                 .nickname(signUpRequestDto.getNickname())
                 .email(signUpRequestDto.getEmail())
                 .password(passwordEncoder.encode(signUpRequestDto.getPassword()))
                 .loginType(UserLoginType.LOCAL)
+                .wrappedAesKey(wrappedAesKey)
                 .role(UserRoleType.USER)
                 .build();
         userRepository.save(user);
