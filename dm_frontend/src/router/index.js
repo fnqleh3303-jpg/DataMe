@@ -70,6 +70,13 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/notifications',
+      name: 'notifications',
+      // 알림 전체보기 (헤더 벨 드롭다운의 "모든 알림 보기")
+      component: () => import('@/views/NotificationsView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/profile',
       name: 'profile',
       // 내 프로필 (종합 / 관계별)
