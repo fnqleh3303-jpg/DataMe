@@ -1,4 +1,4 @@
-@'
+
 # Virtual environment
 .venv/
 
@@ -16,4 +16,3 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .coverage
-'@ | Out-File -Encoding utf8 .gitignore
