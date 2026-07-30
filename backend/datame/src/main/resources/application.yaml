@@ -2,7 +2,10 @@ spring:
   application:
     name: datame
   config:
-    import: "file:backend/datame/.env[.properties]"
+    # 실행 위치가 backend/datame 이든 저장소 루트이든 .env 를 찾도록 두 경로를 모두 둔다
+    import:
+      - "optional:file:.env[.properties]"
+      - "optional:file:backend/datame/.env[.properties]"
   datasource:
     url: jdbc:mysql://localhost:3306/${MYSQL_DATABASE}?useSSL=false&useUnicode=true&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER}

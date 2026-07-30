@@ -9,7 +9,9 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public class RelationEntity {
-
+    public RelationEntity(String relationType) {
+        this.relationType = relationType;
+    }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "relation_id")
