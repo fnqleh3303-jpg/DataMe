@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     log_level: LogLevel = "INFO"
     request_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
 
+    openai_model: str = "gpt-4o-mini"
+    provider_max_retries: int = Field(default=2, ge=0, le=5)
+    provider_retry_base_delay: float = Field(default=1.0, gt=0, le=10)
+
+
 
 @lru_cache
 def get_settings() -> Settings:
