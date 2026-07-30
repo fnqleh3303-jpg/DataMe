@@ -1,0 +1,34 @@
+{
+  "jobId": 1024,
+  "userId": 77,
+  "relationId": 3,
+  "profile": {
+    "aiSummary": "선톡은 어렵지만 답장은 진심인 고양이형",
+    "role": "리스너",
+    "stableRelationship": 72,
+    "preferenceEnergy": 48,
+    "reaction": 81,
+    "replySpeed": 55,
+    "participationRate": 63,
+    "expression": 69,
+    "completeness": 88
+  },
+  "wordAnalysis": {
+    "questionRate": 31,
+    "empathyDayAvg": 3,
+    "lmaoRate": 22,
+    "lolRate": 7,
+    "observation": "질문으로 대화를 여는 빈도가 높습니다",
+    "aiAnalysis": "말하게 만드는 쪽에 가깝습니다"
+  },
+  "encryptedItems": [
+    {
+      "contentRef": "3f2b1a44-0000-4000-8000-000000000001",
+      "sourceType": "knowledge",
+      "ciphertext": "QkFTRTY0X0NJUEhFUlRFWFQ=",
+      "iv": "QkFTRTY0X0lW",
+      "aad": "QkFTRTY0X0FBRA=="
+    }
+  ],
+  "sourceDeleted": true
+}
