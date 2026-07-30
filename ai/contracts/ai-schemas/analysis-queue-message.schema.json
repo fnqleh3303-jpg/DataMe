@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dataMe.internal/contracts/ai-schemas/analysis-queue-message.schema.json",
+  "title": "AnalysisQueueMessage",
+  "type": "object",
+  "required": ["jobId", "userId", "relationId", "ownerName"],
+  "additionalProperties": false,
+  "properties": {
+    "jobId": { "type": "integer" },
+    "userId": { "type": "integer" },
+    "relationId": { "type": "integer" },
+    "ownerName": { "type": "string" }
+  }
+}

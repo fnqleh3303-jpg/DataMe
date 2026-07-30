@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dataMe.internal/contracts/ai-schemas/analysis-result-callback.schema.json",
+  "title": "AnalysisResultCallback",
+  "type": "object",
+  "required": ["jobId", "userId", "relationId", "profile", "wordAnalysis", "encryptedItems", "sourceDeleted"],
+  "additionalProperties": false,
+  "properties": {
+    "jobId": { "type": "integer" },
+    "userId": { "type": "integer" },
+    "relationId": { "type": "integer" },
+    "profile": {
+      "type": "object",
+      "required": [
+        "aiSummary", "role", "stableRelationship", "preferenceEnergy",
+        "reaction", "replySpeed", "participationRate", "expression", "completeness"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "aiSummary": { "type": "string", "maxLength": 30 },
+        "role": {
+          "type": "string",
+          "enum": ["분위기 메이커", "리스너", "약속 추진자", "갈등 중재자", "정보전달자", "관전자"]
+        },
+        "stableRelationship": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "preferenceEnergy": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "reaction": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "replySpeed": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "participationRate": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "expression": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "completeness": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "wordAnalysis": {
+      "type": "object",
+      "required": ["questionRate", "empathyDayAvg", "lmaoRate", "lolRate", "observation", "aiAnalysis"],
+      "additionalProperties": false,
+      "properties": {
+        "questionRate": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "empathyDayAvg": { "type": "integer", "minimum": 0 },
+        "lmaoRate": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "lolRate": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "observation": { "type": "string", "maxLength": 50 },
+        "aiAnalysis": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "encryptedItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["contentRef", "sourceType", "ciphertext", "iv", "aad"],
+        "additionalProperties": false,
+        "properties": {
+          "contentRef": { "type": "string", "format": "uuid" },
+          "sourceType": { "type": "string", "enum": ["knowledge", "talk"] },
+          "ciphertext": { "type": "string" },
+          "iv": { "type": "string" },
+          "aad": { "type": "string" }
+        }
+      }
+    },
+    "sourceDeleted": { "type": "boolean" }
+  }
+}

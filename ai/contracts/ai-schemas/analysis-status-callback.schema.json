@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dataMe.internal/contracts/ai-schemas/analysis-status-callback.schema.json",
+  "title": "AnalysisStatusCallback",
+  "type": "object",
+  "required": ["jobId", "status", "progress"],
+  "additionalProperties": false,
+  "properties": {
+    "jobId": { "type": "integer" },
+    "status": {
+      "type": "string",
+      "enum": ["VALIDATING", "PARSING", "ANALYZING", "REVIEW_REQUIRED", "FAILED"]
+    },
+    "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "errorCode": {
+      "type": "string",
+      "enum": [
+        "DECRYPTION_FAILED",
+        "PARSE_FAILED",
+        "UNSUPPORTED_FORMAT",
+        "FILE_TOO_LARGE",
+        "LLM_FAILED",
+        "VECTOR_STORE_FAILED",
+        "INTERNAL_ERROR"
+      ]
+    },
+    "errorMessage": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "FAILED" } }, "required": ["status"] },
+      "then": { "required": ["errorCode", "errorMessage"] },
+      "else": { "not": { "anyOf": [{ "required": ["errorCode"] }, { "required": ["errorMessage"] }] } }
+    }
+  ]
+}
