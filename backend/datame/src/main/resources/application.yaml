@@ -34,6 +34,16 @@ spring:
 
 datame:
   auth:
+    jwt:
+      issuer: ${JWT_ISSUER}
+      secret: ${JWT_SECRET}
+      access-token-expires: ${JWT_ACCESS_TOKEN_EXPIRES}
+    refresh-token:
+      cookie-name: ${REFRESH_TOKEN_COOKIE_NAME}
+      cookie-path: ${REFRESH_TOKEN_COOKIE_PATH}
+      same-site: ${REFRESH_TOKEN_SAME_SITE}
+      secure: ${REFRESH_TOKEN_SECURE}
+      expires: ${REFRESH_TOKEN_EXPIRES}
     email-verification:
       code-length: ${EMAIL_CODE_LENGTH}
       expires: ${EMAIL_EXPIRATION}

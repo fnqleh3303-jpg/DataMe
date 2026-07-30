@@ -32,10 +32,10 @@ public class GlobalExceptionHandler {
     }
 
 
-    // 이메일 예외 처리
+    // 유저 예외 처리
     @ExceptionHandler(UserExepction.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(UserExepction e) {
-        log.warn("이메일에서 예외 발생: {}", e.getMessage());
+        log.warn("유저에서 예외 발생: {}", e.getMessage());
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));

@@ -1,18 +1,26 @@
 package com.b204.datame.user.auth.service;
 
 import com.b204.datame._util.config.EmailVerificationProperties;
+import com.b204.datame._util.security.JwtTokenProvider;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserExepction;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
 import com.b204.datame.user.auth.dto.req.SignUpRequestDto;
+import com.b204.datame.user.auth.dto.res.AuthTokenResult;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserLoginType;
+import com.b204.datame.user.domain.UserPrincipal;
+import com.b204.datame.user.domain.UserRoleType;
 import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.mail.MailException;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -27,10 +35,11 @@ public class UserAuthService {
     private final UserRepository userRepository;
     private final EmailSender emailSender;
     private final EmailVerificationCodeStore verificationCodeStore;
-
-    // 암호화
     private final PasswordEncoder passwordEncoder;
-    // 회원가입
+    private final JwtTokenProvider jwtTokenProvider;
+    private final AuthenticationManager authenticationManager;
+    private final RefreshTokenService refreshTokenService;
+
     @Transactional
     public void signUp(SignUpRequestDto signUpRequestDto) {
         UserEntity user = UserEntity.builder()
@@ -39,11 +48,11 @@ public class UserAuthService {
                 .email(signUpRequestDto.getEmail())
                 .password(passwordEncoder.encode(signUpRequestDto.getPassword()))
                 .loginType(UserLoginType.LOCAL)
+                .role(UserRoleType.USER)
                 .build();
         userRepository.save(user);
     }
 
-    // 이메일 인증코드 전송
     @Transactional
     public void sendEmailVerificationCode(EmailRequestDto emailRequestDto) {
         String email = emailRequestDto.getEmail();
@@ -65,8 +74,7 @@ public class UserAuthService {
             throw new UserExepction(UserErrorCode.FAILED_SEND_EMAIL);
         }
     }
-    
-    // 이메일 인증코드 확인
+
     @Transactional
     public void confirmEmailVerificationCode(CodeRequestDto codeRequestDto) {
         String email = codeRequestDto.getEmail();
@@ -83,21 +91,57 @@ public class UserAuthService {
         verificationCodeStore.delete(email);
     }
 
-    // 로그인
-    public Long login(LoginRequestDto loginRequestDto) {
-        // 이메일 존재 확인
-        UserEntity user = userRepository.findByEmail(loginRequestDto.getEmail())
-                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
-        // 비밀번호 일치 확인
-        if(!passwordEncoder.matches(loginRequestDto.getPassword(), user.getPassword()))
-            throw new UserExepction(UserErrorCode.PASSWORD_MISMATCH);
+    @Transactional
+    public AuthTokenResult login(LoginRequestDto loginRequestDto) {
+        Authentication authenticationRequest = UsernamePasswordAuthenticationToken
+                .unauthenticated(loginRequestDto.getEmail(), loginRequestDto.getPassword());
 
-        return user.getUserId();
+        try {
+            Authentication authentication = authenticationManager.authenticate(authenticationRequest);
+            UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
+            return issueTokens(principal);
+        } catch (AuthenticationException exception) {
+            throw new UserExepction(UserErrorCode.INVALID_LOGIN_CREDENTIALS);
+        }
+    }
+
+    @Transactional
+    public AuthTokenResult refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        Long userId = refreshTokenService.findUserId(refreshToken)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN));
+
+        refreshTokenService.delete(refreshToken);
+
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN));
+
+        return issueTokens(UserPrincipal.from(user));
     }
     
-    
-    ////////////////////////////////////////////////////////
-    // 인증코드 생성
+
+    @Transactional
+    public void logout(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            return;
+        }
+        refreshTokenService.delete(refreshToken);
+    }
+
+
+    private AuthTokenResult issueTokens(UserPrincipal principal) {
+        return AuthTokenResult.builder()
+                .accessToken(jwtTokenProvider.createAccessToken(principal))
+                .tokenType("Bearer")
+                .expiresIn(jwtTokenProvider.getAccessTokenExpiresInSeconds())
+                .userId(principal.getUserId())
+                .refreshToken(refreshTokenService.issue(principal.getUserId()))
+                .build();
+    }
+
     private String generateVerificationCode() {
         StringBuilder code = new StringBuilder();
         for (int i = 0; i < emailVerificationProperties.codeLength(); i++) {
