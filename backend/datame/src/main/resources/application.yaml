@@ -50,3 +50,7 @@ datame:
     email-verification:
       code-length: ${EMAIL_CODE_LENGTH}
       expires: ${EMAIL_EXPIRATION}
+crypto:
+  rsa:
+    public-key-location: classpath:keys/public-key.pem
+    key-id: datame-rsa-2026-07

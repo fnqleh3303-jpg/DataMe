@@ -43,3 +43,9 @@ tasks.named('test') {
 tasks.named('bootRun') {
 	workingDir = projectDir
 }
+
+tasks.named('processResources') {
+	from("$projectDir/public-key.pem") {
+		into "keys"
+	}
+}

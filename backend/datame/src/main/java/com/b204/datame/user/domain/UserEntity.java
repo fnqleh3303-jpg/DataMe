@@ -16,12 +16,13 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class UserEntity {
     @Builder
-    public UserEntity(String name, String nickname, String email, String password, UserLoginType loginType, UserRoleType role) {
+    public UserEntity(String name, String nickname, String email, String password, UserLoginType loginType, byte[] wrappedAesKey, UserRoleType role) {
         this.name = name;
         this.nickname = nickname;
         this.email = email;
         this.password = password;
         this.loginType = loginType;
+        this.wrappedAesKey = wrappedAesKey;
         this.role = role;
     }
 
@@ -64,6 +65,9 @@ public class UserEntity {
 
     @Column(name="deleted_at")
     private LocalDateTime deletedAt;
+
+    @Column(name="aes_key", nullable = false)
+    private byte[] wrappedAesKey;
 
     @Enumerated(EnumType.STRING)
     @Column(name="role", length=20, nullable = false)
