@@ -5,7 +5,8 @@
 -->
 <script setup>
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
 import BaseCheckbox from '@/components/common/BaseCheckbox.vue'
@@ -28,8 +29,21 @@ const socials = [
   { key: 'google', label: 'Google로 계속하기', icon: googleIcon },
 ]
 
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
 function submit() {
   // TODO: 백엔드 로그인 API 연결 (api/auth.js)
+  //       지금은 API 가 없어 로그인했다는 표시만 남긴다 (임시)
+  auth.login()
+
+  /*
+    분석하려다 로그인 화면으로 넘어온 경우 원래 있던 곳으로 돌려보낸다.
+    (메인 화면이 ?redirect=/#analyze 를 붙여 보낸다)
+  */
+  const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+  router.push(back)
 }
 
 function loginWith(provider) {

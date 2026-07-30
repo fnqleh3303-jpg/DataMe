@@ -9,6 +9,18 @@ import MainView from '@/views/MainView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+
+  /*
+    주소에 #구역이름 이 붙어 있으면 그 구역으로 스크롤한다.
+    (로그인 후 /#analyze 로 돌아왔을 때 대화 분석 구역으로 바로 내려가도록)
+    그 밖에는 뒤로 가기면 원래 위치, 새 화면이면 맨 위.
+  */
+  scrollBehavior(to, from, savedPosition) {
+    if (to.hash) return { el: to.hash, top: 24, behavior: 'smooth' }
+    if (savedPosition) return savedPosition
+    return { top: 0 }
+  },
+
   routes: [
     {
       path: '/',
@@ -28,18 +40,22 @@ const router = createRouter({
       component: () => import('@/views/RegisterView.vue'),
     },
     {
+      /*
+        채팅 업로드 전용 페이지는 없앴다. 업로드는 메인 화면(/) 의
+        대화 분석 구역(#analyze)에서만 한다.
+        예전 주소로 들어오면 빈 화면이 뜨지 않게 그 구역으로 보낸다.
+      */
       path: '/upload',
-      name: 'chat-upload',
-      // 채팅 데이터 업로드 화면
-      component: () => import('@/views/ChatUploadView.vue'),
-      meta: { layout: 'app' },
+      redirect: { path: '/', hash: '#analyze' },
     },
     {
+      /*
+        분석 대기 화면(/analyzing)도 없앴다. 분석은 비동기로 돌아가므로
+        기다리는 화면 대신 헤더 알림 맨 위 고정 줄에서 진행률을 본다.
+        예전 주소로 들어오면 메인으로 보낸다.
+      */
       path: '/analyzing',
-      name: 'analyzing',
-      // 분석 진행 중 화면
-      component: () => import('@/views/AnalyzingView.vue'),
-      meta: { layout: 'app' },
+      redirect: '/',
     },
     {
       path: '/analysis-done',

@@ -1,9 +1,13 @@
 <!--
-  FriendCompareCard = 친구인 나 (Figma 226:816)
-  항목마다 막대 두 개 — 왼쪽(연한 색)은 전체 평균, 오른쪽(진한 색)은 친구 관계.
+  FriendCompareCard = 관계인 나 (예: 친구인 나) — Figma 226:816
+  항목마다 막대 두 개 — 왼쪽(연한 색)은 전체 평균, 오른쪽(진한 색)은 그 관계.
 
   막대 그룹에 마우스를 올리면 그 그룹의 두 막대가 진해진다.
   (막대 하나가 아니라 그룹 전체를 판정 영역으로 잡아 맞추기 쉽게 했다)
+
+  ⚠️ 항목은 육각형(스펙트럼) 6개 축과 같은 것을 쓴다.
+     시안은 3개(반응 · 농담 · 답장)였지만, 같은 화면의 육각형과 축이 어긋나
+     6개로 맞췄다. 항목이 6개라 막대 폭·간격·글자를 함께 줄였다.
 -->
 <script setup>
 defineProps({
@@ -96,7 +100,8 @@ defineProps({
   display: flex;
   align-items: stretch;
   justify-content: center;
-  gap: 20px;
+  /* 6개가 들어가므로 간격을 줄였다 */
+  gap: 8px;
   min-height: 96px;
 }
 
@@ -116,18 +121,27 @@ defineProps({
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 6px;
+  gap: 3px;
   min-height: 72px;
   width: 100%;
 }
 
 .bar {
-  width: 12px;
+  width: 9px;
   border-radius: 3px 3px 0 0;
   background: var(--bar-color);
   transition:
+    height 0.5s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.2s,
     filter 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition:
+      opacity 0.2s,
+      filter 0.2s;
+  }
 }
 /* 전체 평균 막대는 연하게 */
 .bar.all {
@@ -145,11 +159,13 @@ defineProps({
   color: var(--dm-text-heading);
 }
 
+/* 6개가 나란히 서므로 축 이름은 줄바꿈해서 가운데 맞춘다 */
 .bar-label {
   font-size: 10px;
-  line-height: var(--dm-lh-tight);
+  line-height: 1.25;
   color: var(--dm-text-muted);
-  white-space: nowrap;
+  text-align: center;
+  word-break: keep-all;
   transition: color 0.2s;
 }
 

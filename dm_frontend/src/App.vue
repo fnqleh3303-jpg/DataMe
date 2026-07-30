@@ -11,6 +11,7 @@ import { RouterView, useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import LandingLayout from '@/layouts/LandingLayout.vue'
 import AppLayout from '@/layouts/AppLayout.vue'
+import ToastHost from '@/components/common/ToastHost.vue'
 
 const route = useRoute()
 
@@ -27,4 +28,7 @@ const layout = computed(() => layouts[route.meta.layout] ?? DefaultLayout)
   <component :is="layout">
     <RouterView />
   </component>
+
+  <!-- 어느 화면에서든 토스트가 뜰 수 있게 여기 한 번만 붙여 둔다 -->
+  <ToastHost />
 </template>

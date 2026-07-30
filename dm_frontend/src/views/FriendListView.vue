@@ -21,8 +21,9 @@
      팔로잉 3명 / 팔로워 2명 — 김준형만 맞팔이 아니라 팔로잉에만 있다.
 -->
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import FriendCard from '@/components/friend/FriendCard.vue'
+import { withParticle } from '@/utils/korean'
 
 // 내가 팔로우하는 사람
 const following = [
@@ -69,7 +70,28 @@ const tabs = computed(() => [
 
 const activeTab = ref('following')
 const current = computed(() => tabs.value.find((tab) => tab.key === activeTab.value))
-const people = computed(() => (activeTab.value === 'following' ? following : followers))
+
+// 지금 탭의 전체 목록
+const source = computed(() => (activeTab.value === 'following' ? following : followers))
+
+// ── 목록 안에서 이름으로 찾기 ─────────────────
+const keyword = ref('')
+const trimmed = computed(() => keyword.value.trim().toLowerCase())
+const searching = computed(() => trimmed.value.length > 0)
+
+const people = computed(() =>
+  searching.value
+    ? source.value.filter((person) => person.name.toLowerCase().includes(trimmed.value))
+    : source.value,
+)
+
+/*
+  탭을 바꾸면 검색어를 비운다.
+  안 그러면 "팔로잉에서 찾던 이름"이 팔로워에는 없어 빈 목록만 보인다.
+*/
+watch(activeTab, () => {
+  keyword.value = ''
+})
 
 function cancelFollow(person) {
   // TODO: 팔로잉이면 팔로우 취소, 팔로워면 삭제 요청을 보낸다 (백엔드 연결 후)
@@ -104,7 +126,47 @@ function cancelFollow(person) {
         </button>
       </div>
 
-      <p class="hint">{{ current.hint }} {{ current.count }}명</p>
+      <!-- 지금 탭의 목록 안에서 이름으로 찾는다 -->
+      <div class="search">
+        <svg
+          class="search-icon"
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.5" />
+          <path d="M10.5 10.5 L14 14" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        <input
+          v-model="keyword"
+          type="search"
+          class="input"
+          :placeholder="`${current.label} 중에서 이름 검색`"
+          :aria-label="`${current.hint} 중에서 이름 검색`"
+        />
+        <button
+          v-if="keyword"
+          type="button"
+          class="clear"
+          aria-label="검색어 지우기"
+          title="검색어 지우기"
+          @click="keyword = ''"
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+            <path d="M3 3 L9 9 M9 3 L3 9" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="hint">
+        {{
+          searching
+            ? `“${keyword.trim()}” 검색 결과 ${people.length}명`
+            : `${current.hint} ${current.count}명`
+        }}
+      </p>
 
       <ul v-if="people.length" class="friends">
         <FriendCard
@@ -119,7 +181,13 @@ function cancelFollow(person) {
         />
       </ul>
       <p v-else class="empty">
-        {{ activeTab === 'following' ? '아직 팔로우한 사람이 없어요.' : '아직 팔로워가 없어요.' }}
+        {{
+          searching
+            ? `“${keyword.trim()}”${withParticle(keyword.trim())} 맞는 사람이 없어요.`
+            : activeTab === 'following'
+              ? '아직 팔로우한 사람이 없어요.'
+              : '아직 팔로워가 없어요.'
+        }}
       </p>
     </div>
   </div>
@@ -211,11 +279,78 @@ function cancelFollow(person) {
   color: var(--dm-text-on-brand-faint);
 }
 
+/* ── 목록 안 검색 (헤더 사용자 검색과 같은 모양) ── */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-45);
+  border-radius: 12px;
+  background: var(--dm-surface-white-60);
+  transition: box-shadow 0.2s ease;
+}
+.search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--dm-brand-purple);
+}
+.search-icon {
+  flex-shrink: 0;
+  color: var(--dm-text-muted);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+}
+.input::placeholder {
+  color: var(--dm-text-placeholder);
+}
+.input:focus {
+  outline: none;
+}
+/* 브라우저가 붙이는 기본 지우기 아이콘은 숨기고 우리 버튼을 쓴다 */
+.input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.clear {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--dm-surface-violet-18);
+  color: var(--dm-text-muted);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.clear:hover {
+  background: var(--dm-brand-purple);
+  color: #fff;
+}
+
 .hint {
   margin-top: 12px;
   font-size: 12px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search,
+  .clear {
+    transition: none;
+  }
 }
 
 /* 시안: 카드 사이 간격 24 */

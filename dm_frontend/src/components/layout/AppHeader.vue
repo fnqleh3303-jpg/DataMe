@@ -6,20 +6,34 @@
   아직 만들지 않은 페이지는 to 를 비워두면 링크가 아닌 텍스트로 표시된다.
 
   돋보기를 누르면 8-8 사용자 검색이 페이지 이동 없이 가운데 상자로 뜬다.
+
+  메인 화면(랜딩)도 이 헤더를 쓴다.
+  스크롤을 내려도 메뉴가 사라지지 않도록 헤더는 위에 붙어 있는다(sticky).
+
+  첫 메뉴 "내 프로필 만들기" 는 이름이 어디서든 같고, 언제나 메인 화면의
+  대화 분석 구역(#analyze)으로 데려간다. 채팅 업로드는 그 한 곳에서만 한다.
+  (예전에는 /upload 라는 업로드 전용 페이지가 따로 있었고 메뉴 이름도
+   화면에 따라 "정보 업데이트"로 바뀌었는데, 둘 다 없앴다)
 -->
 <script setup>
 import { ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import NotificationDropdown from '@/components/layout/NotificationDropdown.vue'
 import SettingsModal from '@/components/layout/SettingsModal.vue'
 import UserSearchModal from '@/components/search/UserSearchModal.vue'
+import { useAuthStore } from '@/stores/auth'
+import { scrollToId } from '@/utils/scroll'
 import iconSearch from '@/assets/icons/search.svg'
 import iconBell from '@/assets/icons/bell.svg'
 import iconSetting from '@/assets/icons/setting.svg'
 
+// 지금 보고 있는 페이지의 메뉴를 그라데이션으로 강조한다
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
 // 메뉴 목록 (to: 라우터 경로 / 없으면 준비중 메뉴)
 const navItems = [
-  { label: '정보 업데이트', to: '/upload' },
   { label: '내 AI', to: '/chat' },
   { label: '내 프로필', to: '/profile' },
   // 친구 → 팔로우 기능으로 바뀌어 이름만 갈았다 (경로는 그대로 /friends)
@@ -27,9 +41,20 @@ const navItems = [
   { label: '내 채팅', to: '/messages' },
 ]
 
-// 지금 보고 있는 페이지의 메뉴를 그라데이션으로 강조한다
-const route = useRoute()
 const isActive = (item) => item.to && route.path.startsWith(item.to)
+
+/*
+  "내 프로필 만들기" — 채팅 업로드는 메인 화면의 분석 구역에서만 한다.
+  메인에 있으면 그 구역으로 스크롤하고, 다른 화면이면 메인으로 옮긴 뒤
+  라우터의 scrollBehavior 가 #analyze 로 내려준다.
+*/
+function goCreateProfile() {
+  if (route.path === '/') {
+    scrollToId('analyze')
+    return
+  }
+  router.push({ path: '/', hash: '#analyze' })
+}
 
 // 8-8 사용자 검색 상자
 const searchOpen = ref(false)
@@ -67,6 +92,11 @@ const settingsOpen = ref(false)
     <RouterLink to="/" class="logo">DataMe</RouterLink>
 
     <div class="menu">
+      <!-- 채팅 업로드로 가는 유일한 입구 (메인 화면의 분석 구역) -->
+      <button type="button" class="nav-item nav-btn" @click="goCreateProfile">
+        내 프로필 만들기
+      </button>
+
       <template v-for="item in navItems" :key="item.label">
         <RouterLink
           v-if="item.to"
@@ -105,6 +135,9 @@ const settingsOpen = ref(false)
       </button>
 
       <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
+
+      <!-- 로그인 전에는 로그인 자리를 함께 보여준다 -->
+      <RouterLink v-if="!auth.isLoggedIn" to="/login" class="login-link">로그인</RouterLink>
     </div>
 
     <!-- 8-8 · 8-8-a. 사용자 검색 — 뒤 배경을 흐린 채 가운데 뜬다 -->
@@ -113,14 +146,23 @@ const settingsOpen = ref(false)
 </template>
 
 <style scoped>
+/*
+  스크롤을 내려도 메뉴가 사라지지 않게 위에 붙어 있는다.
+  랜딩의 배경(물감 블롭)이 헤더 뒤로 비쳐 보이도록 반투명 + blur 로 뒀다.
+  z-index 는 모달 막(100)보다 낮게 둬서 모달이 헤더를 덮는다.
+*/
 .header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 32px;
   height: 100px;
   padding: 14px 40px;
-  background: var(--dm-bg);
+  background: color-mix(in srgb, var(--dm-bg) 80%, transparent);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--dm-border-violet-40);
 }
 
@@ -148,6 +190,32 @@ const settingsOpen = ref(false)
   transition: color 0.2s;
 }
 .nav-item:not(.primary):hover {
+  color: var(--dm-brand-purple);
+}
+/* 구역으로 내려가는 메뉴는 button 이라 기본 모양을 지워 링크와 같게 맞춘다 */
+.nav-btn {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.login-link {
+  margin-left: 4px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-45);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.login-link:hover {
+  background: var(--dm-white-90);
   color: var(--dm-brand-purple);
 }
 

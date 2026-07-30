@@ -1,12 +1,16 @@
 <!--
-  LandingLayout = 랜딩(로그인 전) 화면 뼈대
-  기준: prism_design 수정본.html — 배경 블롭 3개(auroraShift) + 자체 헤더 + 공용 SiteFooter
+  LandingLayout = 랜딩 화면 뼈대
+  기준: prism_design 수정본.html — 배경 블롭 3개(auroraShift) + 공용 SiteFooter
 
-  앱 화면(DefaultLayout)과 헤더 디자인이 달라서 레이아웃을 따로 뒀다.
+  헤더는 서비스 화면과 같은 AppHeader 를 쓴다.
+  (예전에는 브랜드 + 로그인만 있는 자체 헤더였는데, 메뉴가 부족하고
+   스크롤을 내리면 사라져서 같은 헤더로 통일했다)
+
+  이 레이아웃이 남아 있는 이유는 배경 블롭 · 랜딩 글꼴 · 푸터 때문이다.
 -->
 <script setup>
-import { RouterLink } from 'vue-router'
 import SiteFooter from '@/components/common/SiteFooter.vue'
+import AppHeader from '@/components/layout/AppHeader.vue'
 </script>
 
 <template>
@@ -18,11 +22,12 @@ import SiteFooter from '@/components/common/SiteFooter.vue'
       <div class="blob blob-3" />
     </div>
 
-    <!-- Header -->
-    <header class="header">
-      <RouterLink to="/" class="brand">DataMe</RouterLink>
-      <RouterLink to="/login" class="header-link">로그인</RouterLink>
-    </header>
+    <!--
+      서비스 화면과 같은 헤더를 쓴다 (내 AI · 내 프로필 · 팔로우 · 내 채팅 · 검색 · 알림 · 설정).
+      메인에서는 첫 메뉴가 "내 프로필 만들기"로 바뀌어 아래 분석 구역으로 내려간다.
+      헤더가 sticky 라 스크롤을 내려도 사라지지 않는다.
+    -->
+    <AppHeader />
 
     <main class="content">
       <slot />
@@ -33,6 +38,13 @@ import SiteFooter from '@/components/common/SiteFooter.vue'
 </template>
 
 <style scoped>
+/*
+  ⚠️ overflow: hidden 을 여기 두면 안쪽의 sticky 헤더가 붙지 않는다.
+     (overflow 가 있는 조상은 스크롤 컨테이너가 되고, 그 컨테이너는
+      스크롤되지 않으므로 sticky 가 동작하지 않는다)
+     그래서 블롭을 자르는 일은 .blobs 가 맡는다 — 두 상자의 크기가 같아
+     잘리는 모습은 예전과 똑같다.
+*/
 .landing {
   position: relative;
   display: flex;
@@ -42,11 +54,9 @@ import SiteFooter from '@/components/common/SiteFooter.vue'
   color: var(--dm-violet-18);
   font-family: var(--dm-font-landing);
   word-break: keep-all;
-  overflow: hidden;
 }
 
-/* 헤더/본문이 블롭 위에 오도록 */
-.header,
+/* 본문이 블롭 위에 오도록 */
 .content {
   position: relative;
   z-index: 1;
@@ -55,6 +65,7 @@ import SiteFooter from '@/components/common/SiteFooter.vue'
 .blobs {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 .blob {
@@ -98,40 +109,9 @@ import SiteFooter from '@/components/common/SiteFooter.vue'
   }
 }
 
-/* Header — 테두리 없음 */
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 30px 64px;
-  white-space: nowrap;
-}
-.brand {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-violet-18);
-}
-.header-link {
-  font-size: 15px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-grey-43);
-}
-.header-link:hover {
-  color: #5d48b8;
-}
-
 .content {
   flex: 1;
   display: flex;
   flex-direction: column;
-}
-
-@media (max-width: 1200px) {
-  .header {
-    padding: 30px 32px;
-  }
 }
 </style>

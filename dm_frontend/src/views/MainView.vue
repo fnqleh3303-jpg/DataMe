@@ -1,10 +1,36 @@
 <!--
-  로그인 전 메인(랜딩) 페이지
+  메인(랜딩) 페이지
   기준: prism_design 수정본.html
   헤더/푸터/배경 블롭은 LandingLayout 이 담당한다.
+
+  한 페이지에 두 구역이 있다.
+    1. 히어로 — 카피 + CTA
+    2. 대화 분석 (#analyze) — 스크롤을 내리면 나온다
+       채팅 업로드는 이 한 곳에서만 한다.
+       (예전에는 /upload 전용 페이지가 따로 있었는데 없앴다)
+
+  버튼 흐름
+    · "내 프로필 만들기"(히어로 · 헤더) → 아래 분석 구역으로 부드럽게 스크롤
+    · "분석 시작하기"
+        로그인 안 했으면 → /login 으로 보낸다
+          (요청: "로그인을 안했다면 분석하려고 할 때 로그인 화면으로")
+        로그인했으면 → 분석은 비동기로 돌린다. 기다리는 화면으로 옮기지 않고
+          토스트로 "진행중이에요" 만 알리고 메인 맨 위로 돌아온다.
+          진행률은 헤더 알림 드롭다운 맨 위 고정 줄에서 볼 수 있다.
 -->
 <script setup>
-import { RouterLink } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import ChatUploadSection from '@/components/upload/ChatUploadSection.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/notifications'
+import { useToastStore } from '@/stores/toast'
+import { scrollToId } from '@/utils/scroll'
+
+const router = useRouter()
+const auth = useAuthStore()
+const notifications = useNotificationStore()
+const toast = useToastStore()
 
 // 진행중 카드의 말풍선
 const previewMessages = [
@@ -26,96 +52,153 @@ const chatMessages = [
   { text: '고마워... 요즘 많이 지쳤었어', side: 'right' },
   { text: '힘든 일 있으면 나한테 편하게 말해줘도 돼!', side: 'left' },
 ]
+
+// 로그인 안 한 사람에게는 버튼 아래에 미리 알려준다 (눌러서야 알게 되지 않도록)
+const uploadNote = computed(() =>
+  auth.isLoggedIn ? '' : '분석을 시작하려면 로그인이 필요해요. 누르면 로그인 화면으로 이동해요.',
+)
+
+function goAnalyze() {
+  scrollToId('analyze')
+}
+
+function startAnalysis() {
+  if (!auth.isLoggedIn) {
+    // 로그인 후 다시 이 화면으로 돌아올 수 있게 어디서 왔는지 남긴다
+    router.push({ path: '/login', query: { redirect: '/#analyze' } })
+    return
+  }
+
+  // TODO: 실제 업로드 / 분석 요청 연결 (지금은 진행률을 흉내내는 타이머)
+  notifications.startAnalysis()
+
+  toast.show('대화 분석이 진행중이에요. 끝나면 알림으로 알려드려요.', { spinner: true })
+
+  // 기다리는 화면 없이 메인 맨 위로 돌아온다
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
+}
 </script>
 
 <template>
-  <div class="hero">
-    <!-- ── 좌측: 카피 + CTA ───────────────────────── -->
-    <div class="hero-left">
-      <span class="badge">✦ AI 관계 분석</span>
+  <div class="landing-page">
+    <div class="hero">
+      <!-- ── 좌측: 카피 + CTA ───────────────────────── -->
+      <div class="hero-left">
+        <span class="badge">✦ AI 관계 분석</span>
 
-      <h1 class="headline">나는 사람마다<br />조금씩 다르니까</h1>
+        <h1 class="headline">나는 사람마다<br />조금씩 다르니까</h1>
 
-      <p class="lead">
-        채팅 속 말투와 관계 패턴을 분석해 친구인 나, 연인인 나, 동료인 나를 하나의 프리즘처럼
-        보여드려요.
-      </p>
+        <p class="lead">
+          채팅 속 말투와 관계 패턴을 분석해 친구인 나, 연인인 나, 동료인 나를 하나의 프리즘처럼
+          보여드려요.
+        </p>
 
-      <div class="cta-row">
-        <RouterLink to="/register" class="cta cta-primary">내 프로필 만들기</RouterLink>
-        <button type="button" class="cta cta-secondary">결과 예시 보기</button>
+        <div class="cta-row">
+          <!-- 페이지를 옮기지 않고 아래 분석 구역으로 내려간다 -->
+          <button type="button" class="cta cta-primary" @click="goAnalyze">내 프로필 만들기</button>
+          <RouterLink to="/analysis-review" class="cta cta-secondary">결과 예시 보기</RouterLink>
+        </div>
       </div>
-    </div>
 
-    <!-- ── 우측: 카드 스택 ────────────────────────── -->
-    <div class="hero-right">
-      <!-- 클론 생성중 카드 -->
-      <div class="card card-progress">
-        <p class="card-label tracking">지금, 민주의 클론이 만들어지는 중</p>
+      <!-- ── 우측: 카드 스택 ────────────────────────── -->
+      <div class="hero-right">
+        <!-- 클론 생성중 카드 -->
+        <div class="card card-progress">
+          <p class="card-label tracking">지금, 민주의 클론이 만들어지는 중</p>
 
-        <div class="preview-stack">
-          <span
-            v-for="m in previewMessages"
-            :key="m.text"
-            class="bubble-sm"
-            :class="[m.side, m.drift]"
-          >
-            {{ m.text }}
-          </span>
-        </div>
-
-        <!-- 분석중 표시 (스피너: 빙글빙글 돌다가 잠깐 멈추고 반복) -->
-        <div class="analyzing">
-          <span class="spinner" aria-hidden="true" />
-          <span class="analyzing-text">37,204개의 메시지에서 말투 패턴 분석 중…</span>
-        </div>
-
-        <!-- AI 요약 박스 -->
-        <div class="ai-box">
-          <div class="avatar-ring">
-            <div class="avatar">민</div>
+          <div class="preview-stack">
+            <span
+              v-for="m in previewMessages"
+              :key="m.text"
+              class="bubble-sm"
+              :class="[m.side, m.drift]"
+            >
+              {{ m.text }}
+            </span>
           </div>
-          <div class="ai-info">
-            <p class="ai-name">민주의 AI</p>
-            <div class="tags">
-              <span v-for="t in tags" :key="t.label" class="tag" :class="t.tone">
-                {{ t.label }}
-              </span>
+
+          <!-- 분석중 표시 (스피너: 빙글빙글 돌다가 잠깐 멈추고 반복) -->
+          <div class="analyzing">
+            <span class="spinner" aria-hidden="true" />
+            <span class="analyzing-text">37,204개의 메시지에서 말투 패턴 분석 중…</span>
+          </div>
+
+          <!-- AI 요약 박스 -->
+          <div class="ai-box">
+            <div class="avatar-ring">
+              <div class="avatar">민</div>
             </div>
+            <div class="ai-info">
+              <p class="ai-name">민주의 AI</p>
+              <div class="tags">
+                <span v-for="t in tags" :key="t.label" class="tag" :class="t.tone">
+                  {{ t.label }}
+                </span>
+              </div>
+            </div>
+            <span class="ai-percent">92% 완성</span>
           </div>
-          <span class="ai-percent">92% 완성</span>
         </div>
-      </div>
 
-      <!-- 점 3개 (깜빡임) -->
-      <div class="dots" aria-hidden="true">
-        <span class="dot" />
-        <span class="dot delay-1" />
-        <span class="dot delay-2" />
-      </div>
+        <!-- 점 3개 (깜빡임) -->
+        <div class="dots" aria-hidden="true">
+          <span class="dot" />
+          <span class="dot delay-1" />
+          <span class="dot delay-2" />
+        </div>
 
-      <!-- 대화 카드 -->
-      <div class="card card-chat">
-        <p class="card-label">민주의 AI · 2분 전</p>
-        <div class="chat-stack">
-          <span v-for="m in chatMessages" :key="m.text" class="bubble" :class="m.side">
-            {{ m.text }}
-          </span>
+        <!-- 대화 카드 -->
+        <div class="card card-chat">
+          <p class="card-label">민주의 AI · 2분 전</p>
+          <div class="chat-stack">
+            <span v-for="m in chatMessages" :key="m.text" class="bubble" :class="m.side">
+              {{ m.text }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
+
+    <!-- ── 아래로 내려가라는 표시 ─────────────────── -->
+    <button type="button" class="scroll-hint" aria-label="대화 분석으로 이동" @click="goAnalyze">
+      <span class="scroll-hint-text">대화를 올리고 시작하기</span>
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M4.5 6.75 L9 11.25 L13.5 6.75" stroke="currentColor" stroke-width="1.6" />
+      </svg>
+    </button>
+
+    <!-- ── 대화 분석 구역 (스크롤 목표) ───────────── -->
+    <section id="analyze" class="analyze">
+      <header class="analyze-head">
+        <span class="badge">✦ 1단계</span>
+        <h2 class="analyze-title">대화를 올리면 분석이 시작돼요</h2>
+        <p class="analyze-lead">올린 대화는 프로필을 만드는 데만 쓰이고, 원본은 저장하지 않아요.</p>
+      </header>
+
+      <div class="analyze-card">
+        <ChatUploadSection :note="uploadNote" always-enabled @start="startAnalysis" />
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
 /* ── 레이아웃 ───────────────────────────────────── */
-.hero {
+.landing-page {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero {
+  /* 첫 화면이 꽉 차 보이도록 (헤더 높이만큼 뺀다) */
+  min-height: calc(100vh - 96px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(360px, 500px);
   gap: 56px;
   align-items: center;
-  padding: 24px 80px 72px 64px;
+  padding: 24px 80px 24px 64px;
   max-width: 1400px;
   width: 100%;
   box-sizing: border-box;
@@ -176,24 +259,34 @@ const chatMessages = [
     filter 0.2s,
     background 0.2s;
 }
+/*
+  ⚠️ 예전에는 이 두 버튼만 랜딩 전용 색(--dm-gradient-blue / violet-30)을 써서
+     다른 화면 버튼과 달라 보였다. 서비스 공통 색으로 통일했다.
+       채운 버튼 → --dm-gradient-brand (다른 화면의 BaseButton gradient 와 같음)
+       빈 버튼   → 흰 배경 + 보라 보더 + 호버 시 보라 글자 (앱 화면 ghost 버튼과 같음)
+*/
 .cta-primary {
-  background: var(--dm-gradient-blue);
+  background: var(--dm-gradient-brand);
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 10px 26px rgba(124, 102, 217, 0.3);
+  box-shadow: 0 10px 26px rgba(107, 77, 166, 0.3);
 }
 .cta-primary:hover {
   filter: brightness(1.07);
 }
 .cta-secondary {
-  background: var(--dm-white-75);
-  color: var(--dm-violet-30);
-  border: 1px solid var(--dm-violet-18-14);
+  background: var(--dm-surface-white-60);
+  color: var(--dm-text-heading);
+  border: 1px solid var(--dm-border-violet-45);
   font-weight: 500;
   backdrop-filter: blur(8px);
 }
 .cta-secondary:hover {
-  background: #fff;
+  background: var(--dm-white-90);
+  color: var(--dm-brand-purple);
+}
+.cta:active {
+  transform: scale(0.98);
 }
 
 /* ── 우측 카드 스택 ─────────────────────────────── */
@@ -447,16 +540,119 @@ const chatMessages = [
   border-radius: 16px 16px 5px 16px;
 }
 
+/* ── 아래로 내려가라는 표시 ─────────────────────── */
+.scroll-hint {
+  align-self: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 24px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: var(--dm-radius-pill);
+  background: transparent;
+  font-family: inherit;
+  color: var(--dm-grey-43);
+  cursor: pointer;
+  transition: color 0.2s;
+  animation: nudge 2.4s ease-in-out infinite;
+}
+.scroll-hint:hover {
+  color: var(--dm-brand-purple);
+}
+.scroll-hint-text {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+/* ── 대화 분석 구역 ─────────────────────────────── */
+.analyze {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  /* 스크롤로 도착했을 때 위가 답답하지 않게 */
+  scroll-margin-top: 24px;
+  padding: 64px 32px 96px;
+}
+.analyze-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+/* 히어로의 badge 와 같은 모양이지만 브랜드 색으로 */
+.analyze-head .badge {
+  margin-bottom: 0;
+  border-color: var(--dm-border-violet-45);
+  color: var(--dm-brand-purple);
+}
+.analyze-title {
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--dm-violet-15);
+}
+.analyze-lead {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--dm-grey-43);
+  max-width: 460px;
+}
+
+/* 랜딩 카드와 같은 유리 느낌 (배경 블롭 위에 올라가므로) */
+.analyze-card {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 664px;
+  padding: 32px;
+  box-sizing: border-box;
+  background: var(--dm-white-62);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--dm-white-90);
+  border-radius: var(--dm-radius-22);
+  box-shadow: var(--dm-shadow-card);
+}
+
 /* ── 좁은 화면 대응 ─────────────────────────────── */
 @media (max-width: 960px) {
   .hero {
     grid-template-columns: 1fr;
     gap: 48px;
-    padding: 24px 32px 64px;
+    padding: 24px 32px 40px;
+    min-height: 0;
   }
   .hero-right {
     justify-self: stretch;
     max-width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .analyze {
+    padding: 48px 16px 72px;
+  }
+  .analyze-card {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-hint {
+    animation: none;
   }
 }
 </style>

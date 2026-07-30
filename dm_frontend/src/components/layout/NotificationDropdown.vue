@@ -5,6 +5,9 @@
   "읽지 않은 것만" 스위치를 켜면 안 읽은 알림만 남는다.
   알림을 누르면 읽음 처리, "모든 알림 보기"를 누르면 알림 페이지로 간다.
   위치(top/left)는 AppHeader 가 벨 버튼 기준으로 계산해서 내려준다.
+
+  대화 분석이 돌고 있으면 맨 위에 고정 줄이 하나 붙는다.
+  (진행률 게이지바 + 오른쪽에 도는 아이콘 — 읽음 처리 대상이 아니고 스위치와 무관하게 항상 보인다)
 -->
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -27,6 +30,11 @@ const visible = computed(() => {
 
 function onRowClick(item) {
   store.markRead(item.id)
+  // 갈 곳이 정해진 알림이면 그 화면으로 옮긴다 (예: 분석 완료 → 결과 화면)
+  if (item.to) {
+    emit('close')
+    router.push(item.to)
+  }
 }
 
 function goAll() {
@@ -60,6 +68,38 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="divider" />
+
+    <!--
+      대화 분석 진행 중 — 맨 위 고정.
+      비동기로 돌아가므로 기다리는 화면 대신 여기서 진행률을 본다.
+    -->
+    <div v-if="store.analysis.running" class="pinned">
+      <!-- 일반 알림 줄과 같은 아이콘 원 (분석 알림은 📊) -->
+      <span class="icon-circle violet" aria-hidden="true">📊</span>
+
+      <div class="pin-body">
+        <p class="pin-title">대화 분석이 진행중이에요</p>
+
+        <div class="gauge-row">
+          <div class="gauge">
+            <div class="gauge-fill" :style="{ width: `${store.analysis.progress}%` }" />
+          </div>
+          <span class="gauge-percent">{{ Math.round(store.analysis.progress) }}%</span>
+        </div>
+
+        <p class="pin-note">끝나면 알림으로 알려드려요. 다른 화면을 봐도 계속 진행돼요.</p>
+      </div>
+
+      <!-- 오른쪽에서 빙글빙글 도는 로딩 아이콘 -->
+      <span
+        class="pin-spinner"
+        role="progressbar"
+        :aria-valuenow="Math.round(store.analysis.progress)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-label="대화 분석 진행률"
+      />
+    </div>
 
     <!-- NotificationRow (289:1283) -->
     <button
@@ -101,6 +141,92 @@ onBeforeUnmount(() => {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
   backdrop-filter: blur(6px);
   overflow: hidden;
+}
+
+/* ── 대화 분석 진행 중 (맨 위 고정) ─────────────── */
+.pinned {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 20px;
+  /* 고정 줄이라는 게 보이도록 연한 보라 바탕 */
+  background: var(--dm-surface-violet-12);
+  border-bottom: 1px solid var(--dm-border-violet-40);
+}
+/* 아이콘 원은 일반 알림 줄과 같은 모양(.icon-circle)을 쓴다 */
+.pin-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pin-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+}
+
+/* 진행률 게이지바 */
+.gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gauge {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--dm-white-70);
+  overflow: hidden;
+}
+.gauge-fill {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--dm-gradient-brand);
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gauge-percent {
+  flex-shrink: 0;
+  min-width: 34px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-brand-purple);
+  text-align: right;
+}
+.pin-note {
+  font-size: 11px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+}
+
+/* 오른쪽에서 계속 도는 로딩 아이콘 */
+.pin-spinner {
+  flex-shrink: 0;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--dm-surface-violet-18);
+  border-top-color: var(--dm-brand-purple);
+  animation: pinSpin 0.9s linear infinite;
+}
+@keyframes pinSpin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-spinner {
+    animation: none;
+  }
+  .gauge-fill {
+    transition: none;
+  }
 }
 
 .head {

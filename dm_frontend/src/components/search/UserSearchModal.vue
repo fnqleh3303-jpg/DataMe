@@ -25,6 +25,7 @@ import { computed, ref, watch } from 'vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import RelationBadge from '@/components/friend/RelationBadge.vue'
 import avatarDefault from '@/assets/icons/avatar-default.svg'
+import { withParticle } from '@/utils/korean'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -219,7 +220,7 @@ watch(
       </ul>
       <p v-else class="empty">
         <span class="empty-icon" aria-hidden="true">🙂</span>
-        “{{ keyword.trim() }}”와 맞는 사람이 없어요.
+        “{{ keyword.trim() }}”{{ withParticle(keyword.trim()) }} 맞는 사람이 없어요.
         <span class="empty-sub">닉네임으로도 찾을 수 있어요.</span>
       </p>
     </template>
