@@ -1,0 +1,33 @@
+"""애플리케이션 설정.
+
+.env 와 환경 변수에서 값을 읽는다. 모든 항목에 기본값이 있어 .env 가 없어도
+기동된다. API 키처럼 특정 기능에서만 필요한 값의 존재 확인은 그 기능을
+사용하는 쪽(provider adapter)에서 수행한다.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    openai_api_key: SecretStr | None = None
+    log_level: LogLevel = "INFO"
+    request_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """설정 싱글턴. 테스트에서는 get_settings.cache_clear() 로 초기화한다."""
+    return Settings()
