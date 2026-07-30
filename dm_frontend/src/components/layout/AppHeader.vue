@@ -6,7 +6,10 @@
   아직 만들지 않은 페이지는 to 를 비워두면 링크가 아닌 텍스트로 표시된다.
 -->
 <script setup>
+import { ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import NotificationDropdown from '@/components/layout/NotificationDropdown.vue'
+import SettingsModal from '@/components/layout/SettingsModal.vue'
 import iconSearch from '@/assets/icons/search.svg'
 import iconBell from '@/assets/icons/bell.svg'
 import iconSetting from '@/assets/icons/setting.svg'
@@ -24,6 +27,27 @@ const navItems = [
 // 지금 보고 있는 페이지의 메뉴를 그라데이션으로 강조한다
 const route = useRoute()
 const isActive = (item) => item.to && route.path.startsWith(item.to)
+
+// 알림 드롭다운 — 벨 버튼 아래에 오른쪽 끝을 맞춰 띄운다
+const notifOpen = ref(false)
+const notifPos = ref({ top: 0, left: 0 })
+
+function toggleNotifications(event) {
+  if (notifOpen.value) {
+    notifOpen.value = false
+    return
+  }
+  const rect = event.currentTarget.getBoundingClientRect()
+  const PANEL_WIDTH = 380
+  notifPos.value = {
+    top: rect.bottom + 10,
+    left: Math.max(8, rect.right - PANEL_WIDTH),
+  }
+  notifOpen.value = true
+}
+
+// 설정 — 페이지가 아니라 가운데 뜨는 모달로 연다
+const settingsOpen = ref(false)
 </script>
 
 <template>
@@ -47,14 +71,22 @@ const isActive = (item) => item.to && route.path.startsWith(item.to)
         <img :src="iconSearch" alt="" width="24" height="24" />
       </button>
 
-      <button type="button" class="icon-btn" aria-label="알림">
+      <button type="button" class="icon-btn" aria-label="알림" @click.stop="toggleNotifications">
         <img :src="iconBell" alt="" width="24" height="24" />
       </button>
 
+      <NotificationDropdown
+        v-if="notifOpen"
+        :style="{ top: notifPos.top + 'px', left: notifPos.left + 'px' }"
+        @close="notifOpen = false"
+      />
+
       <!-- 설정만 다른 메뉴처럼 좌우 여백을 갖는다 (디자인 그대로) -->
-      <button type="button" class="icon-btn boxed" aria-label="설정">
+      <button type="button" class="icon-btn boxed" aria-label="설정" @click="settingsOpen = true">
         <img :src="iconSetting" alt="" width="24" height="24" />
       </button>
+
+      <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
     </div>
   </header>
 </template>

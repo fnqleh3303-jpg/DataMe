@@ -11,10 +11,11 @@
 -->
 <script setup>
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import InboxSidebar from '@/components/chat/InboxSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 
+const route = useRoute()
 const router = useRouter()
 
 // ── 더미 데이터 (API 연결 시 교체)
@@ -170,6 +171,20 @@ const activeTab = ref('received') // 'received' | 'sent'
 const selectedId = ref(2) // 디자인 기본값: 김민서 대화가 열려 있음
 const draft = ref('')
 let nextId = 1000
+
+// 친구 프로필의 "대화 시작하기"로 들어온 경우 (?tab=sent&friend=이름)
+// 그 친구와의 대화를 열고, 없으면 빈 대화를 새로 만든다
+if (route.query.tab === 'sent') activeTab.value = 'sent'
+if (route.query.friend) {
+  const name = String(route.query.friend)
+  activeTab.value = 'sent'
+  let chat = sentChats.value.find((c) => c.name === name)
+  if (!chat) {
+    chat = { id: nextId++, name, unread: 0, lastAt: '방금', messages: [] }
+    sentChats.value.unshift(chat)
+  }
+  selectedId.value = chat.id
+}
 
 const chats = computed(() =>
   activeTab.value === 'received' ? receivedChats.value : sentChats.value,

@@ -28,7 +28,7 @@
 -->
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import avatarDefault from '@/assets/icons/avatar-default.svg'
 import RelationBadge from '@/components/friend/RelationBadge.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
@@ -37,6 +37,7 @@ import RelationSetupModal from '@/components/friend/RelationSetupModal.vue'
 import MatchModal from '@/components/friend/MatchModal.vue'
 
 const route = useRoute()
+const router = useRouter()
 
 /*
   ⚠️ 내 축 점수 (더미) — 5-1 내 프로필의 지표에서 같은 이름 세 개를 가져왔다.
@@ -274,9 +275,11 @@ const setupOpen = ref(false)
 const matchOpen = ref(false)
 
 function startChat(payload) {
-  // TODO: 8-6. 친구와 AI 채팅 화면이 생기면 고른 관계를 넘기며 이동
+  // 메시지함의 "보낸 대화" 탭에서 이 친구의 AI 와 대화를 시작한다
+  // TODO: 고른 관계(payload.relation)·메모는 대화 시작 API 가 생기면 함께 전달
   void payload
   setupOpen.value = false
+  router.push({ path: '/messages', query: { tab: 'sent', friend: friend.value.name } })
 }
 
 /*
