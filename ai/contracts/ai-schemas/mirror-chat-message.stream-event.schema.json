@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dataMe.internal/contracts/ai-schemas/mirror-chat-message.stream-event.schema.json",
+  "title": "MirrorChatMessageStreamEvent",
+  "description": "text/event-stream 의 data: 뒤에 오는 JSON 한 건. token 은 여러 번, done 또는 error 로 스트림이 끝난다.",
+  "type": "object",
+  "required": ["type"],
+  "oneOf": [
+    { "$ref": "#/definitions/token" },
+    { "$ref": "#/definitions/done" },
+    { "$ref": "#/definitions/error" }
+  ],
+  "definitions": {
+    "token": {
+      "type": "object",
+      "required": ["type", "delta"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "token" },
+        "delta": { "type": "string" }
+      }
+    },
+    "done": {
+      "type": "object",
+      "required": ["type", "content", "usage"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "done" },
+        "content": { "type": "string" },
+        "usage": {
+          "type": "object",
+          "required": ["input", "output"],
+          "additionalProperties": false,
+          "properties": {
+            "input": { "type": "integer", "minimum": 0 },
+            "output": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["type", "errorCode", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "error" },
+        "errorCode": {
+          "type": "string",
+          "enum": ["LLM_FAILED", "RETRIEVAL_FAILED", "INTERNAL_ERROR"]
+        },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}
