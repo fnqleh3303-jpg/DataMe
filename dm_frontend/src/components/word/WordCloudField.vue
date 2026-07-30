@@ -9,11 +9,19 @@
     2. 마우스를 올리면 그 단어만 멈춘다
     3. 잡아서 끌 수 있고, 세게 던지면 관성으로 날아가 벽에 튕긴다
     4. 날아가다 다른 단어를 만나면 밀어낸다 (큰 글자가 작은 글자를 더 세게 민다)
+    5. 페이지를 스크롤하면 중력 방향이 뒤집힌 것처럼 한쪽으로 쏠린다
+
+  스크롤 쏠림은 제자리에서 흔들리는 게 아니라, 단어를 하나씩 잡아 한꺼번에
+  던진 것처럼 동작한다. 그래서 던지기와 같은 속도(vx · vy)를 그대로 쓴다.
+    · 아래로 스크롤 → 위로 던져져 위쪽에 붙는다
+    · 위로 스크롤   → 아래로 던져져 아래쪽에 붙는다
+  단어마다 세기가 조금씩 다르고 좌우로도 흩어져서 한 덩어리로 움직이지 않는다.
+  (작은 글자가 더 가벼워 멀리 간다)
 
   x / y 는 구름 상자를 기준으로 한 % 라서 상자 크기가 바뀌어도 배치가 유지된다.
 -->
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   // [{ text, count, size, x, y, bold }] — x/y 는 단어 중심 위치(%), size 는 글자 크기(px)
@@ -69,6 +77,23 @@ const WORD_BOUNCE = 0.6 // 단어끼리 부딪힐 때 남는 속도
 const MAX_SPEED = 2.5 // 너무 빨라지지 않게
 const SLEEP_SPEED = 0.01 // 이보다 느려지면 멈춘 것으로 본다
 
+// 스크롤 출렁임 — 용수철처럼 0 으로 돌아온다
+/*
+  스크롤로 던지는 세기.
+  단어마다 다르게 던져야 "각자 던져진" 느낌이 나므로 index 로 편차를 만든다.
+  (무작위 대신 순서로 정해 같은 스크롤에 항상 같게 움직인다)
+*/
+const SCROLL_THROW = 0.005 // 스크롤 1px 당 얻는 세로 속도 (px/ms)
+const SCROLL_STEP_MAX = 90 // 한 번의 스크롤에서 인정하는 최대 거리(px)
+const SCROLL_SPREAD = 0.4 // 세로 속도 대비 좌우로 흩어지는 정도
+
+/*
+  던지기만 하면 벽에 튕겨 되돌아와 "붙는" 느낌이 안 난다.
+  그래서 스크롤한 뒤 잠깐 그 방향으로 중력을 걸어 벽에 눌러 붙게 한다.
+*/
+const GRAVITY = 0.0013 // 중력 가속도 (px/ms²)
+const GRAVITY_HOLD = 700 // 스크롤 후 중력이 유지되는 시간(ms)
+
 // 화면에 그려지는 위치 (원래 자리에서 얼마나 옮겨졌는지, px)
 const positions = ref([])
 // 시뮬레이션 값 — 매 프레임 바뀌므로 반응형으로 두지 않는다
@@ -109,6 +134,9 @@ const draggingIndex = ref(null)
 let frameId = null
 let lastTime = 0
 let drag = null
+// 스크롤 뒤 잠깐 걸리는 중력 (-1 = 위, 1 = 아래, 0 = 없음)
+let gravityDir = 0
+let gravityUntil = 0
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // 상자 크기와 단어 크기를 실제 렌더 결과에서 재둔다 (겹침·벽 판정에 쓴다)
@@ -216,6 +244,9 @@ function step(now) {
   const decay = FRICTION ** (dt / 16.67)
   const count = WORDS.value.length
 
+  // 스크롤 직후에는 그 방향으로 중력이 걸려 벽에 눌러 붙는다
+  const gravity = now < gravityUntil ? gravityDir * GRAVITY : 0
+
   for (let index = 0; index < count; index += 1) {
     if (draggingIndex.value === index) continue
     const body = bodies[index]
@@ -223,6 +254,7 @@ function step(now) {
 
     body.vx *= decay
     body.vy *= decay
+    if (gravity) body.vy += gravity * dt
     position.x += body.vx * dt
     position.y += body.vy * dt
     collideWall(index)
@@ -240,11 +272,11 @@ function step(now) {
     collideWall(index)
   }
 
-  // 잡고 있지도 않고 전부 느려졌으면 시뮬레이션을 멈춘다
+  // 잡고 있지도 않고 중력도 끝났고 전부 느려졌으면 시뮬레이션을 멈춘다
   const moving = bodies.some(
     (body) => Math.abs(body.vx) > SLEEP_SPEED || Math.abs(body.vy) > SLEEP_SPEED,
   )
-  if (draggingIndex.value === null && !moving) {
+  if (draggingIndex.value === null && !gravity && !moving) {
     bodies.forEach((body) => {
       body.vx = 0
       body.vy = 0
@@ -336,6 +368,62 @@ function onPointerUp() {
   startLoop()
 }
 
+// ── 스크롤로 던지기 ──────────────────────────────
+let lastScrollY = 0
+
+/*
+  스크롤 방향과 반대쪽으로 중력이 걸린 것처럼 단어를 한꺼번에 던진다.
+    · 아래로 스크롤(delta > 0) → 위로 (vy 음수) → 위쪽에 붙는다
+    · 위로 스크롤(delta < 0)   → 아래로 (vy 양수) → 아래쪽에 붙는다
+  세기는 단어마다 다르고 좌우로도 흩어져서 각자 던져진 것처럼 보인다.
+*/
+function onScroll() {
+  if (reduceMotion) return
+
+  const current = window.scrollY
+  const delta = current - lastScrollY
+  lastScrollY = current
+  if (!delta) return
+
+  // 화면에 보이지 않는 구름은 움직일 필요가 없다
+  const box = cloudRef.value?.getBoundingClientRect()
+  if (!box || box.bottom < 0 || box.top > window.innerHeight) return
+
+  measure()
+
+  // 아래로 스크롤하면 위로 던진다
+  const direction = delta > 0 ? -1 : 1
+  const power = Math.min(Math.abs(delta), SCROLL_STEP_MAX) * SCROLL_THROW
+
+  // 그 방향으로 잠깐 중력을 걸어 둔다 (벽에 붙어 있게)
+  gravityDir = direction
+  gravityUntil = performance.now() + GRAVITY_HOLD
+
+  bodies.forEach((body, index) => {
+    // 작은 글자가 더 가벼워 멀리 간다 (mass 는 글자 크기 px)
+    const light = 24 / Math.max(10, body.mass)
+    // 단어마다 0.65 ~ 1.35 배로 다르게 (순서로 정해 항상 같게)
+    const vary = 0.65 + (((index * 37) % 71) / 71) * 0.7
+    const throwSpeed = power * light * vary
+
+    body.vy += direction * throwSpeed
+    // 좌우로도 조금 흩어진다 (번갈아 반대쪽으로)
+    body.vx += (index % 2 === 0 ? 1 : -1) * throwSpeed * SCROLL_SPREAD
+
+    const speed = Math.hypot(body.vx, body.vy)
+    if (speed > MAX_SPEED) {
+      body.vx = (body.vx / speed) * MAX_SPEED
+      body.vy = (body.vy / speed) * MAX_SPEED
+    }
+  })
+  startLoop()
+}
+
+onMounted(() => {
+  lastScrollY = window.scrollY
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+
 function anchorStyle(word, index) {
   const position = positions.value[index]
   return {
@@ -346,6 +434,7 @@ function anchorStyle(word, index) {
 }
 
 onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
   if (frameId !== null) cancelAnimationFrame(frameId)
 })
 </script>
@@ -355,7 +444,7 @@ onBeforeUnmount(() => {
     <div
       ref="cloudRef"
       class="cloud-inner"
-      :class="{ busy }"
+      :class="{ busy, holding: draggingIndex !== null }"
       :style="{ width: width ? `${width}px` : '100%', height: `${height}px` }"
     >
       <span
@@ -424,6 +513,14 @@ onBeforeUnmount(() => {
   /* 잡은 단어가 다른 단어 위로 올라오게 */
   z-index: 2;
 }
+/*
+  잡고 있는 동안에는 상자 어디에 있어도 쥔 손 모양을 유지한다.
+  (빠르게 끌면 마우스가 글자를 벗어나 커서가 되돌아가 버린다)
+*/
+.cloud-inner.holding,
+.cloud-inner.holding .anchor {
+  cursor: grabbing;
+}
 
 .float {
   display: flex;
@@ -458,6 +555,10 @@ onBeforeUnmount(() => {
 .anchor:hover .text {
   transform: scale(1.08);
 }
+/* 쥐고 있는 동안엔 살짝 더 커진다 (그림자는 넣지 않는다) */
+.anchor.dragging .text {
+  transform: scale(1.16);
+}
 
 /* 크기는 countSize prop 으로 들어온다 */
 .count {
@@ -470,13 +571,14 @@ onBeforeUnmount(() => {
   transition: transform 0.2s;
 }
 
+/* 가만히 있을 때 떠다니는 폭 — 예전보다 조금씩 키웠다 (생동감) */
 @keyframes float0 {
   0%,
   100% {
     transform: translate(0, 0);
   }
   50% {
-    transform: translate(2px, -7px);
+    transform: translate(3px, -10px);
   }
 }
 @keyframes float1 {
@@ -485,7 +587,7 @@ onBeforeUnmount(() => {
     transform: translate(0, 0);
   }
   50% {
-    transform: translate(-5px, 5px);
+    transform: translate(-7px, 7px);
   }
 }
 @keyframes float2 {
@@ -494,7 +596,7 @@ onBeforeUnmount(() => {
     transform: translate(0, 0);
   }
   50% {
-    transform: translate(6px, 4px);
+    transform: translate(8px, 6px);
   }
 }
 @keyframes float3 {
@@ -503,7 +605,7 @@ onBeforeUnmount(() => {
     transform: translate(0, 0);
   }
   50% {
-    transform: translate(-4px, -6px);
+    transform: translate(-6px, -9px);
   }
 }
 

@@ -11,9 +11,9 @@
   ⚠️ 아래 값은 전부 더미다. 백엔드가 붙으면 이 객체들만 API 응답으로 바꾸면 된다.
 -->
 <script setup>
+import { useRouter } from 'vue-router'
 import BaseButton from '@/components/common/BaseButton.vue'
-import DiscoveryCard from '@/components/review/DiscoveryCard.vue'
-import RoleAccordion from '@/components/review/RoleAccordion.vue'
+import ReviewHeadCard from '@/components/review/ReviewHeadCard.vue'
 import EvidenceCard from '@/components/review/EvidenceCard.vue'
 import SpectrumCard from '@/components/review/SpectrumCard.vue'
 import FriendCompareCard from '@/components/review/FriendCompareCard.vue'
@@ -25,7 +25,6 @@ const profile = {
 }
 
 const headline = '당신은 말하는 사람보다 말하게 만드는 사람에 가까워요.'
-const role = '조용한 분위기 메이커'
 
 const evidenceRows = [
   { label: '분석 친구', value: '3명' },
@@ -46,11 +45,19 @@ const metrics = [
 
 const types = ['안정형', '공주형', '천사형', '거북이형', '진행자형', '다채형']
 
-// all / friend 는 막대 높이(%), color 는 --dm-brand-* 토큰 이름
+/*
+  관계인 나 — 위 육각형(metrics)과 같은 6개 축을 쓴다.
+  all 은 종합 점수(metrics 와 같은 값), friend 는 친구 관계 점수.
+  color 는 --dm-brand-* 토큰 이름.
+  ⚠️ 친구 관계 점수는 더미다.
+*/
 const compareGroups = [
-  { label: '반응', color: 'violet', all: 34.7, friend: 48.6 },
-  { label: '농담', color: 'mint', all: 27.8, friend: 62.5 },
-  { label: '답장', color: 'coral', all: 43.1, friend: 51.4 },
+  { label: '관계 안정성', color: 'violet', all: 72, friend: 78 },
+  { label: '성향 에너지', color: 'mint', all: 64, friend: 71 },
+  { label: '공감 반응', color: 'coral', all: 81, friend: 84 },
+  { label: '답장 속도', color: 'violet', all: 43, friend: 58 },
+  { label: '대화 참여도', color: 'mint', all: 68, friend: 74 },
+  { label: '표현 풍부도', color: 'coral', all: 75, friend: 80 },
 ]
 
 // x / y 는 구름 상자 기준 단어 중심 위치(%), size 는 글자 크기(px)
@@ -64,22 +71,20 @@ const habitWords = [
   { text: '그냥', count: 280, size: 11, x: 85, y: 17.4, bold: false },
 ]
 
+const router = useRouter()
+
 function openProfile() {
-  // TODO: 5-1. 내 프로필 화면이 만들어지면 그곳으로 이동
+  router.push('/profile')
 }
 </script>
 
 <template>
   <div class="page">
     <div class="container">
-      <header class="profile-header">
-        <p class="profile-title">{{ profile.title }}</p>
-        <p class="profile-meta">{{ profile.meta }}</p>
-      </header>
-
       <div class="body">
-        <DiscoveryCard :headline="headline" />
-        <RoleAccordion :role="role" />
+        <!-- 제목 + 새로운 발견을 한 박스에 (스펙트럼 카드와 같은 모양, 그라데이션 없음) -->
+        <ReviewHeadCard :title="profile.title" :meta="profile.meta" :headline="headline" />
+
         <EvidenceCard :rows="evidenceRows" />
         <SpectrumCard
           :metrics="metrics"
@@ -127,27 +132,6 @@ function openProfile() {
   width: min(1024px, 100% - 48px);
 }
 
-.profile-header {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  height: 100px;
-  padding: 20px 24px;
-  justify-content: center;
-  border-bottom: 1px solid var(--dm-border-grey);
-}
-.profile-title {
-  font-size: 24px;
-  font-weight: 700;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-}
-.profile-meta {
-  font-size: 13px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-}
-
 .body {
   display: flex;
   flex-direction: column;
@@ -173,8 +157,7 @@ function openProfile() {
 }
 
 @media (max-width: 640px) {
-  .body,
-  .profile-header {
+  .body {
     padding-inline: 0;
   }
 }

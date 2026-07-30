@@ -179,6 +179,14 @@ function setActive(key) {
   height: 8px;
   border-radius: 999px;
   background: var(--dm-gradient-brand);
+  /* 관계를 바꿀 때 막대가 부드럽게 자란다 */
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
 }
 
 .type-label {

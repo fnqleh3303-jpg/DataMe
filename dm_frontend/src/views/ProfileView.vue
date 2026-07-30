@@ -10,19 +10,20 @@
   ⚠️ 시안 값이 1.3672배로 확대돼 있어 ÷1.3672 한 값으로 옮겼다.
      (Inner 1400 → 1024, 본문 1334.375 → 976 — 4-3 화면과 같은 격자)
 
-  ⚠️ 관계별 데이터는 아직 더미다. 시안에 정의된 건 "친구" 뿐이라
-     나머지 관계는 같은 수치를 쓰고 문구만 바꿔뒀다.
-     백엔드가 붙으면 relationData 만 API 응답으로 교체하면 된다.
+  ⚠️ 관계별 데이터는 아직 더미다. 백엔드가 붙으면 relationData 만 API 응답으로
+     교체하면 된다. (9번 공유 설정 화면과 같은 값을 쓴다)
+
+  관계를 바꾸면 육각형 점수 · 관계인 나 막대 · AI 한마디 · 단어 사용 횟수가 함께 바뀐다.
+  육각형은 SVG 라 CSS 로 보간되지 않으므로 점수를 직접 굴려 부드럽게 잇는다 (5-2 와 같은 방식).
 -->
 <script setup>
-import { computed, ref, watch } from 'vue'
-import ProfileHeader from '@/components/profile/ProfileHeader.vue'
-import AiCommentCard from '@/components/profile/AiCommentCard.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import ProfileIdentityCard from '@/components/profile/ProfileIdentityCard.vue'
 import RelationTabs from '@/components/profile/RelationTabs.vue'
 import SpectrumCard from '@/components/review/SpectrumCard.vue'
 import FriendCompareCard from '@/components/review/FriendCompareCard.vue'
 import WordHabitCard from '@/components/review/WordHabitCard.vue'
-import RoleAccordion from '@/components/review/RoleAccordion.vue'
+import { subjectParticle } from '@/utils/korean'
 
 const tabs = [
   { key: 'all', label: '종합' },
@@ -69,19 +70,121 @@ const relationWords = [
   { text: '그냥', count: 280, size: 11, x: 85, y: 17.4, bold: false },
 ]
 
-// 막대 높이(%) — 세 그룹이 같은 기준을 쓴다 (시안 231:1066 의 px 을 최대값 기준으로 환산)
-const compareGroups = [
-  { label: '반응', color: 'violet', all: 60, friend: 73 },
-  { label: '농담', color: 'mint', all: 30, friend: 52 },
-  { label: '답장', color: 'coral', all: 27, friend: 69 },
+/*
+  육각형 6개 축 (순서가 꼭짓점 순서 — 12시부터 시계 방향)
+  color 는 관계인 나 막대에 쓰는 --dm-brand-* 토큰 이름.
+*/
+const axes = [
+  { key: 'stability', label: '관계 안정성', color: 'violet' },
+  { key: 'energy', label: '성향 에너지', color: 'mint' },
+  { key: 'empathy', label: '공감 반응', color: 'coral' },
+  { key: 'speed', label: '답장 속도', color: 'violet' },
+  { key: 'participation', label: '대화 참여도', color: 'mint' },
+  { key: 'expression', label: '표현 풍부도', color: 'coral' },
 ]
 
+/*
+  ⚠️ 관계별 값은 모두 더미다. 9번 공유 설정 화면과 같은 값을 쓴다.
+     scores  — 육각형 점수 · 관계인 나 막대
+     comment — AI 한마디 (유형 이름 + 설명)
+     counts  — 말습관 단어 7개의 사용 횟수 (relationWords 순서)
+*/
+const OVERALL = {
+  name: '종합',
+  scores: { stability: 72, energy: 64, empathy: 81, speed: 43, participation: 68, expression: 75 },
+  comment: {
+    title: '답장은 진심인 고양이형',
+    description:
+      '먼저 말을 꺼내는 건 조심스럽지만, 대화를 시작하면 상대의 이야기를 오래 들어주는 편이에요.',
+  },
+}
+
 const relationData = {
-  friend: { name: '친구', summary: '친구 관계에서 농담이 늘어요' },
-  lover: { name: '연인', summary: '연인 관계에서 표현이 풍부해져요' },
-  family: { name: '가족', summary: '가족 관계에서는 답장이 느긋해요' },
-  coworker: { name: '동료', summary: '동료 관계에서는 말이 간결해져요' },
-  etc: { name: '기타', summary: '관계에 따라 말투가 조금씩 달라요' },
+  friend: {
+    name: '친구',
+    summary: '친구 관계에서 농담이 늘어요',
+    scores: {
+      stability: 78,
+      energy: 71,
+      empathy: 84,
+      speed: 58,
+      participation: 74,
+      expression: 80,
+    },
+    comment: {
+      title: '조용한 분위기 메이커',
+      description: '친구와 있을 때는 농담이 늘고 답장도 빨라져요.',
+    },
+    counts: [1240, 986, 754, 621, 543, 305, 280],
+  },
+  lover: {
+    name: '연인',
+    summary: '연인 관계에서 표현이 풍부해져요',
+    scores: {
+      stability: 74,
+      energy: 68,
+      empathy: 88,
+      speed: 66,
+      participation: 71,
+      expression: 90,
+    },
+    comment: {
+      title: '표현이 풍부해지는 사람',
+      description: '연인과의 대화에서는 감정을 그대로 말하는 편이에요.',
+    },
+    counts: [980, 870, 640, 520, 810, 460, 190],
+  },
+  family: {
+    name: '가족',
+    summary: '가족 관계에서는 답장이 느긋해요',
+    scores: {
+      stability: 81,
+      energy: 52,
+      empathy: 70,
+      speed: 31,
+      participation: 55,
+      expression: 58,
+    },
+    comment: {
+      title: '느긋하게 챙기는 사람',
+      description: '답장은 느긋하지만 필요한 이야기는 꼭 짚어요.',
+    },
+    counts: [610, 430, 380, 290, 150, 520, 210],
+  },
+  coworker: {
+    name: '동료',
+    summary: '동료 관계에서는 말이 간결해져요',
+    scores: {
+      stability: 69,
+      energy: 58,
+      empathy: 62,
+      speed: 72,
+      participation: 60,
+      expression: 45,
+    },
+    comment: {
+      title: '말이 간결해지는 사람',
+      description: '일 이야기에서는 결론부터 짧게 말해요.',
+    },
+    counts: [720, 240, 660, 180, 90, 410, 350],
+  },
+  etc: {
+    name: '기타',
+    summary: '관계에 따라 말투가 조금씩 달라요',
+    scores: {
+      stability: 70,
+      energy: 60,
+      empathy: 72,
+      speed: 50,
+      participation: 62,
+      expression: 64,
+    },
+    comment: {
+      title: '상황에 맞추는 사람',
+      description: '관계에 따라 말투가 조금씩 달라져요.',
+    },
+    counts: [840, 610, 500, 470, 330, 260, 220],
+  },
 }
 
 const current = computed(() => relationData[activeTab.value] ?? null)
@@ -102,38 +205,93 @@ const profileMeta = computed(() =>
     : `${current.value.name} 대화 12,480개 · 2026.07.20 업데이트`,
 )
 
-// 순서가 레이더 꼭짓점 순서다 (12시부터 시계 방향)
-const metrics = [
-  { key: 'stability', label: '관계 안정성', score: 72 },
-  { key: 'energy', label: '성향 에너지', score: 64 },
-  { key: 'empathy', label: '공감 반응', score: 81 },
-  { key: 'speed', label: '답장 속도', score: 43 },
-  { key: 'participation', label: '대화 참여도', score: 68 },
-  { key: 'expression', label: '표현 풍부도', score: 75 },
-]
+// 지금 보고 있는 관계의 값 (종합이면 OVERALL)
+const shownData = computed(() => (isAll.value ? OVERALL : current.value))
 
+/*
+  관계를 바꿀 때 육각형이 툭 바뀌지 않게 점수를 보간한다.
+  (SVG points 는 CSS 로 애니메이션되지 않아 직접 굴린다 — 5-2 와 같은 방식)
+*/
+const TWEEN_MS = 650
+const shownScores = ref({ ...OVERALL.scores })
+let frame = null
+const reduceMotion =
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+watch(
+  () => shownData.value.scores,
+  (to) => {
+    if (reduceMotion) {
+      shownScores.value = { ...to }
+      return
+    }
+    const from = { ...shownScores.value }
+    const start = performance.now()
+    cancelAnimationFrame(frame)
+    const step = (stamp) => {
+      const t = Math.min((stamp - start) / TWEEN_MS, 1)
+      // easeInOutCubic
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
+      const next = {}
+      for (const key in to) next[key] = from[key] + (to[key] - from[key]) * e
+      shownScores.value = next
+      if (t < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+  },
+)
+onBeforeUnmount(() => cancelAnimationFrame(frame))
+
+const metrics = computed(() =>
+  axes.map((axis) => ({ ...axis, score: Math.round(shownScores.value[axis.key]) })),
+)
+
+// 가장 높은 축을 요약 문구로 (관계를 바꾸면 함께 바뀐다)
+const spectrumSummary = computed(() => {
+  const top = metrics.value.reduce((best, m) => (m.score > best.score ? m : best))
+  return `${top.label}${subjectParticle(top.label)} ${top.score}점으로 가장 높아요`
+})
+
+/*
+  관계인 나 — 왼쪽 연한 막대는 종합 점수, 오른쪽은 그 관계 점수.
+  종합으로 돌아가는 동안에도 내용이 남아 있어야 하므로 lastRelation 을 따른다.
+*/
+const compareGroups = computed(() =>
+  axes.map((axis) => ({
+    label: axis.label,
+    color: axis.color,
+    all: OVERALL.scores[axis.key],
+    friend: relationData[lastRelation.value].scores[axis.key],
+  })),
+)
+
+// 말습관 단어 — 관계를 고르면 사용 횟수가 그 관계 값으로 바뀐다
+const habitWords = computed(() => {
+  if (isAll.value) return allWords
+  const counts = relationData[lastRelation.value].counts
+  return relationWords.map((word, index) => ({ ...word, count: counts[index] ?? word.count }))
+})
+
+// 6개 축에 붙는 유형 이름 — 축 이름이라 관계와 무관하게 같다 (시안 231:1265)
 const types = ['안정형', '공주형', '천사형', '거북이형', '진행자형', '다채형']
 </script>
 
 <template>
   <div class="page">
     <div class="container">
-      <ProfileHeader label="종합 관계 프로필 · 완성도 68%" name="홍길동" :meta="profileMeta" />
-
       <div class="body">
-        <AiCommentCard
-          title="답장은 진심인 고양이형"
-          description="먼저 말을 꺼내는 건 조심스럽지만, 대화를 시작하면 상대의 이야기를 오래 들어주는 편이에요."
+        <!-- 이름 + AI 한마디를 한 박스에 (스펙트럼 카드와 같은 모양, 그라데이션 없음) -->
+        <ProfileIdentityCard
+          :label="`${shownData.name} 관계 프로필 · 완성도 68%`"
+          name="홍길동"
+          :meta="profileMeta"
+          :comment-title="shownData.comment.title"
+          :comment-description="shownData.comment.description"
         />
 
         <RelationTabs v-model="activeTab" :tabs="tabs" />
 
-        <SpectrumCard
-          :metrics="metrics"
-          :types="types"
-          summary="공감 반응이 81점으로 가장 높아요"
-          to="/spectrum"
-        />
+        <SpectrumCard :metrics="metrics" :types="types" :summary="spectrumSummary" to="/spectrum" />
 
         <div class="two-col">
           <!--
@@ -152,22 +310,13 @@ const types = ['안정형', '공주형', '천사형', '거북이형', '진행자
           </div>
 
           <WordHabitCard
-            :words="isAll ? allWords : relationWords"
+            :words="habitWords"
             :cloud-width="null"
             :cloud-height="isAll ? 220 : 170"
             summary="“진짜”와 “근데”를 자주 써요"
             to="/word-habit"
           />
         </div>
-
-        <RoleAccordion
-          role="조용한 분위기 메이커"
-          :description="
-            isAll
-              ? '종합 관계에서는 대화를 주도하기보다 상대의 감정을 살피고 자연스럽게 분위기를 이어가요.'
-              : `${current.name} 관계에서는 조금 더 편하게, 먼저 농담을 던지기도 해요.`
-          "
-        />
       </div>
     </div>
   </div>

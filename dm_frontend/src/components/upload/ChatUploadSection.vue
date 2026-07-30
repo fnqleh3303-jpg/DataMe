@@ -1,21 +1,36 @@
 <!--
-  ChatUploadView = 채팅 데이터 업로드 페이지 ('/upload')
+  ChatUploadSection = 채팅 데이터 업로드 본문
   Figma: DataMe — Full App / node 219-614
 
   ⚠️ 폭·글자 크기는 Figma(1400px 풀블리드 + 13~16px)를 그대로 쓰지 않고,
      로그인/회원가입 화면과 같은 스케일(600px 컬럼 + md 사이즈)로 맞췄다.
      시안 그대로 두면 데스크톱에서 모바일 화면을 늘린 것처럼 보이기 때문.
 
+  쓰이는 곳은 메인 화면(/) 의 "대화 분석" 구역 한 곳뿐이다.
+  채팅 업로드는 여기서만 한다. (예전에 있던 /upload 전용 페이지는 없앴다)
+  본문을 부품으로 빼 둔 이유는 MainView 가 너무 길어지지 않게 하려는 것이다.
+
+  분석 시작 버튼을 누르면 start 이벤트만 올린다.
+  (로그인 검사·이동은 쓰는 쪽이 정한다 — 메인 화면은 로그인 화면으로 보낼 수도 있다)
+
   아직 분석 로직은 없고, 화면 동작(탭 선택 / 파일 목록 추가·삭제)까지만 구현되어 있다.
 -->
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
 import BaseButton from '@/components/common/BaseButton.vue'
 import BasePill from '@/components/common/BasePill.vue'
 import UploadDropzone from '@/components/upload/UploadDropzone.vue'
 import UploadedFileList from '@/components/upload/UploadedFileList.vue'
 import AnalysisScopeCard from '@/components/upload/AnalysisScopeCard.vue'
+
+defineProps({
+  // 버튼 아래에 덧붙일 안내 (예: 로그인해야 시작할 수 있다는 알림)
+  note: { type: String, default: '' },
+  // 파일이 없어도 버튼을 누를 수 있게 할지 (로그인 안내를 먼저 보여주고 싶을 때)
+  alwaysEnabled: { type: Boolean, default: false },
+})
+
+const emit = defineEmits(['start'])
 
 // ── 1. 어디서 가져온 대화인지 (카카오톡 / 인스타그램 DM / 기타)
 //    guide 는 탭에 따라 바뀌는 안내 문구
@@ -76,86 +91,75 @@ const analysisScope = {
   excluded: '없음',
 }
 
-const router = useRouter()
-
-function startAnalysis() {
-  // TODO: 실제 업로드 / 분석 요청 연결 (지금은 진행 중 화면으로만 이동)
-  router.push('/analyzing')
+function start() {
+  emit('start', {
+    source: selectedSource.value.key,
+    relation: selectedRelation.value,
+    files: files.value,
+  })
 }
 </script>
 
 <template>
-  <div class="page">
-    <div class="column">
-      <h1 class="title">채팅 데이터 업로드</h1>
-
-      <!-- 출처 선택 -->
-      <div class="tabs">
-        <BasePill
-          v-for="source in sources"
-          :key="source.key"
-          :active="selectedSource.key === source.key"
-          @click="selectedSource = source"
-        >
-          {{ source.label }}
-        </BasePill>
-      </div>
-
-      <!-- 선택한 출처에 맞는 안내 문구 -->
-      <p class="guide-1">{{ selectedSource.guide[0] }}</p>
-      <p class="guide-2">{{ selectedSource.guide[1] }}</p>
-
-      <!-- 관계 선택 -->
-      <div class="relations">
-        <BasePill
-          v-for="relation in relations"
-          :key="relation"
-          :active="selectedRelation === relation"
-          @click="selectedRelation = relation"
-        >
-          {{ relation }}
-        </BasePill>
-      </div>
-
-      <!-- 올린 파일 목록 (파일이 없으면 렌더되지 않는다) -->
-      <div v-if="files.length" class="files">
-        <UploadedFileList :files="files" @remove="removeFile" />
-      </div>
-
-      <div class="dropzone">
-        <UploadDropzone accept=".txt" @select="addFiles" />
-      </div>
-
-      <!-- 분석 범위 확인 -->
-      <div class="scope">
-        <AnalysisScopeCard :scope="analysisScope" />
-      </div>
-
-      <BaseButton
-        class="start-btn"
-        variant="gradient"
-        size="lg"
-        block
-        :disabled="!files.length"
-        @click="startAnalysis"
+  <div class="column">
+    <!-- 출처 선택 -->
+    <div class="tabs">
+      <BasePill
+        v-for="source in sources"
+        :key="source.key"
+        :active="selectedSource.key === source.key"
+        @click="selectedSource = source"
       >
-        분석 시작하기
-      </BaseButton>
+        {{ source.label }}
+      </BasePill>
     </div>
+
+    <!-- 선택한 출처에 맞는 안내 문구 -->
+    <p class="guide-1">{{ selectedSource.guide[0] }}</p>
+    <p class="guide-2">{{ selectedSource.guide[1] }}</p>
+
+    <!-- 관계 선택 -->
+    <div class="relations">
+      <BasePill
+        v-for="relation in relations"
+        :key="relation"
+        :active="selectedRelation === relation"
+        @click="selectedRelation = relation"
+      >
+        {{ relation }}
+      </BasePill>
+    </div>
+
+    <!-- 올린 파일 목록 (파일이 없으면 렌더되지 않는다) -->
+    <div v-if="files.length" class="files">
+      <UploadedFileList :files="files" @remove="removeFile" />
+    </div>
+
+    <div class="dropzone">
+      <UploadDropzone accept=".txt" @select="addFiles" />
+    </div>
+
+    <!-- 분석 범위 확인 -->
+    <div class="scope">
+      <AnalysisScopeCard :scope="analysisScope" />
+    </div>
+
+    <BaseButton
+      class="start-btn"
+      variant="gradient"
+      size="lg"
+      block
+      :disabled="!alwaysEnabled && !files.length"
+      @click="start"
+    >
+      분석 시작하기
+    </BaseButton>
+
+    <p v-if="note" class="note">{{ note }}</p>
   </div>
 </template>
 
 <style scoped>
-/* 로그인 화면과 같은 구조: 가운데 정렬된 컬럼 하나 */
-.page {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  padding-bottom: 80px;
-}
-
 /* 로그인 화면(206:604)과 동일한 폭 */
 .column {
   display: flex;
@@ -164,22 +168,11 @@ function startAnalysis() {
   max-width: 100%;
 }
 
-.title {
-  margin-top: 48px;
-  font-size: 26.4px;
-  font-weight: 700;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-}
-
 .tabs,
 .relations {
   display: flex;
   flex-wrap: wrap;
   gap: 9.6px;
-}
-.tabs {
-  margin-top: 24px;
 }
 .relations {
   margin-top: 16px;
@@ -210,10 +203,11 @@ function startAnalysis() {
 .start-btn {
   margin-top: 24px;
 }
-
-@media (max-width: 640px) {
-  .column {
-    padding: 0 20px;
-  }
+.note {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+  text-align: center;
 }
 </style>

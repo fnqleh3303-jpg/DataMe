@@ -38,8 +38,6 @@
 import { computed, ref, watch } from 'vue'
 import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import { useRoute, useRouter } from 'vue-router'
-import avatarDefault from '@/assets/icons/avatar-default.svg'
-import RelationBadge from '@/components/friend/RelationBadge.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import RelationSetupModal from '@/components/friend/RelationSetupModal.vue'
