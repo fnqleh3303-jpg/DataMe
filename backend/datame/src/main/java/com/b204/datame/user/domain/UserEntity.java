@@ -11,17 +11,18 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "users")
+@Table(name = "user")
 @Getter
 @RequiredArgsConstructor
 public class UserEntity {
     @Builder
-    public UserEntity(String name, String nickname, String email, String password, UserLoginType loginType) {
+    public UserEntity(String name, String nickname, String email, String password, UserLoginType loginType, UserRoleType role) {
         this.name = name;
         this.nickname = nickname;
         this.email = email;
         this.password = password;
         this.loginType = loginType;
+        this.role = role;
     }
 
 
@@ -64,5 +65,7 @@ public class UserEntity {
     @Column(name="deleted_at")
     private LocalDateTime deletedAt;
 
-
+    @Enumerated(EnumType.STRING)
+    @Column(name="role", length=20, nullable = false)
+    private UserRoleType role;
 }
