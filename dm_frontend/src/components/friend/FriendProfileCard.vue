@@ -71,7 +71,6 @@ defineEmits(['update:activeView'])
     </div>
 
     <p class="section-title">✦ AI 한마디</p>
-    <!-- 시안에서 유일하게 어두웠던 카드(#111111) → 브랜드 그라데이션 -->
     <div class="comment">
       <p class="headline">{{ view.headline }}</p>
       <p class="comment-note">{{ view.traitNote }}</p>
@@ -210,25 +209,31 @@ defineEmits(['update:activeView'])
   color: var(--dm-text-muted);
 }
 
-/* ── AI 한마디 ─────────────────────────────── */
+/*
+  ── AI 한마디 ───────────────────────────────
+  시안은 어두운 카드(#111111)였고 한때 브랜드 그라데이션을 썼지만,
+  요청대로 그라데이션을 뺐다. 아래 "대표 성향"·"대화 속 역할" 박스와 같은 모양이다.
+  (내 프로필 5-1 의 AI 한마디와도 같은 규칙 — 제목만 보라로 강조)
+*/
 .comment {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 16px;
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-35);
   border-radius: 12px;
-  background: var(--dm-gradient-discovery);
+  background: var(--dm-surface-white-50);
 }
 .headline {
   font-size: 19px;
   font-weight: 700;
   line-height: 26px;
-  color: #fff;
+  color: var(--dm-brand-purple);
 }
 .comment-note {
   font-size: 13px;
   line-height: 20px;
-  color: var(--dm-text-on-brand-sub);
+  color: var(--dm-text-muted);
 }
 
 /* ── 대표 성향 ─────────────────────────────── */

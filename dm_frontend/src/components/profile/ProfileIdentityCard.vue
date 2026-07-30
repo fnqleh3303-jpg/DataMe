@@ -132,11 +132,18 @@ defineProps({
   align-items: center;
   gap: 8px;
 }
+/*
+  ⚠️ 두 버튼의 높이를 40px 로 고정한다.
+     안쪽 아이콘 크기가 달라(통계 24px / 공유 14px) 내용에 맡기면
+     "이전 기록 비교하기" 40px · "공유" 31.6px 로 어긋났다.
+     더 큰 쪽(이전 기록 비교하기)에 맞췄다.
+*/
 .chip {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  height: 40px;
+  padding: 0 16px;
   box-shadow: inset 0 0 0 1px var(--dm-border-violet-40);
   border-radius: 8px;
   background: var(--dm-surface-white-60);
