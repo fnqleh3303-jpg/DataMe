@@ -145,6 +145,8 @@ const sentChats = ref([
   {
     id: 102,
     name: '이수아',
+    // 내가 익명으로 진행한 대화 — 공개 요청 시 익명으로만 공개할 수 있다
+    anonymous: true,
     unread: 0,
     lastAt: '어제',
     messages: [
@@ -273,9 +275,17 @@ function goShareRequests() {
   router.push('/share-requests')
 }
 
-// 상세 헤더 "공개 요청하기" — 이 대화에 대한 새 공개 요청 (기획 확정 후 연결)
+// 상세 헤더 "공개 요청하기" — 이 대화의 재밌는 구간을 골라 공개 요청을 보낸다
 function requestShare() {
-  // TODO: 공개 요청 생성 API 연결
+  if (!current.value) return
+  router.push({
+    path: '/share-request',
+    query: {
+      friend: current.value.name,
+      // 익명으로 진행한 대화면 공개 요청 화면에서 실명 공개를 잠근다
+      ...(current.value.anonymous ? { anonymous: '1' } : {}),
+    },
+  })
 }
 
 // ⋯ 메뉴 동작
@@ -320,9 +330,8 @@ function leaveChat(chat) {
             {{ isReadOnly ? '내 디지털 AI와의 대화' : `${current.name}님의 AI와의 대화` }}
           </p>
         </div>
-        <button v-if="isReadOnly" type="button" class="cta" @click="requestShare">
-          공개 요청하기
-        </button>
+        <!-- 받은/보낸 대화 어느 쪽이든 재밌는 구간을 공개 요청할 수 있다 -->
+        <button type="button" class="cta" @click="requestShare">공개 요청하기</button>
       </div>
 
       <!-- 대화 영역 -->

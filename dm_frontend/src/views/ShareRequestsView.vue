@@ -11,10 +11,11 @@
 -->
 <script setup>
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import iconMessage from '@/assets/icons/message.svg'
 
+const route = useRoute()
 const router = useRouter()
 
 // ── 더미 데이터 (API 연결 시 교체)
@@ -75,6 +76,19 @@ const receivedRequests = ref([
 ])
 
 const activeTab = ref('sent') // 'sent' | 'received'
+
+// 공개 요청 보내기 화면에서 방금 보낸 요청 (?newTo=이름&newDesc=내용)
+// 목록 맨 위에 대기중 카드로 쌓아 보낸 게 바로 보이게 한다 (API 연결 시 교체)
+if (route.query.newTo) {
+  sentRequests.value.unshift({
+    id: Date.now(),
+    name: String(route.query.newTo),
+    desc: String(route.query.newDesc ?? '대화 공개 요청'),
+    status: 'pending',
+    dateLine: '방금 요청',
+  })
+  activeTab.value = 'sent'
+}
 
 const statusLabel = { pending: '대기중', approved: '승인됨', rejected: '거절됨' }
 

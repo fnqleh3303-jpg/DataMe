@@ -86,6 +86,13 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/share-request',
+      name: 'share-request-send',
+      // 공개 요청 보내기 (메시지함 상세의 "공개 요청하기")
+      component: () => import('@/views/ShareRequestSendView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/notifications',
       name: 'notifications',
       // 알림 전체보기 (헤더 벨 드롭다운의 "모든 알림 보기")
