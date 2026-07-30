@@ -52,7 +52,13 @@ public class SecurityConfig {
                                 "/auth/sign-up",
                                 "/auth/login",
                                 "/auth/token/refresh",
-                                "/auth/email-verifications/**"
+                                "/auth/email-verifications/**",
+                                // Swagger
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/v3/api-docs.yaml"
                         ).permitAll()
                         .requestMatchers("/admin/**").hasRole(UserRoleType.ADMIN.name())
                         .anyRequest().authenticated()
