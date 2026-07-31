@@ -2,7 +2,6 @@ package com.b204.datame.user.auth.service;
 
 import com.b204.datame._util.config.EmailVerificationProperties;
 import com.b204.datame._util.crypto.UserDataKeyGenerator;
-import com.b204.datame._util.security.JwtTokenProvider;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserExepction;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
@@ -41,8 +40,8 @@ public class UserAuthService {
     
     // jwt 관련
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
+    private final AuthTokenService authTokenService;
     private final RefreshTokenService refreshTokenService;
 
     // 암호화 관련
@@ -113,7 +112,7 @@ public class UserAuthService {
         try {
             Authentication authentication = authenticationManager.authenticate(authenticationRequest);
             UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
-            return issueTokens(principal);
+            return authTokenService.issue(principal);
         } catch (AuthenticationException exception) {
             throw new UserExepction(UserErrorCode.INVALID_LOGIN_CREDENTIALS);
         }
@@ -133,7 +132,7 @@ public class UserAuthService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN));
 
-        return issueTokens(UserPrincipal.from(user));
+        return authTokenService.issue(UserPrincipal.from(user));
     }
     
 
@@ -145,16 +144,6 @@ public class UserAuthService {
         refreshTokenService.delete(refreshToken);
     }
 
-
-    private AuthTokenResult issueTokens(UserPrincipal principal) {
-        return AuthTokenResult.builder()
-                .accessToken(jwtTokenProvider.createAccessToken(principal))
-                .tokenType("Bearer")
-                .expiresIn(jwtTokenProvider.getAccessTokenExpiresInSeconds())
-                .userId(principal.getUserId())
-                .refreshToken(refreshTokenService.issue(principal.getUserId()))
-                .build();
-    }
 
     private String generateVerificationCode() {
         StringBuilder code = new StringBuilder();

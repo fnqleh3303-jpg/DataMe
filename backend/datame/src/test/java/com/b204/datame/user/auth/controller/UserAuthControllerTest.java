@@ -5,11 +5,8 @@ import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
 import com.b204.datame.user.auth.dto.res.AuthTokenResult;
+import com.b204.datame.user.auth.oauth.RefreshTokenCookieFactory;
 import com.b204.datame.user.auth.service.UserAuthService;
-import com.b204.datame.user.domain.UserEntity;
-import com.b204.datame.user.domain.UserLoginType;
-import com.b204.datame.user.domain.UserRoleType;
-import com.b204.datame.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockCookie;
@@ -29,17 +26,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class UserAuthControllerTest {
 
-    private final UserRepository userRepository = mock(UserRepository.class);
     private final UserAuthService userAuthService = mock(UserAuthService.class);
     private final RefreshTokenProperties refreshTokenProperties = new RefreshTokenProperties(
             "refresh_token",
-            "/auth/token/refresh",
+            "/auth",
             "Strict",
             false,
             Duration.ofDays(14)
     );
+    private final RefreshTokenCookieFactory refreshTokenCookieFactory =
+            new RefreshTokenCookieFactory(refreshTokenProperties);
     private final MockMvc mockMvc = MockMvcBuilders
-            .standaloneSetup(new UserAuthController(userAuthService, refreshTokenProperties))
+            .standaloneSetup(new UserAuthController(
+                    userAuthService,
+                    refreshTokenProperties,
+                    refreshTokenCookieFactory
+            ))
             .build();
 
     @Test
@@ -110,7 +112,10 @@ class UserAuthControllerTest {
                 .andExpect(jsonPath("$.data.expiresIn").value(3600))
                 .andExpect(jsonPath("$.data.userId").value(1))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
-                        .string("Set-Cookie", org.hamcrest.Matchers.containsString("refresh_token=refresh-token")));
+                        .string("Set-Cookie", org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.containsString("refresh_token=refresh-token"),
+                                org.hamcrest.Matchers.containsString("Path=/auth")
+                        )));
 
         ArgumentCaptor<LoginRequestDto> captor = ArgumentCaptor.forClass(LoginRequestDto.class);
         verify(userAuthService).login(captor.capture());
@@ -153,6 +158,7 @@ class UserAuthControllerTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Set-Cookie", org.hamcrest.Matchers.allOf(
                                 org.hamcrest.Matchers.containsString("refresh_token="),
+                                org.hamcrest.Matchers.containsString("Path=/auth"),
                                 org.hamcrest.Matchers.containsString("Max-Age=0")
                         )));
 
