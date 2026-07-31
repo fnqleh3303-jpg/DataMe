@@ -1,25 +1,29 @@
 package com.b204.datame._util.config;
 
 import com.b204.datame._util.security.converter.DataMeJwtPrincipalConverter;
+import com.b204.datame.user.auth.oauth.OAuth2LoginFailureHandler;
+import com.b204.datame.user.auth.oauth.OAuth2LoginSuccessHandler;
+import com.b204.datame.user.auth.oauth.RedisOAuth2AuthorizationRequestRepository;
+import com.b204.datame.user.auth.oauth.SocialOAuth2UserService;
+import com.b204.datame.user.auth.oauth.StatelessOAuth2AuthorizedClientRepository;
 import com.b204.datame.user.domain.UserRoleType;
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 @Configuration
@@ -39,7 +43,12 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtAuthenticationConverter jwtAuthenticationConverter
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            RedisOAuth2AuthorizationRequestRepository authorizationRequestRepository,
+            StatelessOAuth2AuthorizedClientRepository authorizedClientRepository,
+            SocialOAuth2UserService socialOAuth2UserService,
+            OAuth2LoginSuccessHandler oauth2LoginSuccessHandler,
+            OAuth2LoginFailureHandler oauth2LoginFailureHandler
     ) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
@@ -51,6 +60,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/auth/sign-up",
                                 "/auth/login",
+                                "/auth/oauth/**",
                                 "/auth/token/refresh",
                                 "/auth/email-verifications/**",
                                 // Swagger
@@ -60,8 +70,24 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/v3/api-docs.yaml"
                         ).permitAll()
+
                         .requestMatchers("/admin/**").hasRole(UserRoleType.ADMIN.name())
                         .anyRequest().authenticated()
+                )
+                .oauth2Login(oauth2 -> oauth2
+                        .authorizedClientRepository(authorizedClientRepository)
+                        .authorizationEndpoint(authorization -> authorization
+                                .baseUri("/auth/oauth")
+                                .authorizationRequestRepository(authorizationRequestRepository)
+                        )
+                        .redirectionEndpoint(redirection -> redirection
+                                .baseUri("/auth/oauth/callback/*")
+                        )
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .userService(socialOAuth2UserService)
+                        )
+                        .successHandler(oauth2LoginSuccessHandler)
+                        .failureHandler(oauth2LoginFailureHandler)
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
@@ -69,23 +95,53 @@ public class SecurityConfig {
 
         return http.build();
     }
-
     @Bean
-    public JwtEncoder jwtEncoder(JwtProperties jwtProperties) {
-        SecretKey secretKey = createSecretKey(jwtProperties);
-        return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
+    public SecretKey jwtSecretKey(JwtProperties jwtProperties) {
+        byte[] keyBytes;
+
+        try {
+            keyBytes = Base64.getDecoder()
+                    .decode(jwtProperties.secret());
+
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be valid Base64",
+                    e
+            );
+        }
+
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must contain at least 32 bytes"
+            );
+        }
+
+        return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(JwtProperties jwtProperties) {
-        SecretKey secretKey = createSecretKey(jwtProperties);
+    public JwtEncoder jwtEncoder(SecretKey jwtSecretKey) {
+//        return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey));
+        return NimbusJwtEncoder.withSecretKey(jwtSecretKey)
+                .algorithm(MacAlgorithm.HS256)
+                .build();
+    }
 
-        NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withSecretKey(secretKey).build();
+    @Bean
+    public JwtDecoder jwtDecoder(
+            SecretKey jwtSecretKey,
+            JwtProperties jwtProperties) {
 
-        OAuth2TokenValidator<Jwt> validator =
-                JwtValidators.createDefaultWithIssuer(jwtProperties.issuer());
+        NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder
+                .withSecretKey(jwtSecretKey)
+                .macAlgorithm(MacAlgorithm.HS256)
+                .build();
 
-        jwtDecoder.setJwtValidator(validator);
+        jwtDecoder.setJwtValidator(
+                JwtValidators.createDefaultWithIssuer(
+                        jwtProperties.issuer()
+                )
+        );
 
         return jwtDecoder;
     }
@@ -109,10 +165,11 @@ public class SecurityConfig {
         return authenticationConverter;
     }
 
-    private SecretKey createSecretKey(JwtProperties jwtProperties) {
-        return new SecretKeySpec(
-                jwtProperties.secret().getBytes(StandardCharsets.UTF_8),
-                "HmacSHA256"
-        );
-    }
+//    private SecretKey createSecretKey(JwtProperties jwtProperties) {
+//        return new SecretKeySpec(
+//                Base64.getDecoder().decode(jwtProperties.secret().getBytes(StandardCharsets.UTF_8))
+//                ,
+//                "HmacSHA256"
+//        );
+//    }
 }
