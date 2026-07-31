@@ -27,7 +27,8 @@ public class ProfileQueryService {
         return new ProfileResponseDto(
                 profile.getProfileId(),
                 profile.getRelation().getRelationType(),
-                profile.getAiSummary(),
+                profile.getConversationType(),
+                profile.getConversationTypeIntro(),
                 profile.getCreatedAt()
         );
     }

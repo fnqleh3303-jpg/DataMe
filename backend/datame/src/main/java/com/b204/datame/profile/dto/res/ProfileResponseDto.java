@@ -5,7 +5,8 @@ import java.time.LocalDateTime;
 public record ProfileResponseDto(
         Long profileId,
         String relationType,
-        String aiSummary,
+        String conversationType,
+        String conversationTypeIntro,
         LocalDateTime createdAt
 ) {
 }

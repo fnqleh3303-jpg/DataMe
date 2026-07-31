@@ -45,8 +45,11 @@ public class ProfileEntity {
     @JoinColumn(name = "relation_id", nullable = false)
     private RelationEntity relation;
 
-    @Column(name = "ai_summary", length = 30, nullable = false)
-    private String aiSummary;
+    @Column(name = "conversation_type", length = 30, nullable = false)
+    private String conversationType;
+
+    @Column(name = "conversation_type_intro", length = 100, nullable = false)
+    private String conversationTypeIntro;
 
     @Column(name = "stable_relationship", nullable = false)
     private int stableRelationship;
@@ -77,7 +80,8 @@ public class ProfileEntity {
     public ProfileEntity(
             UserEntity user,
             RelationEntity relation,
-            String aiSummary,
+            String conversationType,
+            String conversationTypeIntro,
             int stableRelationship,
             int preferenceEnergy,
             int reaction,
@@ -88,7 +92,8 @@ public class ProfileEntity {
     ) {
         this.user = user;
         this.relation = relation;
-        this.aiSummary = aiSummary;
+        this.conversationType = conversationType;
+        this.conversationTypeIntro = conversationTypeIntro;
         this.stableRelationship = stableRelationship;
         this.preferenceEnergy = preferenceEnergy;
         this.reaction = reaction;
