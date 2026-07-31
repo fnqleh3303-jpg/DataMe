@@ -1,6 +1,7 @@
 package com.b204.datame._util.exception;
 
 import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame.analysis.exception.AnalysisException;
 import com.b204.datame.user.Exception.UserExepction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -40,7 +41,16 @@ public class GlobalExceptionHandler {
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
     }
-    
+
+    // 분석 예외 처리
+    @ExceptionHandler(AnalysisException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAnalysis(AnalysisException e) {
+        log.warn("분석에서 예외 발생: {}", e.getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
+
     // 전역 예외 핸들러
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
