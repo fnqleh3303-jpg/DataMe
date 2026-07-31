@@ -11,26 +11,27 @@
     · 마우스를 떼면 모두 원래 색으로 돌아간다
   아래 숫자 카드에 올려도 같은 축이 강조된다. (같은 상태를 공유)
 
-  관계 필터(종합/친구/연인…)를 누르면 점수가 바뀌는데,
-  값을 바로 갈아끼우지 않고 0.65초 동안 부드럽게 이어서 움직인다.
-  (숫자·육각형·유형 분포 막대가 함께 따라간다)
+  관계는 이 화면에서 바꾸지 않는다 — 내 프로필(/profile)에서 고른 관계가
+  ?relation= 쿼리로 넘어오고, 여기서는 그 관계 기준으로만 보여준다.
+  (예전에는 여기에도 관계 필터가 있었는데 프로필과 중복이라 뺐다)
 -->
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import SpectrumRadar from '@/components/review/SpectrumRadar.vue'
-import TypeAccordion from '@/components/spectrum/TypeAccordion.vue'
-import iconChevron from '@/assets/icons/chevron-down.svg'
 
-// 관계 필터 (종합이 기본)
-const filters = [
-  { key: 'all', label: '종합' },
-  { key: 'friend', label: '친구' },
-  { key: 'lover', label: '연인' },
-  { key: 'family', label: '가족' },
-  { key: 'coworker', label: '동료' },
-  { key: 'etc', label: '기타' },
-]
-const activeFilter = ref('all')
+// 프로필에서 고른 관계 (?relation=friend) — 없거나 이상하면 종합
+const RELATION_LABELS = {
+  all: '종합',
+  friend: '친구',
+  lover: '연인',
+  family: '가족',
+  coworker: '동료',
+  etc: '기타',
+}
+const route = useRoute()
+const relation = RELATION_LABELS[route.query.relation] ? String(route.query.relation) : 'all'
+const relationLabel = RELATION_LABELS[relation]
 
 // 순서가 레이더 꼭짓점 순서다 (12시부터 시계 방향)
 const AXES = [
@@ -57,143 +58,80 @@ const SCORES = {
   etc: [61, 58, 70, 52, 60, 65],
 }
 
-const types = ['안정형', '공주형', '천사형', '거북이형', '진행자형', '다채형']
-
 /*
-  축마다 유형 3종. 마지막이 그 축이 기울어 있는 유형(near)이고 비중이 가장 크다.
-  ⚠️ 관계 안정성만 시안에 있던 값이고, 나머지 5축은 임시 데이터다.
+  축마다 서로 반대인 유형 한 쌍 (성향 검사처럼 양쪽 % 로 보여준다).
+  살짝 부정적인 뉘앙스의 유형이 왼쪽, 반대 성향이 오른쪽이다.
+  (불안형·악마·거북이(느린 답장)·과묵형 ← / → 안정형·천사·토끼·풍부형)
+    · scoreSide — 축 점수가 어느 쪽 유형의 비중인지 (모두 오른쪽 유형 기준:
+      답장 속도 점수도 빠름 = 토끼 쪽이라 오른쪽이다)
+    · color — 축마다 다른 막대 색 (말습관 무지개 토큰을 돌려 쓴다)
+  ⚠️ 관계 안정성 쌍은 지정받지 못해 기존 유형 이름(불안형/안정형)을 썼다.
 */
-const AXIS_TYPES = {
-  stability: [
-    { label: '회피형', desc: '갈등이나 감정 표현에서 거리를 두는 경향이 있어요.' },
-    { label: '불안형', desc: '상대 반응과 관계 변화에 민감한 경향이 있어요.' },
-    { label: '안정형', desc: '감정을 비교적 솔직하게 표현하고 대화를 이어가는 경향이 있어요.' },
-  ],
-  energy: [
-    { label: '신중형', desc: '먼저 말을 꺼내기보다 상황을 지켜보는 편이에요.' },
-    { label: '균형형', desc: '분위기에 맞춰 대화의 온도를 조절해요.' },
-    { label: '공주형', desc: '대화에 에너지를 실어 분위기를 끌어올려요.' },
-  ],
-  empathy: [
-    { label: '관찰형', desc: '바로 반응하기보다 상대의 말을 먼저 살펴요.' },
-    { label: '담백형', desc: '감정보다 사실 중심으로 정리해 답해요.' },
-    { label: '천사형', desc: '상대의 감정을 먼저 인정하고 오래 들어줘요.' },
-  ],
-  speed: [
-    { label: '번개형', desc: '메시지를 받으면 거의 바로 답장해요.' },
-    { label: '상황형', desc: '상황에 따라 답장 속도가 달라져요.' },
-    { label: '거북이형', desc: '충분히 생각한 뒤 답장을 보내는 편이에요.' },
-  ],
-  participation: [
-    { label: '청취형', desc: '주로 듣고 필요할 때만 말을 얹어요.' },
-    { label: '동행형', desc: '상대의 흐름에 맞춰 함께 대화를 이어가요.' },
-    { label: '진행자형', desc: '화제를 던지고 대화의 흐름을 주도해요.' },
-  ],
-  expression: [
-    { label: '담담형', desc: '표현을 아끼고 간결하게 말해요.' },
-    { label: '절제형', desc: '필요한 만큼만 감정을 드러내요.' },
-    { label: '다채형', desc: '표현이 풍부해서 말맛이 살아 있어요.' },
-  ],
+const AXIS_PAIRS = {
+  stability: { left: '불안형', right: '안정형', scoreSide: 'right', color: 'var(--dm-rainbow-5)' },
+  energy: { left: '공주', right: '장군', scoreSide: 'right', color: 'var(--dm-rainbow-3)' },
+  empathy: { left: '악마', right: '천사', scoreSide: 'right', color: 'var(--dm-rainbow-4)' },
+  speed: { left: '거북이', right: '토끼', scoreSide: 'right', color: 'var(--dm-rainbow-2)' },
+  participation: {
+    left: '청중형',
+    right: '진행자형',
+    scoreSide: 'right',
+    color: 'var(--dm-rainbow-7)',
+  },
+  expression: { left: '과묵형', right: '풍부형', scoreSide: 'right', color: 'var(--dm-rainbow-1)' },
 }
 
 /*
-  점수에서 유형 분포를 만든다.
-    상위 = round(점수 × 0.8), 남은 몫을 3:4 로 나눠 아래 두 유형에 배분.
-  관계 안정성 72점 → 58 / 18 / 24 로 시안 값과 정확히 일치하고,
-  관계를 바꾸면 분포도 함께 움직인다.
+  화면에 그려지는 점수 — 관계는 프로필에서 정해져 들어오므로
+  이 화면 안에서 바뀌지 않는다. (예전의 필터 전환 트윈은 필터와 함께 뺐다)
 */
-function distribute(score) {
-  const top = Math.round(score * 0.8)
-  const rest = 100 - top
-  const low = Math.round((rest * 3) / 7)
-  return [low, rest - low, top]
-}
+const metrics = computed(() => AXES.map((axis, i) => ({ ...axis, score: SCORES[relation][i] })))
 
-// ── 관계 전환 애니메이션 ─────────────────────────
-// 화면에 그려지는 점수 (소수점 포함 — 육각형이 부드럽게 움직이도록)
-const shown = ref(SCORES.all.slice())
-const TWEEN_MS = 650
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-let frameId = null
-
-// 가속 → 감속 (easeInOutCubic)
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-
-function selectFilter(key) {
-  if (activeFilter.value === key) return
-  activeFilter.value = key
-
-  const target = SCORES[key]
-  if (reduceMotion) {
-    shown.value = target.slice()
-    return
-  }
-
-  const from = shown.value.slice()
-  const start = performance.now()
-  if (frameId !== null) cancelAnimationFrame(frameId)
-
-  const step = (now) => {
-    const progress = Math.min((now - start) / TWEEN_MS, 1)
-    const eased = ease(progress)
-    shown.value = from.map((value, i) => value + (target[i] - value) * eased)
-    frameId = progress < 1 ? requestAnimationFrame(step) : null
-  }
-  frameId = requestAnimationFrame(step)
-}
-
-onBeforeUnmount(() => {
-  if (frameId !== null) cancelAnimationFrame(frameId)
-})
-
-// 레이더에 넘길 값 (애니메이션 중인 실수 점수)
-const metrics = computed(() => AXES.map((axis, i) => ({ ...axis, score: shown.value[i] })))
-
-// 유형 분포는 목표 점수 기준으로 만들고, 막대 폭에 CSS 트랜지션을 걸어 함께 움직인다
-const detailItems = computed(() =>
+/*
+  성향 검사식 양쪽 % 목록.
+  왼쪽 % + 오른쪽 % = 100 이고, 큰 쪽이 진하게 강조된다.
+  막대는 강한 쪽 끝에서부터 그 비중만큼 색이 칠해진다.
+*/
+const pairItems = computed(() =>
   AXES.map((axis, i) => {
-    const score = SCORES[activeFilter.value][i]
-    const pcts = distribute(score)
-    const rows = AXIS_TYPES[axis.key].map((type, j) => ({ ...type, pct: pcts[j] }))
+    const pair = AXIS_PAIRS[axis.key]
+    const score = Math.round(SCORES[relation][i])
+    const leftPct = pair.scoreSide === 'left' ? score : 100 - score
+    const rightPct = 100 - leftPct
+    const dominant = leftPct >= rightPct ? 'left' : 'right'
     return {
       key: axis.key,
-      label: axis.label,
-      near: `${rows[rows.length - 1].label}에 가까워요`,
-      rows,
+      title: axis.label,
+      color: pair.color,
+      left: { label: pair.left, pct: leftPct },
+      right: { label: pair.right, pct: rightPct },
+      dominant,
+      fillPct: Math.max(leftPct, rightPct),
     }
   }),
 )
+
+// 위 칩 목록 — 축마다 강한 쪽 유형 이름을 모아 보여준다
+const types = computed(() => pairItems.value.map((item) => item[item.dominant].label))
 
 // 레이더와 숫자 목록이 함께 쓰는 강조 상태
 const activeKey = ref(null)
 function setActive(key) {
   activeKey.value = key
 }
-
-// "유형 설명 보기" 접기/펼치기
-const detailOpen = ref(true)
 </script>
 
 <template>
   <div class="page">
     <div class="column">
       <header class="head">
-        <h1 class="title">대화 성향 스펙트럼</h1>
+        <div class="title-row">
+          <h1 class="title">대화 성향 스펙트럼</h1>
+          <!-- 프로필에서 고른 관계 표시 (여기서는 바꿀 수 없다) -->
+          <span class="relation-pill">{{ relationLabel }}</span>
+        </div>
         <p class="desc">대화 방식과 관계 속 반응을 간단하게 정리했어요.</p>
       </header>
-
-      <div class="filters">
-        <button
-          v-for="filter in filters"
-          :key="filter.key"
-          type="button"
-          class="filter"
-          :class="{ active: activeFilter === filter.key }"
-          @click="selectFilter(filter.key)"
-        >
-          {{ filter.label }}
-        </button>
-      </div>
 
       <SpectrumRadar
         :metrics="metrics"
@@ -234,12 +172,55 @@ const detailOpen = ref(true)
         </p>
       </section>
 
-      <section class="detail-section">
-        <button type="button" class="detail-toggle" @click="detailOpen = !detailOpen">
-          <span>유형 설명 보기</span>
-          <img :src="iconChevron" alt="" class="chevron" :class="{ up: detailOpen }" />
-        </button>
-        <TypeAccordion v-if="detailOpen" :items="detailItems" />
+      <!-- 성향 검사식 양쪽 유형 % (접는 아코디언 대신 항상 펼쳐 보여준다) -->
+      <section class="pair-card">
+        <div v-for="item in pairItems" :key="item.key" class="pair">
+          <p class="pair-title">{{ item.title }}</p>
+
+          <div class="pair-row">
+            <span
+              class="pair-pct"
+              :class="{ strong: item.dominant === 'left' }"
+              :style="item.dominant === 'left' ? { color: item.color } : undefined"
+            >
+              {{ item.left.pct }}%
+            </span>
+            <div class="pair-track">
+              <div
+                class="pair-fill"
+                :style="{
+                  width: `${item.fillPct}%`,
+                  background: item.color,
+                  [item.dominant === 'left' ? 'left' : 'right']: 0,
+                }"
+              />
+            </div>
+            <span
+              class="pair-pct"
+              :class="{ strong: item.dominant === 'right' }"
+              :style="item.dominant === 'right' ? { color: item.color } : undefined"
+            >
+              {{ item.right.pct }}%
+            </span>
+          </div>
+
+          <div class="pair-labels">
+            <span
+              class="pair-label"
+              :class="{ strong: item.dominant === 'left' }"
+              :style="item.dominant === 'left' ? { color: item.color } : undefined"
+            >
+              {{ item.left.label }}
+            </span>
+            <span
+              class="pair-label"
+              :class="{ strong: item.dominant === 'right' }"
+              :style="item.dominant === 'right' ? { color: item.color } : undefined"
+            >
+              {{ item.right.label }}
+            </span>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -276,32 +257,21 @@ const detailOpen = ref(true)
   color: var(--dm-text-muted);
 }
 
-.filters {
+.title-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
-.filter {
-  padding: 8px 16px;
-  border: none;
-  box-shadow: inset 0 0 0 1px var(--dm-border-violet-40);
+/* 지금 어떤 관계 기준인지 알려주는 표시 (버튼 아님) */
+.relation-pill {
+  padding: 5px 12px;
   border-radius: 999px;
-  background: var(--dm-surface-white-50);
-  font-size: 13px;
+  background: var(--dm-gradient-brand);
+  font-size: 12px;
   font-weight: 500;
   line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-.filter:hover:not(.active) {
-  color: var(--dm-brand-purple);
-}
-.filter.active {
-  box-shadow: none;
-  background: var(--dm-gradient-brand);
   color: #fff;
+  white-space: nowrap;
 }
 
 .axis-values {
@@ -379,35 +349,91 @@ const detailOpen = ref(true)
   color: var(--dm-text-heading);
 }
 
-.detail-section {
+/* ── 성향 검사식 양쪽 유형 % 카드 ────────────────── */
+.pair-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--dm-border-grey);
+  gap: 28px;
+  padding: 28px 32px;
+  border-radius: 16px;
+  background: var(--dm-surface-white-65);
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-35);
 }
-.detail-toggle {
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pair-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+  text-align: center;
+}
+
+.pair-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 0;
-  border: none;
-  background: transparent;
+}
+.pair-pct {
+  flex-shrink: 0;
+  min-width: 42px;
   font-size: 14px;
   font-weight: 500;
   line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-  cursor: pointer;
+  color: var(--dm-text-muted);
 }
-.chevron {
-  display: block;
-  width: 16px;
-  height: 16px;
-  transition: transform 0.2s;
+.pair-pct:last-child {
+  text-align: right;
 }
-.chevron.up {
-  transform: rotate(180deg);
+.pair-pct.strong {
+  font-weight: 700;
+}
+
+/* 막대 — 강한 쪽 끝에서부터 그 비중만큼 칠해진다 */
+.pair-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--dm-surface-violet-8);
+  overflow: hidden;
+}
+.pair-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 999px;
+  /* 관계가 바뀌면 막대가 부드럽게 자란다 */
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pair-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 54px; /* % 숫자 폭 + 간격만큼 안쪽으로 — 라벨이 막대 양끝과 맞는다 */
+}
+.pair-label {
+  font-size: 12px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+}
+.pair-label.strong {
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .pair-card {
+    padding: 20px;
+  }
+  .pair-labels {
+    padding: 0 54px;
+  }
 }
 
 @media (max-width: 760px) {
