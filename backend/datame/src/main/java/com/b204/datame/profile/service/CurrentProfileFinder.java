@@ -11,17 +11,28 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CurrentProfileFinder {
 
+    private static final String OVERALL_RELATION_TYPE = "overall";
+
     private final ProfileRepository profileRepository;
 
-    public ProfileEntity find(Long userId, String relationType) {
-        if (!profileRepository.existsRelationType(relationType)) {
-            throw new ProfileException(ProfileErrorCode.INVALID_RELATION_TYPE);
-        }
-
+    public ProfileEntity findOverall(Long userId) {
         return profileRepository
                 .findFirstByUser_UserIdAndRelation_RelationTypeOrderByCreatedAtDescProfileIdDesc(
                         userId,
-                        relationType
+                        OVERALL_RELATION_TYPE
+                )
+                .orElseThrow(() -> new ProfileException(ProfileErrorCode.PROFILE_NOT_FOUND));
+    }
+
+    public ProfileEntity findByRelationId(Long userId, Long relationId) {
+        if (!profileRepository.existsRelationId(relationId)) {
+            throw new ProfileException(ProfileErrorCode.INVALID_RELATION_ID);
+        }
+
+        return profileRepository
+                .findFirstByUser_UserIdAndRelation_IdOrderByCreatedAtDescProfileIdDesc(
+                        userId,
+                        relationId
                 )
                 .orElseThrow(() -> new ProfileException(ProfileErrorCode.PROFILE_NOT_FOUND));
     }
