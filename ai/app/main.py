@@ -4,10 +4,12 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.api.deps import verify_internal_api_key
 from app.api.mirror import router as mirror_router
+from app.core.config import get_settings
 from app.core.exceptions import AIServiceError
 from app.core.logging import configure_logging
 
@@ -17,6 +19,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
+
+    if get_settings().internal_api_key is None:
+        logger.warning(
+            "INTERNAL_API_KEY 미설정 - 모든 /internal 요청이 401 로 거부됩니다"
+        )
+
     yield
 
 
@@ -39,7 +47,8 @@ async def handle_ai_service_error(
     )
 
 
-app.include_router(mirror_router)
+# /internal 전체에 내부 인증을 적용한다. /health 와 /docs 는 대상이 아니다.
+app.include_router(mirror_router, dependencies=[Depends(verify_internal_api_key)])
 
 
 @app.get("/health")

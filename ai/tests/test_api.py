@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_provider
+from app.core.config import Settings
 from app.core.exceptions import (
     AIServiceError,
     ProviderError,
@@ -44,12 +45,26 @@ def _events(body: str) -> list[dict[str, Any]]:
     ]
 
 
+TEST_API_KEY = "test-internal-key"
+
+
+@pytest.fixture(autouse=True)
+def _fixed_internal_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """.env 의 실제 키와 무관하게 고정 키로 검증한다 (CI 대응)."""
+    settings = Settings(_env_file=None, internal_api_key=TEST_API_KEY)
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: settings)
+
+
 @contextmanager
-def _client(provider: LLMProvider) -> Iterator[TestClient]:
-    """provider 를 교체한 클라이언트를 연다."""
+def _client(
+    provider: LLMProvider, *, api_key: str | None = TEST_API_KEY
+) -> Iterator[TestClient]:
+    """provider 를 교체하고 내부 인증 헤더를 붙인 클라이언트를 연다."""
     app.dependency_overrides[get_provider] = lambda: provider
     try:
         with TestClient(app) as client:
+            if api_key is not None:
+                client.headers["X-Internal-Api-Key"] = api_key
             yield client
     finally:
         app.dependency_overrides.clear()
@@ -215,3 +230,60 @@ def test_검증_실패_응답에_질문_원문이_남지_않는다() -> None:
 
     assert response.status_code == 422
     assert payload["question"] not in response.text
+
+
+# --- 내부 인증 ---
+
+
+def test_유효한_키는_통과() -> None:
+    provider = FakeLLMProvider(stream_deltas=["응"])
+
+    with _client(provider) as client:
+        response = client.post(ENDPOINT, json=_fixture("valid"))
+
+    assert response.status_code == 200
+    assert len(provider.calls) == 1
+
+
+@pytest.mark.parametrize("api_key", [None, "wrong-key"])
+def test_키_누락_또는_불일치는_401(api_key: str | None) -> None:
+    provider = FakeLLMProvider(stream_deltas=["응"])
+
+    with _client(provider, api_key=api_key) as client:
+        response = client.post(ENDPOINT, json=_fixture("valid"))
+
+    assert response.status_code == 401
+    assert provider.calls == []  # provider 까지 도달하지 않는다
+
+
+def test_키_미설정이면_401(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(_env_file=None, internal_api_key=None)
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: settings)
+
+    with _client(FakeLLMProvider(stream_deltas=["응"])) as client:
+        response = client.post(ENDPOINT, json=_fixture("valid"))
+
+    assert response.status_code == 401
+
+
+def test_health_는_키_없이_접근_가능() -> None:
+    with _client(FakeLLMProvider(stream_deltas=["응"]), api_key=None) as client:
+        response = client.get("/health")
+
+    assert response.status_code == 200
+
+
+def test_인증이_본문_검증보다_먼저_수행된다() -> None:
+    """키가 틀리면 본문이 잘못돼도 422 가 아닌 401 이 나간다."""
+    with _client(FakeLLMProvider(stream_deltas=["응"]), api_key="wrong-key") as client:
+        response = client.post(ENDPOINT, json={})
+
+    assert response.status_code == 401
+
+
+def test_인증_실패_응답에_키_값이_남지_않는다() -> None:
+    with _client(FakeLLMProvider(stream_deltas=["응"]), api_key="wrong-key") as client:
+        response = client.post(ENDPOINT, json=_fixture("valid"))
+
+    assert TEST_API_KEY not in response.text
+    assert "wrong-key" not in response.text    

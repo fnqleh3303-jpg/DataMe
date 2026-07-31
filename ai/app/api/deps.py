@@ -4,10 +4,19 @@ provider 는 여기서만 생성한다. 라우터가 구현체를 직접 만들�
 교체할 수 없기 때문이다. 테스트는 app.dependency_overrides 로 fake 를 주입한다.
 """
 
+import logging
+import secrets
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Header
+
+from app.core.config import get_settings
+from app.core.exceptions import UnauthorizedError
 from app.providers.base import LLMProvider
 from app.providers.openai_provider import OpenAIProvider
+
+logger = logging.getLogger(__name__)
 
 
 @lru_cache
@@ -19,3 +28,28 @@ def _provider() -> LLMProvider:
 def get_provider() -> LLMProvider:
     """라우터에 주입할 provider 를 반환한다."""
     return _provider()
+
+def verify_internal_api_key(
+    x_internal_api_key: Annotated[str | None, Header()] = None,
+) -> None:
+    """BE-AI 내부 통신을 고정 키로 인증한다.
+
+    헤더 누락과 값 불일치를 구분해 알리지 않는다. 구분하면 헤더 이름이
+    맞았다는 정보를 주게 되기 때문이다. 로그에도 키 값을 남기지 않는다.
+    """
+    expected = get_settings().internal_api_key
+
+    if expected is None:
+        logger.error("INTERNAL_API_KEY 미설정으로 요청을 거부했습니다")
+        raise UnauthorizedError()
+
+    if x_internal_api_key is None:
+        logger.warning("내부 인증 실패")
+        raise UnauthorizedError()
+
+    # 상수 시간 비교로 타이밍 공격을 막는다
+    if not secrets.compare_digest(
+        x_internal_api_key.encode("utf-8"), expected.get_secret_value().encode("utf-8")
+    ):
+        logger.warning("내부 인증 실패")
+        raise UnauthorizedError()
