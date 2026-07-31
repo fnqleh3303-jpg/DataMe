@@ -322,7 +322,13 @@ watch(activeTab, () => {
 
         <RelationTabs v-model="activeTab" :tabs="tabs" />
 
-        <SpectrumCard :metrics="metrics" :types="types" :summary="spectrumSummary" to="/spectrum" />
+        <!-- 상세로 갈 때 지금 보고 있는 관계를 실어 보낸다 (상세에는 관계 선택이 없다) -->
+        <SpectrumCard
+          :metrics="metrics"
+          :types="types"
+          :summary="spectrumSummary"
+          :to="`/spectrum?relation=${activeTab}`"
+        />
 
         <div class="two-col">
           <!--
