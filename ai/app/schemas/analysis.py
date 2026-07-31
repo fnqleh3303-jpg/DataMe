@@ -7,24 +7,11 @@ contracts/ai-schemas/ 의 아래 JSON Schema 3종에 대응한다.
 """
 
 from enum import Enum
-from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pydantic.alias_generators import to_camel
+from pydantic import Field, model_validator
 
-
-class StrictModel(BaseModel):
-    """JSON Schema 의 additionalProperties: false 에 대응하는 공통 베이스."""
-
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        extra="forbid",
-    )
-
-
-Score = Annotated[int, Field(ge=0, le=100)]
+from app.schemas.base import NonNeutralScore, Score, StrictModel
 
 
 class AnalysisStatus(str, Enum):
@@ -43,16 +30,6 @@ class AnalysisErrorCode(str, Enum):
     LLM_FAILED = "LLM_FAILED"
     VECTOR_STORE_FAILED = "VECTOR_STORE_FAILED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
-
-
-class ConversationRole(str, Enum):
-    MOOD_MAKER = "분위기 메이커"
-    LISTENER = "리스너"
-    PLANNER = "약속 추진자"
-    MEDIATOR = "갈등 중재자"
-    INFORMER = "정보전달자"
-    OBSERVER = "관전자"
-
 
 class EncryptedSourceType(str, Enum):
     KNOWLEDGE = "knowledge"
@@ -91,17 +68,24 @@ class AnalysisStatusCallback(StrictModel):
             )
         return self
 
-
 class AnalysisProfile(StrictModel):
-    ai_summary: str = Field(max_length=30)
-    role: ConversationRole
-    stable_relationship: Score
-    preference_energy: Score
-    reaction: Score
-    reply_speed: Score
-    participation_rate: Score
-    expression: Score
-    completeness: Score
+    """성향 5축은 중립값 50을 허용하지 않는다."""
+
+    conversation_type: str = Field(max_length=30)
+    conversation_style_summary: str = Field(max_length=100)
+    preference_energy: NonNeutralScore
+    reaction: NonNeutralScore
+    reply_speed: NonNeutralScore
+    participation_rate: NonNeutralScore
+    expression: NonNeutralScore
+
+
+class AttachmentType(StrictModel):
+    """애착 유형 3분할. 합계 제약은 두지 않는다."""
+
+    avoidant_attachment: Score
+    anxious_attachment: Score
+    secure_attachment: Score
 
 
 class WordAnalysis(StrictModel):
@@ -111,6 +95,11 @@ class WordAnalysis(StrictModel):
     lol_rate: Score
     observation: str = Field(max_length=50)
     ai_analysis: str = Field(max_length=50)
+
+
+class WordCountItem(StrictModel):
+    word: str = Field(min_length=1, max_length=10)
+    count: int = Field(ge=0)
 
 
 class EncryptedItem(StrictModel):
@@ -128,6 +117,8 @@ class AnalysisResultCallback(StrictModel):
     user_id: int
     relation_id: int
     profile: AnalysisProfile
+    attachment_type: AttachmentType
     word_analysis: WordAnalysis
+    word_count: list[WordCountItem]
     encrypted_items: list[EncryptedItem]
     source_deleted: bool

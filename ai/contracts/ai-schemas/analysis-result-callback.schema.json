@@ -3,7 +3,10 @@
   "$id": "https://dataMe.internal/contracts/ai-schemas/analysis-result-callback.schema.json",
   "title": "AnalysisResultCallback",
   "type": "object",
-  "required": ["jobId", "userId", "relationId", "profile", "wordAnalysis", "encryptedItems", "sourceDeleted"],
+  "required": [
+    "jobId", "userId", "relationId", "profile", "attachmentType",
+    "wordAnalysis", "wordCount", "encryptedItems", "sourceDeleted"
+  ],
   "additionalProperties": false,
   "properties": {
     "jobId": { "type": "integer" },
@@ -12,23 +15,29 @@
     "profile": {
       "type": "object",
       "required": [
-        "aiSummary", "role", "stableRelationship", "preferenceEnergy",
-        "reaction", "replySpeed", "participationRate", "expression", "completeness"
+        "conversationType", "conversationStyleSummary", "preferenceEnergy",
+        "reaction", "replySpeed", "participationRate", "expression"
       ],
       "additionalProperties": false,
       "properties": {
-        "aiSummary": { "type": "string", "maxLength": 30 },
-        "role": {
-          "type": "string",
-          "enum": ["분위기 메이커", "리스너", "약속 추진자", "갈등 중재자", "정보전달자", "관전자"]
-        },
-        "stableRelationship": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "preferenceEnergy": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "reaction": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "replySpeed": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "participationRate": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "expression": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "completeness": { "type": "integer", "minimum": 0, "maximum": 100 }
+        "description": "성향 5축은 중립값 50을 허용하지 않는다. 어느 쪽으로든 기울어야 프로필 표현이 성립한다.",
+        "conversationType": { "type": "string", "maxLength": 30 },
+        "conversationStyleSummary": { "type": "string", "maxLength": 100 },
+        "preferenceEnergy": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },
+        "reaction": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },
+        "replySpeed": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },
+        "participationRate": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },
+        "expression": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } }
+      }
+    },
+    "attachmentType": {
+      "type": "object",
+      "required": ["avoidantAttachment", "anxiousAttachment", "secureAttachment"],
+      "additionalProperties": false,
+      "properties": {
+        "avoidantAttachment": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "anxiousAttachment": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "secureAttachment": { "type": "integer", "minimum": 0, "maximum": 100 }
       }
     },
     "wordAnalysis": {
@@ -42,6 +51,18 @@
         "lolRate": { "type": "integer", "minimum": 0, "maximum": 100 },
         "observation": { "type": "string", "maxLength": 50 },
         "aiAnalysis": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "wordCount": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["word", "count"],
+        "additionalProperties": false,
+        "properties": {
+          "word": { "type": "string", "minLength": 1, "maxLength": 10 },
+          "count": { "type": "integer", "minimum": 0 }
+        }
       }
     },
     "encryptedItems": {

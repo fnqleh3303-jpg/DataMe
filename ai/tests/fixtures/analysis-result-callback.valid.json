@@ -3,15 +3,18 @@
   "userId": 77,
   "relationId": 3,
   "profile": {
-    "aiSummary": "선톡은 어렵지만 답장은 진심인 고양이형",
-    "role": "리스너",
-    "stableRelationship": 72,
+    "conversationType": "선톡은 어렵지만 답장은 진심인 고양이형",
+    "conversationStyleSummary": "상대의 감정을 먼저 살피면서 대화를 적극적으로 이어가는 편이에요.",
     "preferenceEnergy": 48,
     "reaction": 81,
     "replySpeed": 55,
     "participationRate": 63,
-    "expression": 69,
-    "completeness": 88
+    "expression": 69
+  },
+  "attachmentType": {
+    "avoidantAttachment": 18,
+    "anxiousAttachment": 24,
+    "secureAttachment": 58
   },
   "wordAnalysis": {
     "questionRate": 31,
@@ -21,14 +24,11 @@
     "observation": "질문으로 대화를 여는 빈도가 높습니다",
     "aiAnalysis": "말하게 만드는 쪽에 가깝습니다"
   },
-  "encryptedItems": [
-    {
-      "contentRef": "3f2b1a44-0000-4000-8000-000000000001",
-      "sourceType": "knowledge",
-      "ciphertext": "QkFTRTY0X0NJUEhFUlRFWFQ=",
-      "iv": "QkFTRTY0X0lW",
-      "aad": "QkFTRTY0X0FBRA=="
-    }
+  "wordCount": [
+    { "word": "근데", "count": 1240 },
+    { "word": "진짜", "count": 986 },
+    { "word": "좋겠습니다", "count": 754 }
   ],
+  "encryptedItems": [],
   "sourceDeleted": true
 }

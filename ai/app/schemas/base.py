@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 
@@ -17,3 +17,12 @@ class StrictModel(BaseModel):
 
 
 Score = Annotated[int, Field(ge=0, le=100)]
+
+def _reject_neutral(value: int) -> int:
+    """성향 5축은 중립값 50을 허용하지 않는다."""
+    if value == 50:
+        raise ValueError("성향 점수는 중립값 50을 가질 수 없습니다")
+    return value
+
+
+NonNeutralScore = Annotated[Score, AfterValidator(_reject_neutral)]
