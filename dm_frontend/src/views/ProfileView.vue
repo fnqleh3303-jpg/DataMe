@@ -23,6 +23,9 @@ import RelationTabs from '@/components/profile/RelationTabs.vue'
 import SpectrumCard from '@/components/review/SpectrumCard.vue'
 import FriendCompareCard from '@/components/review/FriendCompareCard.vue'
 import WordHabitCard from '@/components/review/WordHabitCard.vue'
+import PublicConvoList from '@/components/friend/PublicConvoList.vue'
+import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
+import { usePublicConvoStore } from '@/stores/publicConvos'
 import { subjectParticle } from '@/utils/korean'
 
 const tabs = [
@@ -274,6 +277,26 @@ const habitWords = computed(() => {
 
 // 6개 축에 붙는 유형 이름 — 축 이름이라 관계와 무관하게 같다 (시안 231:1265)
 const types = ['안정형', '공주형', '천사형', '거북이형', '진행자형', '다채형']
+
+/*
+  ── 맨 아래: 내가 공개한 대화 ─────────────────
+  9번 공유 설정 화면과 같은 목록·상세 부품을 쓴다 (대화 데이터도 같은 스토어).
+  위 관계 탭을 따라가서, 관계를 고르면 그 관계로 공개한 대화만 남는다.
+*/
+const publicConvoStore = usePublicConvoStore()
+
+const visibleConvos = computed(() =>
+  isAll.value
+    ? publicConvoStore.convos
+    : publicConvoStore.convos.filter((convo) => convo.view === activeTab.value),
+)
+
+// 누른 대화 (null 이면 상세가 닫힌 상태)
+const pickedConvo = ref(null)
+// 관계를 바꾸면 목록이 달라지므로 열려 있던 상세는 닫는다
+watch(activeTab, () => {
+  pickedConvo.value = null
+})
 </script>
 
 <template>
@@ -317,8 +340,29 @@ const types = ['안정형', '공주형', '천사형', '거북이형', '진행자
             to="/word-habit"
           />
         </div>
+
+        <!--
+          맨 아래: 내가 공개를 허락한 대화.
+          9번 공유 설정 화면과 같은 부품·같은 데이터라 두 화면이 어긋나지 않는다.
+        -->
+        <PublicConvoList
+          scope="me"
+          name="홍길동"
+          :convos="visibleConvos"
+          :view-label="isAll ? '' : current.name"
+          @open="pickedConvo = $event"
+        />
       </div>
     </div>
+
+    <!-- 대화를 누르면 페이지를 옮기지 않고 가운데 모달로 뜬다 (좋아요·싫어요도 여기서) -->
+    <PublicConvoDetail
+      :convo="pickedConvo"
+      scope="me"
+      name="홍길동"
+      :relation="isAll ? '종합' : current.name"
+      @close="pickedConvo = null"
+    />
   </div>
 </template>
 

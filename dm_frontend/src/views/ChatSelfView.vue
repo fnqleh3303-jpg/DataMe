@@ -12,6 +12,10 @@
 import { ref, watch, nextTick, onUnmounted } from 'vue'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
+import ConfirmModal from '@/components/common/ConfirmModal.vue'
+import { useToastStore } from '@/stores/toast'
+
+const toast = useToastStore()
 
 // ── 사용자 정보 (로그인/프로필 기능이 붙으면 교체)
 const userName = '민주'
@@ -190,11 +194,27 @@ function openHistory(history) {
   selectedId.value = history.id
 }
 
-function deleteHistory(id) {
-  histories.value = histories.value.filter((h) => h.id !== id)
+/*
+  ── 대화 삭제 ────────────────────────────────
+  되돌릴 수 없으니 바로 지우지 않고 먼저 물어본다.
+  휴지통을 누르면 지울 대화를 기억해 두고 확인 상자를 띄운다.
+*/
+const pendingDelete = ref(null)
+
+function askDelete(id) {
+  pendingDelete.value = histories.value.find((h) => h.id === id) ?? null
+}
+
+function confirmDelete() {
+  const target = pendingDelete.value
+  pendingDelete.value = null
+  if (!target) return
+
+  histories.value = histories.value.filter((h) => h.id !== target.id)
   // 열려 있던 대화를 지우면 새 대화 상태로 돌아간다
-  if (selectedId.value === id) startNewChat()
+  if (selectedId.value === target.id) startNewChat()
   // TODO: 백엔드 삭제 API 연결
+  toast.show(`“${target.title}” 대화를 삭제했어요.`)
 }
 
 function setFeedback(message, value) {
@@ -211,7 +231,7 @@ function setFeedback(message, value) {
       :histories="histories"
       :selected-id="selectedId"
       @select="openHistory"
-      @delete="deleteHistory"
+      @delete="askDelete"
       @new="startNewChat"
     />
 
@@ -373,6 +393,19 @@ function setFeedback(message, value) {
         </form>
       </div>
     </div>
+
+    <!-- 휴지통을 누르면 바로 지우지 않고 한 번 물어본다 -->
+    <ConfirmModal
+      :open="!!pendingDelete"
+      title="이 대화를 삭제할까요?"
+      :message="pendingDelete ? `“${pendingDelete.title}” 대화가 목록에서 사라져요.` : ''"
+      note="삭제한 대화는 다시 볼 수 없어요."
+      confirm-label="삭제"
+      cancel-label="취소"
+      danger
+      @confirm="confirmDelete"
+      @cancel="pendingDelete = null"
+    />
   </div>
 </template>
 
