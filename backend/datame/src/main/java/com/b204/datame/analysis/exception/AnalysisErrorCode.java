@@ -13,7 +13,8 @@ public enum AnalysisErrorCode {
     INVALID_PAYLOAD_ENCODING(HttpStatus.BAD_REQUEST, "암호화 데이터가 올바른 base64 형식이 아닙니다."),
     INVALID_IV_LENGTH(HttpStatus.BAD_REQUEST, "IV는 12바이트여야 합니다."),
     PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "분석할 수 있는 최대 용량을 초과했습니다."),
-    QUEUE_PUBLISH_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "분석 요청을 접수할 수 없습니다. 잠시 후 다시 시도해주세요.");
+    QUEUE_PUBLISH_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "분석 요청을 접수할 수 없습니다. 잠시 후 다시 시도해주세요."),
+    JOB_ID_MISMATCH(HttpStatus.BAD_REQUEST, "경로와 본문의 jobId가 일치하지 않습니다.");
 
     private final HttpStatus status; // HTTP 상태 코드
     private final String message;   // 에러 설명
