@@ -3,6 +3,10 @@ package com.b204.datame.analysis.domain;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.LocalDateTime;
 
 /**
  * 분석 작업. 클라이언트가 암호화한 채팅 원문과 처리 상태를 보관한다.
@@ -49,6 +53,20 @@ public class AnalysisJobEntity {
     @Column(name = "status", nullable = false, length = 20)
     private JobStatus status;
 
+    // 워커가 보낸 실패 코드를 해석하지 않고 그대로 보관한다.
+    // enum이 아니라 VARCHAR라 값이 늘어도 ALTER TABLE이 필요 없다.
+    @Column(name = "error_code", length = 30)
+    private String errorCode;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    // 타임아웃 배치가 멈춘 작업을 찾는 기준이다.
+    @UpdateTimestamp
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
     // 암호화 페이로드를 채우고 저장 완료로 전이한다. 커밋까지가 아키텍처 1단계다.
     public void uploadPayload(byte[] cryptText, byte[] iv, byte[] aesKey, Long relationId) {
         this.cryptText = cryptText;
@@ -71,5 +89,24 @@ public class AnalysisJobEntity {
         this.aesKey = null;
         this.relationId = null;
         this.status = JobStatus.CREATED;
+    }
+
+    // 워커가 알려준 진행 상태로 전이한다. 전이 가능 여부는 서비스가 먼저 판단한다.
+    public void applyProgress(JobStatus status) {
+        this.status = status;
+    }
+
+    // 실패로 종료한다. errorCode는 워커가 보낸 값을 그대로 넣는다.
+    // 원본은 지우지 않는다. 재시도 대상이기 때문이다.
+    public void markFailed(String errorCode) {
+        this.status = JobStatus.FAILED;
+        this.errorCode = errorCode;
+    }
+
+    // 상태가 그대로인 콜백에도 살아 있음을 기록한다.
+    // 바뀐 컬럼이 없으면 UPDATE가 나가지 않아 updated_at이 멈추고,
+    // 타임아웃 배치가 정상 작업을 실패로 만든다.
+    public void touch() {
+        this.updatedAt = LocalDateTime.now();
     }
 }

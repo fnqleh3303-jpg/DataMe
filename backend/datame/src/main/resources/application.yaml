@@ -72,6 +72,12 @@ datame:
     email-verification:
       code-length: ${EMAIL_CODE_LENGTH}
       expires: ${EMAIL_EXPIRATION}
+  internal:
+    # FastAPI 워커가 내부 콜백에 실어 보내는 고정 키
+    api-key: ${INTERNAL_API_KEY}
+  analysis:
+    # 이 시간 동안 상태 콜백이 없으면 배치가 FAILED 로 만든다
+    job-timeout: PT15M
   oauth2:
     success-url: ${FRONTEND_OAUTH_SUCCESS_URL}
     failure-url: ${FRONTEND_OAUTH_FAILURE_URL}

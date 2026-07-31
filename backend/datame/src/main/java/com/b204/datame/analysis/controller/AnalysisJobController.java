@@ -5,8 +5,10 @@ import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.analysis.dto.req.AnalysisJobCreateRequest;
 import com.b204.datame.analysis.dto.res.AnalysisJobAcceptedResponse;
 import com.b204.datame.analysis.dto.res.AnalysisJobKeyResponse;
+import com.b204.datame.analysis.dto.res.AnalysisJobStatusResponse;
 import com.b204.datame.analysis.service.AnalysisJobCreateService;
 import com.b204.datame.analysis.service.AnalysisJobKeyService;
+import com.b204.datame.analysis.service.AnalysisJobQueryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,7 @@ public class AnalysisJobController {
 
     private final AnalysisJobKeyService analysisJobKeyService;
     private final AnalysisJobCreateService analysisJobCreateService;
+    private final AnalysisJobQueryService analysisJobQueryService;
 
     // 암호화용 RSA 공개키와 jobId 발급
     @GetMapping("/key")
@@ -42,5 +45,15 @@ public class AnalysisJobController {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(ApiResponse.accepted(res));
+    }
+
+    // 분석 상태 조회. 완료 전에 앱을 다시 열었을 때 진행 여부를 확인한다.
+    @GetMapping("/{jobId}")
+    public ResponseEntity<ApiResponse<AnalysisJobStatusResponse>> getStatus(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long jobId
+    ) {
+        AnalysisJobStatusResponse res = analysisJobQueryService.findStatus(jobId, principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(res));
     }
 }
