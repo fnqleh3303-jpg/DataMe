@@ -31,6 +31,9 @@ services:
       # application.yaml 이 localhost 기준이라 컨테이너 네트워크에 맞게 덮어쓴다
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&useUnicode=true&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true"
       REDIS_HOST: redis
+      # nginx 가 넘겨주는 X-Forwarded-* 를 신뢰해 절대 URL을 https://도메인/api 로 생성
+      # (Swagger UI 가 이 값으로 설정·API 문서를 불러온다)
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
       # 브라우저에서는 /api 프리픽스를 거치므로 쿠키 경로도 /api 기준
       REFRESH_TOKEN_COOKIE_PATH: /api/auth/token/refresh
       REFRESH_TOKEN_SECURE: "true"
