@@ -1,0 +1,6 @@
+build/
+.gradle/
+mysql_data/
+.env
+Dockerfile
+docker-compose*.yml

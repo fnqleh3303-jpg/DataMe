@@ -1,0 +1,62 @@
+# 운영 배포용 compose — EC2에서 GitLab CI가 실행한다.
+# 실행 예:
+#   docker compose --env-file /srv/datame/secrets/backend.env -f docker-compose.prod.yml up -d --build
+# --env-file 은 ${MYSQL_DATABASE} 같은 변수 치환용. 시크릿 파일은 /srv/datame/secrets/ 에 있다.
+name: datame
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: always
+    env_file: /srv/datame/secrets/backend.env # MYSQL_* 사용
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.8.1
+    restart: always
+
+  backend:
+    build: ./backend/datame
+    restart: always
+    env_file: /srv/datame/secrets/backend.env
+    environment:
+      # application.yaml 이 localhost 기준이라 컨테이너 네트워크에 맞게 덮어쓴다
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&useUnicode=true&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true"
+      REDIS_HOST: redis
+      # 브라우저에서는 /api 프리픽스를 거치므로 쿠키 경로도 /api 기준
+      REFRESH_TOKEN_COOKIE_PATH: /api/auth/token/refresh
+      REFRESH_TOKEN_SECURE: "true"
+      TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:8080:8080" # 호스트 nginx 만 접근
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  ai:
+    build: ./ai
+    restart: always
+    env_file: /srv/datame/secrets/ai.env
+    # 외부 미노출 — 내부 네트워크에서 http://ai:8000 으로 접근
+
+  frontend:
+    build:
+      context: ./dm_frontend
+      args:
+        VITE_API_BASE_URL: https://i15b204.p.ssafy.io/api
+    restart: always
+    ports:
+      - "127.0.0.1:5173:80" # 호스트 nginx 만 접근
+
+volumes:
+  mysql_data:
