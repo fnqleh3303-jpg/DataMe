@@ -9,12 +9,12 @@
     2. 마우스를 올리면 그 단어만 멈춘다
     3. 잡아서 끌 수 있고, 세게 던지면 관성으로 날아가 벽에 튕긴다
     4. 날아가다 다른 단어를 만나면 밀어낸다 (큰 글자가 작은 글자를 더 세게 민다)
-    5. 페이지를 스크롤하면 중력 방향이 뒤집힌 것처럼 한쪽으로 쏠린다
+    5. 페이지를 스크롤하면 단어들이 한꺼번에 던져진 것처럼 날아간다
 
   스크롤 쏠림은 제자리에서 흔들리는 게 아니라, 단어를 하나씩 잡아 한꺼번에
   던진 것처럼 동작한다. 그래서 던지기와 같은 속도(vx · vy)를 그대로 쓴다.
-    · 아래로 스크롤 → 위로 던져져 위쪽에 붙는다
-    · 위로 스크롤   → 아래로 던져져 아래쪽에 붙는다
+    · 아래로 스크롤 → 위로 던져져 천장에 튕기고 반대쪽으로 날아간다
+    · 위로 스크롤   → 아래로 던져져 바닥에 튕기고 반대쪽으로 날아간다
   단어마다 세기가 조금씩 다르고 좌우로도 흩어져서 한 덩어리로 움직이지 않는다.
   (작은 글자가 더 가벼워 멀리 간다)
 
@@ -72,7 +72,7 @@ const WORDS = computed(() => {
 // ── 물리 ────────────────────────────────────────
 // 속도 단위는 px/ms
 const FRICTION = 0.94 // 16.67ms 마다 남는 속도 비율
-const WALL_BOUNCE = 0.72 // 벽에 튕길 때 남는 속도
+const WALL_BOUNCE = 0.78 // 벽에 튕길 때 남는 속도 (튕긴 뒤 반대쪽으로 시원하게 날아가도록)
 const WORD_BOUNCE = 0.6 // 단어끼리 부딪힐 때 남는 속도
 const MAX_SPEED = 2.5 // 너무 빨라지지 않게
 const SLEEP_SPEED = 0.01 // 이보다 느려지면 멈춘 것으로 본다
@@ -86,13 +86,6 @@ const SLEEP_SPEED = 0.01 // 이보다 느려지면 멈춘 것으로 본다
 const SCROLL_THROW = 0.005 // 스크롤 1px 당 얻는 세로 속도 (px/ms)
 const SCROLL_STEP_MAX = 90 // 한 번의 스크롤에서 인정하는 최대 거리(px)
 const SCROLL_SPREAD = 0.4 // 세로 속도 대비 좌우로 흩어지는 정도
-
-/*
-  던지기만 하면 벽에 튕겨 되돌아와 "붙는" 느낌이 안 난다.
-  그래서 스크롤한 뒤 잠깐 그 방향으로 중력을 걸어 벽에 눌러 붙게 한다.
-*/
-const GRAVITY = 0.0013 // 중력 가속도 (px/ms²)
-const GRAVITY_HOLD = 700 // 스크롤 후 중력이 유지되는 시간(ms)
 
 // 화면에 그려지는 위치 (원래 자리에서 얼마나 옮겨졌는지, px)
 const positions = ref([])
@@ -134,9 +127,6 @@ const draggingIndex = ref(null)
 let frameId = null
 let lastTime = 0
 let drag = null
-// 스크롤 뒤 잠깐 걸리는 중력 (-1 = 위, 1 = 아래, 0 = 없음)
-let gravityDir = 0
-let gravityUntil = 0
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // 상자 크기와 단어 크기를 실제 렌더 결과에서 재둔다 (겹침·벽 판정에 쓴다)
@@ -244,9 +234,6 @@ function step(now) {
   const decay = FRICTION ** (dt / 16.67)
   const count = WORDS.value.length
 
-  // 스크롤 직후에는 그 방향으로 중력이 걸려 벽에 눌러 붙는다
-  const gravity = now < gravityUntil ? gravityDir * GRAVITY : 0
-
   for (let index = 0; index < count; index += 1) {
     if (draggingIndex.value === index) continue
     const body = bodies[index]
@@ -254,7 +241,6 @@ function step(now) {
 
     body.vx *= decay
     body.vy *= decay
-    if (gravity) body.vy += gravity * dt
     position.x += body.vx * dt
     position.y += body.vy * dt
     collideWall(index)
@@ -272,11 +258,11 @@ function step(now) {
     collideWall(index)
   }
 
-  // 잡고 있지도 않고 중력도 끝났고 전부 느려졌으면 시뮬레이션을 멈춘다
+  // 잡고 있지도 않고 전부 느려졌으면 시뮬레이션을 멈춘다
   const moving = bodies.some(
     (body) => Math.abs(body.vx) > SLEEP_SPEED || Math.abs(body.vy) > SLEEP_SPEED,
   )
-  if (draggingIndex.value === null && !gravity && !moving) {
+  if (draggingIndex.value === null && !moving) {
     bodies.forEach((body) => {
       body.vx = 0
       body.vy = 0
@@ -372,10 +358,12 @@ function onPointerUp() {
 let lastScrollY = 0
 
 /*
-  스크롤 방향과 반대쪽으로 중력이 걸린 것처럼 단어를 한꺼번에 던진다.
-    · 아래로 스크롤(delta > 0) → 위로 (vy 음수) → 위쪽에 붙는다
-    · 위로 스크롤(delta < 0)   → 아래로 (vy 양수) → 아래쪽에 붙는다
+  스크롤 방향과 반대쪽으로 단어를 한꺼번에 던진다.
+    · 아래로 스크롤(delta > 0) → 위로 (vy 음수) → 천장에 튕기고 반대쪽으로
+    · 위로 스크롤(delta < 0)   → 아래로 (vy 양수) → 바닥에 튕기고 반대쪽으로
   세기는 단어마다 다르고 좌우로도 흩어져서 각자 던져진 것처럼 보인다.
+  (예전에는 던진 뒤 잠깐 중력을 걸어 벽에 붙였는데, 튕겼으면 날아가는 게
+   자연스러워서 뺐다)
 */
 function onScroll() {
   if (reduceMotion) return
@@ -395,10 +383,6 @@ function onScroll() {
   const direction = delta > 0 ? -1 : 1
   const power = Math.min(Math.abs(delta), SCROLL_STEP_MAX) * SCROLL_THROW
 
-  // 그 방향으로 잠깐 중력을 걸어 둔다 (벽에 붙어 있게)
-  gravityDir = direction
-  gravityUntil = performance.now() + GRAVITY_HOLD
-
   bodies.forEach((body, index) => {
     // 작은 글자가 더 가벼워 멀리 간다 (mass 는 글자 크기 px)
     const light = 24 / Math.max(10, body.mass)
@@ -407,8 +391,15 @@ function onScroll() {
     const throwSpeed = power * light * vary
 
     body.vy += direction * throwSpeed
-    // 좌우로도 조금 흩어진다 (번갈아 반대쪽으로)
-    body.vx += (index % 2 === 0 ? 1 : -1) * throwSpeed * SCROLL_SPREAD
+    /*
+      좌우 흩어짐. 예전에는 단어마다 방향이 고정(짝수=오른쪽, 홀수=왼쪽)이라
+      스크롤할 때마다 같은 쪽으로 쌓여 결국 좌우 벽에 박혔다.
+      이제 제자리에서 밀려나 있으면 돌아오는 쪽으로 흩어져서
+      아무리 흔들어도 구름이 가운데로 다시 모인다.
+    */
+    const offsetX = positions.value[index].x
+    const sideSign = Math.abs(offsetX) > 8 ? -Math.sign(offsetX) : index % 2 === 0 ? 1 : -1
+    body.vx += sideSign * throwSpeed * SCROLL_SPREAD
 
     const speed = Math.hypot(body.vx, body.vy)
     if (speed > MAX_SPEED) {
