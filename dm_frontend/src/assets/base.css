@@ -12,9 +12,12 @@
   --dm-font-landing:
     'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* 페이지 배경 */
-  --dm-bg: #fbf7f0; /* 회원가입 등 앱 화면 */
-  --dm-bg-landing: #faf7f2; /* 랜딩 (White Merino) */
+  /*
+    페이지 배경 — 원래 크림색(#fbf7f0/#faf7f2)이었는데 누런 기운이 강해
+    한층 밝은 웜 화이트로 조정했다. (순백 #fff 보다는 살짝 따뜻하게)
+  */
+  --dm-bg: #fcfbfa; /* 앱 화면 (252,251,250) */
+  --dm-bg-landing: #fcfbfa; /* 랜딩 — 앱과 같은 톤 */
 
   /* 텍스트 */
   --dm-text-heading: #2f254a;
