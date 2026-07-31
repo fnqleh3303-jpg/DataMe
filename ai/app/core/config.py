@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     )
 
     openai_api_key: SecretStr | None = None
+    internal_api_key: SecretStr | None = None
     log_level: LogLevel = "INFO"
     request_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
 

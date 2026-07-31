@@ -41,6 +41,12 @@ class AIServiceError(Exception):
     def to_stream_event(self) -> ErrorEvent:
         return ErrorEvent(error_code=self.stream_error_code, message=self.message)
 
+# --- 인증 ---
+
+
+class UnauthorizedError(AIServiceError):
+    http_status = 401
+    message = "내부 인증에 실패했습니다"
 
 # --- 입력 처리 단계 ---
 
