@@ -228,21 +228,22 @@ const sectors = computed(() =>
   stroke-width: 1;
 }
 
+/* 데이터 육각형 — 검정 대신 그래프 팔레트의 진보라로 (연보라 채움과 한 계열) */
 .data {
   fill: var(--dm-surface-violet-16);
-  stroke: var(--dm-text-heading);
+  stroke: var(--dm-brand-purple);
   stroke-width: 1.5;
 }
 
 .dot {
-  fill: var(--dm-text-heading);
+  fill: var(--dm-brand-purple);
   transition:
     fill 0.2s,
     r 0.2s;
 }
-/* 보고 있는 꼭짓점도 대표색으로 */
+/* 보고 있는 꼭짓점은 코랄로 또렷하게 */
 .dot.active {
-  fill: var(--dm-brand-purple);
+  fill: var(--dm-brand-coral);
 }
 
 .hit {
