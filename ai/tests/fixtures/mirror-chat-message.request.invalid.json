@@ -1,0 +1,20 @@
+{
+  "chatId": 501,
+  "userId": 77,
+  "question": "나는 왜 이 사람한테만 말이 길어질까?",
+  "profile": {
+    "aiSummary": "공감 폭주 골든 리트리버형",
+    "scores": {
+      "stableRelationship": 68,
+      "preferenceEnergy": 55,
+      "reaction": 81,
+      "replySpeed": 72,
+      "participationRate": 64,
+      "expression": 45
+    },
+    "styleSamples": [],
+    "wordHabits": []
+  },
+  "history": [],
+  "retrieval": { "topK": 21 }
+}

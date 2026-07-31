@@ -1,0 +1,7 @@
+{
+  "jobId": 1024,
+  "status": "PARSING",
+  "progress": 30,
+  "errorCode": "PARSE_FAILED",
+  "errorMessage": "형식 오류"
+}

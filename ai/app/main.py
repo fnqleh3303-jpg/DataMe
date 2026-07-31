@@ -1,11 +1,17 @@
 """DataMe AI 서버 진입점."""
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
+from app.api.mirror import router as mirror_router
+from app.core.exceptions import AIServiceError
 from app.core.logging import configure_logging
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -15,6 +21,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="DataMe AI", lifespan=lifespan)
+
+
+@app.exception_handler(AIServiceError)
+async def handle_ai_service_error(
+    request: Request, exc: AIServiceError
+) -> JSONResponse:
+    """도메인 예외를 지정된 상태코드로 변환한다.
+
+    응답 본문에는 exc.message 만 담는다. 원본 SDK 메시지나 요청 본문이
+    섞여 나가지 않도록 예외 생성 시점에 이미 차단돼 있다.
+    """
+    logger.warning("요청 실패: %s", type(exc).__name__)
+    return JSONResponse(
+        status_code=exc.http_status,
+        content={"errorCode": exc.analysis_error_code.value, "message": exc.message},
+    )
+
+
+app.include_router(mirror_router)
 
 
 @app.get("/health")
