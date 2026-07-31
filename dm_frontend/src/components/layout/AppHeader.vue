@@ -129,8 +129,7 @@ const settingsOpen = ref(false)
         @close="notifOpen = false"
       />
 
-      <!-- 설정만 다른 메뉴처럼 좌우 여백을 갖는다 (디자인 그대로) -->
-      <button type="button" class="icon-btn boxed" aria-label="설정" @click="settingsOpen = true">
+      <button type="button" class="icon-btn" aria-label="설정" @click="settingsOpen = true">
         <img :src="iconSetting" alt="" width="24" height="24" />
       </button>
 
@@ -225,18 +224,17 @@ const settingsOpen = ref(false)
   color: #fff;
 }
 
+/* 돋보기·알림·설정 — 세 아이콘 모두 같은 패딩으로 간격을 맞춘다
+   (예전에는 설정만 padding 8/14 라 벨↔설정 사이만 벌어져 보였다) */
 .icon-btn {
   display: grid;
   place-items: center;
-  padding: 0;
+  padding: 8px;
   border: none;
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
   transition: opacity 0.2s;
-}
-.icon-btn.boxed {
-  padding: 8px 14px;
 }
 .icon-btn:hover {
   opacity: 0.65;

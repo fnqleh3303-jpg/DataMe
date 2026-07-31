@@ -3,10 +3,9 @@
 
   v-model 로 선택된 관계 key 를 주고받는다. '종합'이 기본값이다.
 
-  ⚠️ 시안의 활성 탭 밑줄은 #111, 탭 구분선은 #e8e8e8 인데 둘 다 이 화면의
-     보라·크림 팔레트에 없는 값이다(다른 값은 모두 Prism 팔레트).
-     디자이너가 갱신하지 않은 잔여값으로 보고, 눈에 같아 보이는
-     팔레트 색(--dm-text-heading / --dm-border-violet-40)으로 바꿨다.
+  ⚠️ 시안의 활성 탭에는 검은 밑줄 + 그라데이션 상자가 겹쳐 있었는데,
+     밑줄은 빼고 그라데이션 상자만 모서리를 살짝 둥글려 쓰기로 했다.
+     탭 구분선(#e8e8e8)은 팔레트 색(--dm-border-violet-40)으로 바꿨다.
 -->
 <script setup>
 const model = defineModel({ type: String, required: true })
@@ -49,7 +48,7 @@ defineProps({
 .tab {
   padding: 12px 16px;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 10px; /* 그라데이션 상자가 딱딱해 보이지 않게 살짝 둥글린다 */
   background: transparent;
   font-size: 13px;
   font-weight: 500;
@@ -66,7 +65,6 @@ defineProps({
 }
 
 .tab.active {
-  border-bottom-color: var(--dm-text-heading);
   background: var(--dm-gradient-brand);
   color: #fff;
 }
