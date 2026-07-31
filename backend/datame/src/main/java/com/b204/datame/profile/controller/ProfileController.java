@@ -3,6 +3,8 @@ package com.b204.datame.profile.controller;
 import com.b204.datame._util.response.ApiResponse;
 import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.profile.dto.res.ProfileResponseDto;
+import com.b204.datame.profile.dto.res.SpectrumResponseDto;
+import com.b204.datame.profile.service.ProfileDetailService;
 import com.b204.datame.profile.service.ProfileQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProfileController {
 
     private final ProfileQueryService profileQueryService;
+    private final ProfileDetailService profileDetailService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<ProfileResponseDto>> getOverallProfile(
@@ -28,13 +31,23 @@ public class ProfileController {
         ));
     }
 
-    @GetMapping("/relations/{relationType}")
+    @GetMapping("/relations/{relationId}")
     public ResponseEntity<ApiResponse<ProfileResponseDto>> getRelationProfile(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
-            @PathVariable String relationType
+            @PathVariable Long relationId
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                profileQueryService.getRelationProfile(principal.getUserId(), relationType)
+                profileQueryService.getRelationProfile(principal.getUserId(), relationId)
+        ));
+    }
+
+    @GetMapping("/relations/{relationId}/spectrum")
+    public ResponseEntity<ApiResponse<SpectrumResponseDto>> getConversationStyleSpectrum(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long relationId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                profileDetailService.getSpectrum(principal.getUserId(), relationId)
         ));
     }
 }

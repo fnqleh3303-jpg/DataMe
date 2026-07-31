@@ -11,21 +11,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ProfileQueryService {
 
-    private static final String OVERALL_RELATION_TYPE = "overall";
-
     private final CurrentProfileFinder currentProfileFinder;
 
     public ProfileResponseDto getOverallProfile(Long userId) {
-        return toResponse(currentProfileFinder.find(userId, OVERALL_RELATION_TYPE));
+        return toResponse(currentProfileFinder.findOverall(userId));
     }
 
-    public ProfileResponseDto getRelationProfile(Long userId, String relationType) {
-        return toResponse(currentProfileFinder.find(userId, relationType));
+    public ProfileResponseDto getRelationProfile(Long userId, Long relationId) {
+        return toResponse(currentProfileFinder.findByRelationId(userId, relationId));
     }
 
     private ProfileResponseDto toResponse(ProfileEntity profile) {
         return new ProfileResponseDto(
                 profile.getProfileId(),
+                profile.getRelation().getId(),
                 profile.getRelation().getRelationType(),
                 profile.getConversationType(),
                 profile.getConversationTypeIntro(),

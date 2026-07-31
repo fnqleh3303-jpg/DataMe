@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 public record ProfileResponseDto(
         Long profileId,
+        Long relationId,
         String relationType,
         String conversationType,
         String conversationTypeIntro,

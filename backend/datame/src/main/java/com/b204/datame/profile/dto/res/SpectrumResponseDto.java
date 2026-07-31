@@ -4,6 +4,7 @@ import java.util.List;
 
 public record SpectrumResponseDto(
         Long profileId,
+        Long relationId,
         String relationType,
         String conversationType,
         String conversationTypeIntro,
