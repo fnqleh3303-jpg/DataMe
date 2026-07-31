@@ -118,6 +118,8 @@ const friends = {
         icon: '💬',
         tone: 'mint',
         kind: '감정',
+        likes: 24,
+        dislikes: 3,
         title: '감정을 먼저 인정해준 대화',
         time: '방금',
         desc: '일이 뜻대로 풀리지 않을 때 민주가 감정을 먼저 인정해 주고, 작은 선택부터 해보자고 제안한 대화예요.',
@@ -140,6 +142,8 @@ const friends = {
         icon: '📊',
         tone: 'blue',
         kind: '관계',
+        likes: 41,
+        dislikes: 2,
         title: '나를 중심으로 말하기',
         time: '10분 전',
         desc: '상대방을 탓하지 않고 내가 느낀 감정을 중심으로 말하는 방법을 함께 정리했어요.',
@@ -161,6 +165,8 @@ const friends = {
         icon: '👀',
         tone: 'violet',
         kind: '습관',
+        likes: 12,
+        dislikes: 0,
         title: '선택지를 던지는 방식',
         time: '1시간 전',
         desc: '여러 선택지를 가볍게 던지고 상대의 반응을 살피는 민주 특유의 대화 방식이 드러나요.',
@@ -181,6 +187,8 @@ const friends = {
         icon: '💬',
         tone: 'warm',
         kind: '감정',
+        likes: 36,
+        dislikes: 5,
         title: '오래 참았던 이야기',
         time: '어제',
         desc: '서로 미뤄두었던 이야기를 꺼내면서도 끝까지 말을 끊지 않고 들어준 기록이에요.',
@@ -251,6 +259,8 @@ const friends = {
         icon: '💬',
         tone: 'mint',
         kind: '감정',
+        likes: 18,
+        dislikes: 1,
         title: '오래 걸린 고백',
         time: '3시간 전',
         desc: '고민을 꺼내기까지 오래 걸렸지만, 한 번 말한 뒤에는 끝까지 솔직하게 이어간 대화예요.',
@@ -267,6 +277,8 @@ const friends = {
         icon: '📊',
         tone: 'blue',
         kind: '관계',
+        likes: 9,
+        dislikes: 4,
         title: '다른 의견 맞추기',
         time: '어제',
         desc: '서로 다른 의견을 조심스럽게 확인하면서 접점을 찾아간 기록이에요.',
@@ -283,6 +295,8 @@ const friends = {
         icon: '👀',
         tone: 'warm',
         kind: '습관',
+        likes: 27,
+        dislikes: 2,
         title: '말없이 챙긴 흔적',
         time: '지난주',
         desc: '별말 없이 준비물을 미리 챙겨두고 나중에야 짧게 알려준 대화예요.',
@@ -354,6 +368,8 @@ const friends = {
         icon: '👀',
         tone: 'violet',
         kind: '습관',
+        likes: 15,
+        dislikes: 0,
         title: '먼저 건넨 안부',
         time: '방금',
         desc: '오래 말이 없던 사이에 먼저 안부를 물으며 다시 대화를 이은 기록이에요.',
@@ -370,6 +386,8 @@ const friends = {
         icon: '📊',
         tone: 'warm',
         kind: '관계',
+        likes: 31,
+        dislikes: 6,
         title: '서로의 사정 맞추기',
         time: '2일 전',
         desc: '서로의 계획을 맞추면서 상대의 사정을 먼저 확인한 대화예요.',
@@ -386,6 +404,8 @@ const friends = {
         icon: '💬',
         tone: 'mint',
         kind: '감정',
+        likes: 7,
+        dislikes: 1,
         title: '말끝을 받아준 대화',
         time: '지난주',
         desc: '상대가 흐린 말끝을 자연스럽게 받아 다음 이야기로 넘겨준 흐름이 보여요.',
@@ -402,6 +422,14 @@ const friends = {
 
 // 없는 id 로 들어오면 첫 친구를 보여준다 (백엔드 붙으면 404 처리로 바꾼다)
 const friend = computed(() => friends[route.params.id] ?? friends[1])
+
+/*
+  좋아요·싫어요를 사람별로 나누는 이름.
+  대화 id 가 사람마다 1,2,3 으로 겹쳐서, 이걸 안 붙이면
+  민주의 1번 대화에 누른 게 준형의 1번 대화에도 켜진다.
+  (friends 객체에는 id 칸이 없어 라우트 값을 쓴다)
+*/
+const reactionScope = computed(() => `friend-${route.params.id ?? 1}`)
 
 // ── 관계별 보기 ──────────────────────────────
 const activeView = ref('all')
@@ -520,6 +548,7 @@ function startChat(payload) {
         <!-- ── 오른쪽: 8-3 공개 대화 목록 박스 ────── -->
         <PublicConvoList
           class="convo-panel"
+          :scope="reactionScope"
           :name="friend.name"
           :convos="visibleConvos"
           :view-label="activeView === 'all' ? '' : view.label"
@@ -533,6 +562,7 @@ function startChat(payload) {
     <!-- 8-4. 공개 대화 상세 -->
     <PublicConvoDetail
       :convo="picked"
+      :scope="reactionScope"
       :name="friend.name"
       :relation="friend.relation"
       @close="picked = null"

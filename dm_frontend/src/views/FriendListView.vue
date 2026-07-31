@@ -30,18 +30,21 @@ const following = [
   {
     id: 1,
     name: '김민주',
+    handle: 'juju',
     mutual: true,
     summary: '유쾌한 공감형 · 프로필 완성도 76%',
   },
   {
     id: 2,
     name: '김민서',
+    handle: 'minseo',
     mutual: true,
     summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
   },
   {
     id: 3,
     name: '김준형',
+    handle: 'june',
     mutual: false,
     summary: '조용한 분위기 메이커 · 프로필 완성도 80%',
   },
@@ -52,12 +55,14 @@ const followers = [
   {
     id: 1,
     name: '김민주',
+    handle: 'juju',
     mutual: true,
     summary: '유쾌한 공감형 · 프로필 완성도 76%',
   },
   {
     id: 2,
     name: '김민서',
+    handle: 'minseo',
     mutual: true,
     summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
   },
@@ -74,14 +79,22 @@ const current = computed(() => tabs.value.find((tab) => tab.key === activeTab.va
 // 지금 탭의 전체 목록
 const source = computed(() => (activeTab.value === 'following' ? following : followers))
 
-// ── 목록 안에서 이름으로 찾기 ─────────────────
+/*
+  ── 목록 안에서 찾기 ─────────────────────────
+  이름과 닉네임(@juju) 둘 다 본다 — 헤더의 사용자 검색과 같은 기준이다.
+  닉네임으로 찾을 수 있다고 안내하므로 카드에도 @닉네임을 보여준다.
+*/
 const keyword = ref('')
 const trimmed = computed(() => keyword.value.trim().toLowerCase())
 const searching = computed(() => trimmed.value.length > 0)
 
 const people = computed(() =>
   searching.value
-    ? source.value.filter((person) => person.name.toLowerCase().includes(trimmed.value))
+    ? source.value.filter(
+        (person) =>
+          person.name.toLowerCase().includes(trimmed.value) ||
+          person.handle.toLowerCase().includes(trimmed.value),
+      )
     : source.value,
 )
 
@@ -126,7 +139,7 @@ function cancelFollow(person) {
         </button>
       </div>
 
-      <!-- 지금 탭의 목록 안에서 이름으로 찾는다 -->
+      <!-- 지금 탭의 목록 안에서 이름·닉네임으로 찾는다 -->
       <div class="search">
         <svg
           class="search-icon"
@@ -143,8 +156,8 @@ function cancelFollow(person) {
           v-model="keyword"
           type="search"
           class="input"
-          :placeholder="`${current.label} 중에서 이름 검색`"
-          :aria-label="`${current.hint} 중에서 이름 검색`"
+          placeholder="이름 또는 닉네임 검색"
+          :aria-label="`${current.hint} 중에서 이름 또는 닉네임 검색`"
         />
         <button
           v-if="keyword"
@@ -173,6 +186,7 @@ function cancelFollow(person) {
           v-for="person in people"
           :key="person.id"
           :name="person.name"
+          :handle="person.handle"
           :badge="person.mutual ? '맞팔' : ''"
           :summary="person.summary"
           :to="`/friends/${person.id}`"

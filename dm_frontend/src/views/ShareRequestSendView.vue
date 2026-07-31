@@ -118,9 +118,31 @@ function send() {
       <div class="request-to">
         <ProfileAvatar :size="44" :initial="userName[0]" />
         <span class="plane" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <line x1="22" y1="2" x2="11" y2="13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            <polygon points="22 2 15 22 11 13 2 9 22 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="rgba(184, 166, 232, 0.25)" />
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <line
+              x1="22"
+              y1="2"
+              x2="11"
+              y2="13"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <polygon
+              points="22 2 15 22 11 13 2 9 22 2"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="rgba(184, 166, 232, 0.25)"
+            />
           </svg>
         </span>
         <ProfileAvatar :size="44" :initial="friendName[0]" />
@@ -170,7 +192,10 @@ function send() {
                 <button
                   type="button"
                   class="bubble"
-                  :class="[m.from === 'mine' ? 'mine' : 'them', { out: i < msgStart || i > msgEnd }]"
+                  :class="[
+                    m.from === 'mine' ? 'mine' : 'them',
+                    { out: i < msgStart || i > msgEnd },
+                  ]"
                   @click="tapMessage(i)"
                 >
                   {{ m.text }}
@@ -186,7 +211,9 @@ function send() {
             </template>
           </div>
 
-          <p class="hint">총 {{ messages.length }}개 메시지 중 {{ msgCount }}개({{ msgCount }}턴)가 공개돼요.</p>
+          <p class="hint">
+            총 {{ messages.length }}개 메시지 중 {{ msgCount }}개({{ msgCount }}턴)가 공개돼요.
+          </p>
         </template>
 
         <!-- ── 기간으로 선택 (245:1147) ───────────── -->

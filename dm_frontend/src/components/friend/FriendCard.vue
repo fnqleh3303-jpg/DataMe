@@ -22,6 +22,8 @@ import RelationBadge from '@/components/friend/RelationBadge.vue'
 
 defineProps({
   name: { type: String, required: true },
+  // 닉네임 (@juju). 목록 검색이 이 값도 찾으므로 화면에도 보여준다
+  handle: { type: String, default: '' },
   // 이름 옆 배지. 비우면 배지가 없다 (시안은 세 장 모두 "친구" 였다)
   badge: { type: String, default: '' },
   // "유쾌한 공감형 · 프로필 완성도 76%"
@@ -43,6 +45,8 @@ defineEmits(['cancel'])
       <div class="info">
         <p class="name-row">
           <span class="name">{{ name }}</span>
+          <!-- 닉네임으로도 검색되니 어떤 값인지 보이게 둔다 -->
+          <span v-if="handle" class="handle">@{{ handle }}</span>
           <RelationBadge v-if="badge" :relation="badge" />
         </p>
         <p class="summary">{{ summary }}</p>
@@ -131,6 +135,13 @@ defineEmits(['cancel'])
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color 0.28s ease;
+}
+/* 이름보다 작고 연하게 — 헤더 사용자 검색의 @닉네임과 같은 결 */
+.handle {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-placeholder);
 }
 .card:hover .name {
   color: var(--dm-brand-purple);
