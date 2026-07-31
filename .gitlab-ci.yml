@@ -1,0 +1,18 @@
+# develop 머지 시 EC2(셀프호스트 러너)에서 전체 스택을 빌드·배포한다.
+# 시크릿(.env, JWT 키)은 레포에 없고 EC2의 /srv/datame/secrets/ 에 있다.
+stages:
+  - deploy
+
+deploy:
+  stage: deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+  script:
+    # gitignore 된 JWT 공개키를 빌드 컨텍스트에 주입
+    - cp /srv/datame/secrets/public-key.pem backend/datame/public-key.pem
+    - docker compose --env-file /srv/datame/secrets/backend.env -f docker-compose.prod.yml up -d --build
+    # 이전 배포가 남긴 dangling 이미지 정리
+    - docker image prune -f
+  environment:
+    name: production
+    url: https://i15b204.p.ssafy.io
