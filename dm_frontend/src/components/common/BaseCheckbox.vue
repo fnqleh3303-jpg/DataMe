@@ -1,6 +1,6 @@
 <!--
   BaseCheckbox = 라벨이 붙은 체크박스
-  Figma 206:620 AutoLogin (박스 27px, radius 7.5, 체크 아이콘 18px)
+  Figma 206:620 AutoLogin (시안 27px 박스를 데스크톱 밀도에 맞춰 22px 로 축소)
 
   실제 <input type="checkbox"> 를 숨겨두고 모양만 직접 그린다.
   → 키보드 조작·라벨 클릭 같은 기본 동작을 그대로 쓸 수 있다.
@@ -18,7 +18,7 @@ const model = defineModel({ type: Boolean, default: false })
     <input v-model="model" type="checkbox" class="native" />
     <span class="box" :class="{ checked: model }">
       <!-- Figma 206:622 — 내보낸 SVG 그대로 사용 -->
-      <img v-show="model" :src="checkIcon" alt="" class="check" width="18" height="18" />
+      <img v-show="model" :src="checkIcon" alt="" class="check" width="14" height="14" />
     </span>
     <span class="text"><slot /></span>
   </label>
@@ -28,7 +28,7 @@ const model = defineModel({ type: Boolean, default: false })
 .checkbox-label {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   cursor: pointer;
 }
 
@@ -41,16 +41,17 @@ const model = defineModel({ type: Boolean, default: false })
   pointer-events: none;
 }
 
+/* 시안(1.25배)의 27px 를 로그인 화면 축소에 맞춰 한 단계 줄였다 */
 .box {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 27px;
-  height: 27px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
   background: var(--dm-checkbox-bg);
   border: 1.5px solid var(--dm-checkbox-border);
-  border-radius: 7.5px;
+  border-radius: 6px;
 }
 /*
   체크 아이콘이 흰색(stroke="white")이라 연한 기본 배경에서는 보이지 않는다.
@@ -66,12 +67,12 @@ const model = defineModel({ type: Boolean, default: false })
 
 .check {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
 }
 
 .text {
-  font-size: 19.5px;
+  font-size: 15px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
   white-space: nowrap;

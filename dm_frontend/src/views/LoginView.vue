@@ -60,7 +60,6 @@ function loginWith(provider) {
       <FormField
         v-model="form.userId"
         class="field-first"
-        size="lg"
         label="아이디"
         placeholder="아이디를 입력하세요"
       />
@@ -68,7 +67,6 @@ function loginWith(provider) {
       <FormField
         v-model="form.password"
         class="field-gap"
-        size="lg"
         label="비밀번호"
         type="password"
         placeholder="비밀번호를 입력하세요"
@@ -84,7 +82,7 @@ function loginWith(provider) {
         </div>
       </div>
 
-      <BaseButton class="login-btn" variant="gradient" size="lg" block @click="submit">
+      <BaseButton class="login-btn" variant="gradient" block @click="submit">
         로그인
       </BaseButton>
 
@@ -106,7 +104,7 @@ function loginWith(provider) {
           :aria-label="s.label"
           @click="loginWith(s.key)"
         >
-          <img :src="s.icon" alt="" class="social-icon" width="27" height="27" />
+          <img :src="s.icon" alt="" class="social-icon" width="24" height="24" />
         </button>
       </div>
 
@@ -130,33 +128,35 @@ function loginWith(provider) {
   width: 100%;
 }
 
-/* Figma 206:604 Column — 폭 600px */
+/*
+  Figma 206:604 Column — 시안(1.25배 확대 스케일)을 그대로 옮겼더니
+  데스크톱에서 너무 크게 보여, 회원가입 화면과 같은 기준으로 축소했다.
+  (폭 600 → 520, 인풋 lg(60px) → md(48px), 글자도 한 단계씩)
+  아래 padding 은 회원가입 링크와 푸터 사이 숨통이다.
+*/
 .column {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 600px;
+  width: 520px;
   max-width: 100%;
+  padding: 40px 0 72px;
 }
 
-/* 206:605 = 48px 스페이서 */
 .title {
-  margin-top: 48px;
   width: 100%;
-  font-size: 33px;
+  font-size: 26px;
   font-weight: 700;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
   text-align: center;
 }
 
-/* 206:607(6px) + 206:608(48px) = 54px */
 .field-first {
-  margin-top: 54px;
+  margin-top: 40px;
 }
-/* 206:613 / 206:618 = 24px */
 .field-gap {
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 /* 206:619 OptRow */
@@ -165,14 +165,14 @@ function loginWith(provider) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 20px;
   width: 100%;
 }
 .find-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 18px;
+  font-size: 14px;
   line-height: var(--dm-lh-tight);
   white-space: nowrap;
 }
@@ -183,27 +183,26 @@ function loginWith(provider) {
   color: var(--dm-divider-text);
 }
 
-/* 206:629 = 36px */
 .login-btn {
-  margin-top: 36px;
+  margin-top: 28px;
 }
 
-/* 206:633 DivRow — 206:632 = 42px */
+/* 206:633 DivRow */
 .div-row {
   display: flex;
   align-items: center;
-  gap: 18px;
-  margin-top: 42px;
+  gap: 16px;
+  margin-top: 32px;
   width: 100%;
 }
 .div-line {
   flex: 1 0 0;
   min-width: 0;
-  height: 1.5px;
+  height: 1px;
   background: var(--dm-divider-violet-16);
 }
 .div-text {
-  font-size: 18px;
+  font-size: 14px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
   white-space: nowrap;
@@ -218,20 +217,23 @@ function loginWith(provider) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 28.5px;
-  margin-top: 51px;
-  height: 75px;
+  gap: 24px;
+  margin-top: 36px;
   width: 100%;
 }
 .social {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 67.5px;
-  height: 67.5px;
+  width: 54px;
+  height: 54px;
   border: none;
-  border-radius: 18px;
+  border-radius: 14px;
   cursor: pointer;
+  transition: filter 0.2s;
+}
+.social:hover {
+  filter: brightness(0.96);
 }
 .social.kakao {
   background: var(--dm-kakao);
@@ -241,22 +243,22 @@ function loginWith(provider) {
 }
 .social.google {
   background: var(--dm-surface-white-55);
-  border: 1.5px solid var(--dm-border-violet-45);
+  border: 1px solid var(--dm-border-violet-45);
 }
 .social-icon {
   display: block;
-  width: 27px;
-  height: 27px;
+  width: 24px;
+  height: 24px;
 }
 
-/* 206:665 SignupRow — 206:664 = 60px */
+/* 206:665 SignupRow */
 .signup-row {
   display: flex;
   justify-content: center;
   gap: 6px;
-  margin-top: 60px;
+  margin-top: 44px;
   width: 100%;
-  font-size: 19.5px;
+  font-size: 15px;
   line-height: var(--dm-lh-tight);
   white-space: nowrap;
 }
@@ -271,7 +273,7 @@ function loginWith(provider) {
 
 @media (max-width: 640px) {
   .column {
-    padding: 0 20px;
+    padding: 40px 20px 72px;
   }
   .opt-row {
     flex-direction: column;
