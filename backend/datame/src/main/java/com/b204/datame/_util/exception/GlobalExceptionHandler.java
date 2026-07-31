@@ -1,6 +1,7 @@
 package com.b204.datame._util.exception;
 
 import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame.profile.exception.ProfileException;
 import com.b204.datame.analysis.exception.AnalysisException;
 import com.b204.datame.user.Exception.UserExepction;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +33,6 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(HttpStatus.BAD_REQUEST.value(), message));
     }
 
-
     // 유저 예외 처리
     @ExceptionHandler(UserExepction.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(UserExepction e) {
@@ -42,6 +42,13 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
     }
 
+    @ExceptionHandler(ProfileException.class)
+    public ResponseEntity<ApiResponse<Void>> handleProfileException(ProfileException e) {
+        log.warn("프로필 조회 실패: {}", e.getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
     // 분석 예외 처리
     @ExceptionHandler(AnalysisException.class)
     public ResponseEntity<ApiResponse<Void>> handleAnalysis(AnalysisException e) {
@@ -50,7 +57,6 @@ public class GlobalExceptionHandler {
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
     }
-
     // 전역 예외 핸들러
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
