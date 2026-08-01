@@ -10,11 +10,11 @@ from fastapi.responses import JSONResponse
 from app.api.deps import verify_internal_api_key
 from app.api.mirror import router as mirror_router
 from app.core.config import get_settings
-from app.core.exceptions import AIServiceError
+from app.core.exceptions import AIServiceError, VectorStoreError
 from app.core.logging import configure_logging
+from app.infra.qdrant_client import ensure_collection
 
 logger = logging.getLogger(__name__)
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -25,11 +25,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "INTERNAL_API_KEY 미설정 - 모든 /internal 요청이 401 로 거부됩니다"
         )
 
+    try:
+        await ensure_collection()
+    except VectorStoreError:
+        logger.warning("Qdrant 준비에 실패했습니다. 벡터 기능이 동작하지 않습니다")
+
     yield
 
-
 app = FastAPI(title="DataMe AI", lifespan=lifespan)
-
 
 @app.exception_handler(AIServiceError)
 async def handle_ai_service_error(
