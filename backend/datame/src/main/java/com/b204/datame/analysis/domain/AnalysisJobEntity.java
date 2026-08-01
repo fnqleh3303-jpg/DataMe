@@ -103,6 +103,17 @@ public class AnalysisJobEntity {
         this.errorCode = errorCode;
     }
 
+    // 성공으로 종료하고 대화 원문을 지운다.
+    // 분석이 끝나면 암호문은 쓸 데가 없고 원본 미보존 정책의 대상이다.
+    // 전이와 삭제를 한 메서드로 묶어야 호출부에서 하나를 빼먹지 않는다.
+    // relation_id는 개인정보가 아니고 통계에 필요하므로 남긴다.
+    public void markCompleted() {
+        this.cryptText = null;
+        this.iv = null;
+        this.aesKey = null;
+        this.status = JobStatus.COMPLETED;
+    }
+
     // 상태가 그대로인 콜백에도 살아 있음을 기록한다.
     // 바뀐 컬럼이 없으면 UPDATE가 나가지 않아 updated_at이 멈추고,
     // 타임아웃 배치가 정상 작업을 실패로 만든다.
