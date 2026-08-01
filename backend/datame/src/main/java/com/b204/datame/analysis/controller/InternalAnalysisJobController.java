@@ -1,6 +1,8 @@
 package com.b204.datame.analysis.controller;
 
+import com.b204.datame.analysis.dto.req.AnalysisResultCallbackRequest;
 import com.b204.datame.analysis.dto.req.AnalysisStatusCallbackRequest;
+import com.b204.datame.analysis.service.AnalysisResultCallbackService;
 import com.b204.datame.analysis.service.AnalysisStatusCallbackService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 public class InternalAnalysisJobController {
 
     private final AnalysisStatusCallbackService analysisStatusCallbackService;
+    private final AnalysisResultCallbackService analysisResultCallbackService;
 
     // 분석 진행 상태 보고. 본문을 돌려줄 필요가 없어 204로 답한다.
     @PostMapping("/{jobId}/status")
@@ -27,6 +30,16 @@ public class InternalAnalysisJobController {
             @Valid @RequestBody AnalysisStatusCallbackRequest request
     ) {
         analysisStatusCallbackService.handle(jobId, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 분석 결과 전달. 프로필을 만들고 작업을 종료한다.
+    @PostMapping("/{jobId}/result")
+    public ResponseEntity<Void> saveResult(
+            @PathVariable Long jobId,
+            @Valid @RequestBody AnalysisResultCallbackRequest request
+    ) {
+        analysisResultCallbackService.handle(jobId, request);
         return ResponseEntity.noContent().build();
     }
 }

@@ -26,7 +26,8 @@ public class AnalysisFinishedNotificationListener {
     private static final String FAILED_FALLBACK_CONTENT = "잠시 후 다시 시도해주세요.";
 
     // TODO 프론트 라우트 확정 후 실제 경로로 교체
-    private static final String PROFILE_LINK = "/profile";
+    // 완료 알림은 작업별 결과 확인 화면으로 보낸다. 거기서 프로필 상세로 이어진다.
+    private static final String RESULT_LINK_FORMAT = "/analysis/%d/result";
     private static final String ANALYSIS_LINK = "/analysis";
 
     private final NotificationCommandService notificationCommandService;
@@ -52,7 +53,7 @@ public class AnalysisFinishedNotificationListener {
                     NotificationType.ANALYSIS_COMPLETED,
                     COMPLETED_TITLE,
                     COMPLETED_CONTENT,
-                    PROFILE_LINK
+                    RESULT_LINK_FORMAT.formatted(event.jobId())
             );
         } catch (RuntimeException e) {
             // 알림이 실패해도 분석 상태는 이미 저장됐다. 되돌리지 않고 기록만 남긴다.
