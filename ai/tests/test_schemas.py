@@ -87,25 +87,24 @@ def test_failed_아니면_오류_필드_금지() -> None:
 # --- 값 제약 ---
 
 PROFILE = {
-    "aiSummary": "공감으로 분위기를 여는 사람",
-    "role": "분위기 메이커",
-    "stableRelationship": 70,
+    "conversationType": "공감으로 분위기를 여는 사람",
+    "conversationStyleSummary": "상대의 말을 먼저 받아주고 질문으로 대화를 이어갑니다.",
     "preferenceEnergy": 55,
     "reaction": 80,
     "replySpeed": 40,
     "participationRate": 65,
-    "expression": 50,
-    "completeness": 90,
+    "expression": 49,
 }
 
 
 @pytest.mark.parametrize(
     "override",
     [
-        {"role": "인싸"},  # enum 위반
+        {"reaction": 50},  # 중립값 금지
         {"reaction": 101},  # 상한 초과
         {"reaction": -1},  # 하한 미만
-        {"aiSummary": "가" * 31},  # maxLength 초과
+        {"conversationType": "가" * 31},  # maxLength 초과
+        {"conversationStyleSummary": "가" * 101},  # maxLength 초과
     ],
 )
 def test_profile_제약_위반_거부(override: dict) -> None:
