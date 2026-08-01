@@ -7,6 +7,6 @@ import java.util.List;
 
 public interface WordCountRepository extends JpaRepository<WordCountEntity, Long> {
 
-    // 워드클라우드는 많이 쓴 단어부터 그린다.
-    List<WordCountEntity> findAllByProfile_ProfileIdOrderByCountDesc(Long profileId);
+    // 워드클라우드는 많이 쓴 단어부터, 횟수가 같으면 단어 오름차순으로 그린다.
+    List<WordCountEntity> findAllByProfile_ProfileIdOrderByCountDescWordAsc(Long profileId);
 }
