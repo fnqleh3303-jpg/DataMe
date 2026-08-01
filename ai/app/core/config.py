@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     # RSA
     rsa_private_key_path: str = "keys/private-key.pem"
 
+    # 분석 워커
+    worker_enabled: bool = False
 
 
 
