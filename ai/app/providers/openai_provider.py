@@ -32,10 +32,6 @@ from app.providers.base import (
 
 logger = logging.getLogger(__name__)
 
-# _RETRYABLE = (ProviderTimeoutError, ProviderRateLimitError)
-
-# ResultT = TypeVar("ResultT")
-
 
 def translate_error(error: Exception) -> AIServiceError:
     """SDK 예외를 도메인 예외로 변환한다. 원본 메시지는 옮기지 않는다."""
@@ -45,25 +41,6 @@ def translate_error(error: Exception) -> AIServiceError:
         return ProviderRateLimitError()
     return ProviderError()
 
-
-# async def _call_with_retry[ResultT](
-#     operation: Callable[[], Awaitable[ResultT]],
-#     *,
-#     max_retries: int,
-#     base_delay: float,
-# ) -> ResultT:
-#     """일시적 오류에 한해 지수 백오프로 재시도한다."""
-#     attempt = 0
-#     while True:
-#         try:
-#             return await operation()
-#         except _RETRYABLE:
-#             if attempt >= max_retries:
-#                 raise
-#             delay = base_delay * (2**attempt)
-#             attempt += 1
-#             logger.warning("provider 재시도 %d회차, %.1f초 대기", attempt, delay)
-#             await asyncio.sleep(delay)
 
 
 class OpenAIProvider(LLMProvider):
