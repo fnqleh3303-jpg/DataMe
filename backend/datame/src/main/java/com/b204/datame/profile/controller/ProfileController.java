@@ -5,8 +5,10 @@ import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.profile.dto.res.ProfileResponseDto;
 import com.b204.datame.profile.dto.res.RelationTraitComparisonResponseDto;
 import com.b204.datame.profile.dto.res.SpectrumResponseDto;
+import com.b204.datame.profile.dto.res.WordHabitsResponseDto;
 import com.b204.datame.profile.service.ProfileDetailService;
 import com.b204.datame.profile.service.ProfileQueryService;
+import com.b204.datame.profile.service.WordHabitQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +24,7 @@ public class ProfileController {
 
     private final ProfileQueryService profileQueryService;
     private final ProfileDetailService profileDetailService;
+    private final WordHabitQueryService wordHabitQueryService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<ProfileResponseDto>> getOverallProfile(
@@ -52,6 +55,16 @@ public class ProfileController {
         ));
     }
 
+    @GetMapping("/relations/{relationId}/word-habits")
+    public ResponseEntity<ApiResponse<WordHabitsResponseDto>> getWordHabits(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long relationId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                wordHabitQueryService.getWordHabits(principal.getUserId(), relationId)
+        ));
+    }
+
     @GetMapping("/relations/{relationId}/comparison")
     public ResponseEntity<ApiResponse<RelationTraitComparisonResponseDto>> getRelationComparison(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
@@ -61,5 +74,4 @@ public class ProfileController {
                 profileDetailService.getRelationComparison(principal.getUserId(), relationId)
         ));
     }
-
 }
