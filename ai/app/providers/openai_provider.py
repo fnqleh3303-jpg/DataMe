@@ -5,14 +5,14 @@ SDK 메시지를 옮기지 않고 `raise ... from e` 로만 연결한다. prompt
 오류 메시지를 타고 로그로 흘러나가는 것을 막기 위해서다.
 """
 
-import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 
 import openai
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
+from app.core.retry import call_with_retry
 from app.core.config import get_settings
 from app.core.exceptions import (
     AIServiceError,
@@ -32,10 +32,6 @@ from app.providers.base import (
 
 logger = logging.getLogger(__name__)
 
-_RETRYABLE = (ProviderTimeoutError, ProviderRateLimitError)
-
-# ResultT = TypeVar("ResultT")
-
 
 def translate_error(error: Exception) -> AIServiceError:
     """SDK 예외를 도메인 예외로 변환한다. 원본 메시지는 옮기지 않는다."""
@@ -45,25 +41,6 @@ def translate_error(error: Exception) -> AIServiceError:
         return ProviderRateLimitError()
     return ProviderError()
 
-
-async def _call_with_retry[ResultT](
-    operation: Callable[[], Awaitable[ResultT]],
-    *,
-    max_retries: int,
-    base_delay: float,
-) -> ResultT:
-    """일시적 오류에 한해 지수 백오프로 재시도한다."""
-    attempt = 0
-    while True:
-        try:
-            return await operation()
-        except _RETRYABLE:
-            if attempt >= max_retries:
-                raise
-            delay = base_delay * (2**attempt)
-            attempt += 1
-            logger.warning("provider 재시도 %d회차, %.1f초 대기", attempt, delay)
-            await asyncio.sleep(delay)
 
 
 class OpenAIProvider(LLMProvider):
@@ -119,7 +96,7 @@ class OpenAIProvider(LLMProvider):
                 raise translate_error(e) from e
             return response.choices[0].message.content
 
-        content = await _call_with_retry(
+        content = await call_with_retry(
             _call, max_retries=self._max_retries, base_delay=self._base_delay
         )
 
@@ -151,7 +128,7 @@ class OpenAIProvider(LLMProvider):
                 raise translate_error(e) from e
 
         # 조각을 한 번이라도 내보낸 뒤에는 재시도할 수 없으므로 개시 단계만 재시도한다
-        stream = await _call_with_retry(
+        stream = await call_with_retry(
             _open, max_retries=self._max_retries, base_delay=self._base_delay
         )
 
