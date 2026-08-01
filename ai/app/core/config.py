@@ -31,6 +31,31 @@ class Settings(BaseSettings):
     provider_max_retries: int = Field(default=2, ge=0, le=5)
     provider_retry_base_delay: float = Field(default=1.0, gt=0, le=10)
 
+    # Redis
+    redis_host: str = "localhost"
+    redis_port: int = Field(default=6379, gt=0, le=65535)
+    redis_password: SecretStr | None = None
+    redis_db: int = Field(default=0, ge=0)
+
+    # MySQL
+    mysql_host: str = "localhost"
+    mysql_port: int = Field(default=3306, gt=0, le=65535)
+    mysql_database: str = "datame"
+    mysql_user: str = ""
+    mysql_password: SecretStr | None = None
+
+    # Qdrant
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: SecretStr | None = None
+    qdrant_collection: str = "chat_chunks"
+
+    # 임베딩
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimension: int = Field(default=1536, gt=0)
+
+    # RSA
+    rsa_private_key_path: str = "keys/private-key.pem"
+
 
 
 @lru_cache

@@ -171,7 +171,11 @@ def test_긴_메시지_절삭() -> None:
 # --- 기동 ---
 
 
-def test_health_엔드포인트() -> None:
+def test_health_엔드포인트(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _noop() -> None: ...
+
+    monkeypatch.setattr("app.main.ensure_collection", _noop)
+
     with TestClient(app) as client:
         response = client.get("/health")
 

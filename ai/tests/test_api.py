@@ -53,7 +53,10 @@ def _fixed_internal_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """.env 의 실제 키와 무관하게 고정 키로 검증한다 (CI 대응)."""
     settings = Settings(_env_file=None, internal_api_key=TEST_API_KEY)
     monkeypatch.setattr("app.api.deps.get_settings", lambda: settings)
+    monkeypatch.setattr("app.main.ensure_collection", _noop)
 
+async def _noop() -> None:
+    """lifespan 의 Qdrant 준비를 건너뛴다."""
 
 @contextmanager
 def _client(

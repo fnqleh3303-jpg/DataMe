@@ -104,3 +104,21 @@ class RetrievalError(AIServiceError):
     analysis_error_code = AnalysisErrorCode.VECTOR_STORE_FAILED
     stream_error_code = StreamErrorCode.RETRIEVAL_FAILED
     message = "관련 대화를 불러오지 못했습니다"
+
+# --- 인프라 ---
+
+
+class InfraError(AIServiceError):
+    http_status = 503
+    message = "일시적으로 처리할 수 없습니다"
+
+
+class VectorStoreError(InfraError):
+    analysis_error_code = AnalysisErrorCode.VECTOR_STORE_FAILED
+    message = "벡터 저장소 처리에 실패했습니다"
+
+
+class KeyLoadError(AIServiceError):
+    http_status = 500
+    analysis_error_code = AnalysisErrorCode.DECRYPTION_FAILED
+    message = "복호화 키를 불러오지 못했습니다"
