@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     provider_max_retries: int = Field(default=2, ge=0, le=5)
     provider_retry_base_delay: float = Field(default=1.0, gt=0, le=10)
 
+    # BE-AI
+    be_base_url: str = "http://localhost:8080"
+    callback_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    
     # Redis
     redis_host: str = "localhost"
     redis_port: int = Field(default=6379, gt=0, le=65535)
