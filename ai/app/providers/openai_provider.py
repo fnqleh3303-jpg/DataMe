@@ -12,7 +12,6 @@ import openai
 from openai import AsyncOpenAI
 from pydantic import ValidationError
 
-from app.core.retry import call_with_retry
 from app.core.config import get_settings
 from app.core.exceptions import (
     AIServiceError,
@@ -21,6 +20,7 @@ from app.core.exceptions import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from app.core.retry import call_with_retry
 from app.providers.base import (
     LLMProvider,
     ModelT,

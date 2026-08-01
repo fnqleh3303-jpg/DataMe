@@ -1,5 +1,5 @@
 """DataMe AI 서버 진입점."""
-
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -13,14 +13,16 @@ from app.core.config import get_settings
 from app.core.exceptions import AIServiceError, VectorStoreError
 from app.core.logging import configure_logging
 from app.infra.qdrant_client import ensure_collection
+from app.worker.consumer import run_forever
 
 logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
+    settings = get_settings()
 
-    if get_settings().internal_api_key is None:
+    if settings.internal_api_key is None:
         logger.warning(
             "INTERNAL_API_KEY 미설정 - 모든 /internal 요청이 401 로 거부됩니다"
         )
@@ -30,7 +32,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except VectorStoreError:
         logger.warning("Qdrant 준비에 실패했습니다. 벡터 기능이 동작하지 않습니다")
 
-    yield
+    worker: asyncio.Task[None] | None = None
+
+    if settings.worker_enabled:
+        worker = asyncio.create_task(run_forever())
+    else:
+        logger.info("WORKER_ENABLED 가 false 이므로 분석 워커를 시작하지 않습니다")
+
+    try:
+        yield
+    finally:
+        if worker is not None:
+            worker.cancel()
+            try:
+                await worker
+            except asyncio.CancelledError:
+                pass
 
 app = FastAPI(title="DataMe AI", lifespan=lifespan)
 
