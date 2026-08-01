@@ -52,9 +52,12 @@ class Settings(BaseSettings):
     # 임베딩
     embedding_model: str = "text-embedding-3-small"
     embedding_dimension: int = Field(default=1536, gt=0)
-
+    embedding_batch_size: int = Field(default=100, gt=0, le=2048)
+    representative_sample_limit: int = Field(default=20, gt=0)
+    
     # RSA
     rsa_private_key_path: str = "keys/private-key.pem"
+
 
 
 
