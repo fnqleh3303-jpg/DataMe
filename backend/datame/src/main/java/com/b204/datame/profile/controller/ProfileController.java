@@ -3,6 +3,7 @@ package com.b204.datame.profile.controller;
 import com.b204.datame._util.response.ApiResponse;
 import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.profile.dto.res.ProfileResponseDto;
+import com.b204.datame.profile.dto.res.RelationTraitComparisonResponseDto;
 import com.b204.datame.profile.dto.res.SpectrumResponseDto;
 import com.b204.datame.profile.service.ProfileDetailService;
 import com.b204.datame.profile.service.ProfileQueryService;
@@ -50,4 +51,15 @@ public class ProfileController {
                 profileDetailService.getSpectrum(principal.getUserId(), relationId)
         ));
     }
+
+    @GetMapping("/relations/{relationId}/comparison")
+    public ResponseEntity<ApiResponse<RelationTraitComparisonResponseDto>> getRelationComparison(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable Long relationId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                profileDetailService.getRelationComparison(principal.getUserId(), relationId)
+        ));
+    }
+
 }
