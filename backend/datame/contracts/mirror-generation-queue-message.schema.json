@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mirror-generation-queue-message.schema.json",
+  "title": "MirrorGenerationQueueMessage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "userMessageId",
+    "chatId",
+    "userId",
+    "question",
+    "profile",
+    "history"
+  ],
+  "properties": {
+    "userMessageId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Existing USER message ID reused as the asynchronous AI job identifier."
+    },
+    "chatId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "userId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "$ref": "#/$defs/profile"
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "Up to ten messages preceding question, ordered oldest to newest.",
+      "items": {
+        "$ref": "#/$defs/historyMessage"
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["conversationType", "scores", "wordHabits"],
+      "properties": {
+        "conversationType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "scores": {
+          "$ref": "#/$defs/scores"
+        },
+        "wordHabits": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Spring selects the top 10 entries from MySQL word_count.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          }
+        }
+      }
+    },
+    "scores": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stableRelationship",
+        "preferenceEnergy",
+        "reaction",
+        "replySpeed",
+        "participationRate",
+        "expression"
+      ],
+      "properties": {
+        "stableRelationship": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "preferenceEnergy": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "reaction": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "replySpeed": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "participationRate": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "expression": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "historyMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "content"],
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "ai"] },
+        "content": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -78,6 +78,16 @@ datame:
   analysis:
     # 이 시간 동안 상태 콜백이 없으면 배치가 FAILED 로 만든다
     job-timeout: PT15M
+  mirror:
+    redis:
+      # 활성 생성 작업은 갱신 가능한 임대이며 오래된 워커는 잠금을 자동으로 잃는다.
+      active-generation-ttl: ${MIRROR_ACTIVE_GENERATION_TTL:PT15M}
+      # 완료·실패 상태와 SSE 이벤트는 새로고침과 재연결에 사용할 수 있도록 보존한다.
+      generation-retention: ${MIRROR_GENERATION_RETENTION:P1D}
+      event-retention: ${MIRROR_EVENT_RETENTION:P1D}
+      idempotency-ttl: ${MIRROR_IDEMPOTENCY_TTL:P1D}
+      cancellation-ttl: ${MIRROR_CANCELLATION_TTL:PT15M}
+      max-event-page-size: ${MIRROR_MAX_EVENT_PAGE_SIZE:500}
   oauth2:
     success-url: ${FRONTEND_OAUTH_SUCCESS_URL}
     failure-url: ${FRONTEND_OAUTH_FAILURE_URL}
