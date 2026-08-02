@@ -9,6 +9,7 @@ S15P11B204-151 에서 교체된다.
 
 import logging
 
+from app.analysis import profile_analysis
 from app.analysis.crypto import decrypt_chat, unwrap_aes_key
 from app.analysis.embedding import Embedder, OpenAIEmbedder
 from app.analysis.models import Conversation
@@ -18,6 +19,8 @@ from app.analysis.vector_store import build_style_chunks, replace_chunks
 from app.core.exceptions import AIServiceError, ChatParseError
 from app.infra.callback_client import send_result, send_status, try_send_status
 from app.infra.mysql_client import AnalyzeJob, fetch_analyze_job
+from app.providers.base import LLMProvider
+from app.providers.openai_provider import OpenAIProvider
 from app.schemas.analysis import (
     AnalysisProfile,
     AnalysisQueueMessage,
@@ -69,18 +72,24 @@ def decrypt(job: AnalyzeJob) -> str:
         job.crypt_text, aes_key=aes_key, iv=job.iv, job_id=job.job_id
     )
 
-def analyze_with_llm(
-    conversation: Conversation, statistics: ChatStatistics
+async def analyze_with_llm(
+    conversation: Conversation,
+    statistics: ChatStatistics,
+    *,
+    provider: LLMProvider,
 ) -> tuple[AnalysisProfile, AttachmentType, str, str]:
     """LLM 으로 의미 해석이 필요한 지표를 산출한다.
 
-    S15P11B204-151 에서 구현한다. 규칙으로 확정한 statistics 를 프롬프트
-    입력으로 받아 근거 있는 판단을 내린다.
+    규칙으로 확정한 statistics 를 프롬프트 입력으로 받아 근거 있는 판단을
+    내린다.
 
     Returns:
         (프로필, 애착 유형, 관찰, AI 분석)
     """
-    raise NotImplementedError("LLM 분석은 S15P11B204-151 에서 구현한다")
+    analysis = await profile_analysis.analyze(
+        conversation, statistics, provider=provider
+    )
+    return profile_analysis.to_contract(analysis, statistics)
 
 
 def _build_result(
@@ -120,6 +129,7 @@ async def run(
     *,
     parser: ChatParser,
     embedder: Embedder | None = None,
+    provider: LLMProvider | None = None,
 ) -> None:
     """분석 작업 하나를 처리한다.
 
@@ -154,8 +164,8 @@ async def run(
         await _notify(job_id, AnalysisStatus.ANALYZING, _PROGRESS_ANALYZING)
         progress = _PROGRESS_ANALYZING
 
-        profile, attachment, observation, ai_analysis = analyze_with_llm(
-            conversation, statistics
+        profile, attachment, observation, ai_analysis = await analyze_with_llm(
+            conversation, statistics, provider=provider or OpenAIProvider()
         )
 
         await replace_chunks(
