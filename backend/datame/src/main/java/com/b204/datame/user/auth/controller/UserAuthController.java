@@ -3,6 +3,7 @@ package com.b204.datame.user.auth.controller;
 import com.b204.datame._util.config.RefreshTokenProperties;
 import com.b204.datame._util.response.ApiResponse;
 import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
+import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
@@ -56,6 +57,14 @@ public class UserAuthController {
     ) {
         userAuthService.confirmEmailVerificationCode(codeRequestDto);
         return ResponseEntity.ok(ApiResponse.success("이메일 인증을 완료했습니다."));
+    }
+
+    @PostMapping("/nickname-validation")
+    public ResponseEntity<ApiResponse<Void>> nicknameValidation(
+            @Valid @RequestBody NicknameRequestDto nicknameRequestDto
+    ) {
+        userAuthService.nicknameValidation(nicknameRequestDto);
+        return ResponseEntity.ok(ApiResponse.success("사용 가능한 이메일입니다."));
     }
 
     @PostMapping("/password-resets")

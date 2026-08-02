@@ -4,6 +4,7 @@ import com.b204.datame._util.config.EmailVerificationProperties;
 import com.b204.datame._util.crypto.UserDataKeyGenerator;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
@@ -106,6 +107,13 @@ public class UserAuthService {
         }
 
         verificationCodeStore.delete(email);
+    }
+
+    @Transactional
+    public void nicknameValidation(NicknameRequestDto nicknameRequestDto) {
+        String nickname = nicknameRequestDto.getNickname();
+        if(userRepository.existsByNickname(nickname))
+            throw new UserExepction(UserErrorCode.DUPLICATE_NICKNAME);
     }
 
     @Transactional
