@@ -46,7 +46,12 @@
       "additionalProperties": false,
       "properties": {
         "questionRate": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "empathyDayAvg": { "type": "integer", "minimum": 0 },
+        "empathyDayAvg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "공감 표현이 포함된 발화 비율(%). 필드명은 이전 정의(일평균)를 유지한다."
+        },
         "lmaoRate": { "type": "integer", "minimum": 0, "maximum": 100 },
         "lolRate": { "type": "integer", "minimum": 0, "maximum": 100 },
         "observation": { "type": "string", "maxLength": 50 },
