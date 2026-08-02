@@ -9,6 +9,7 @@ S15P11B204-151 에서 교체된다.
 
 import logging
 
+from app.analysis.crypto import decrypt_chat, unwrap_aes_key
 from app.analysis.embedding import Embedder, OpenAIEmbedder
 from app.analysis.models import Conversation
 from app.analysis.parser import ChatParser
@@ -61,11 +62,12 @@ async def _notify_failure(job_id: int, error: AIServiceError, progress: int) -> 
 def decrypt(job: AnalyzeJob) -> str:
     """암호문을 평문으로 되돌린다.
 
-    BE 의 암호화 방식(RSA-OAEP 파라미터, AES-GCM AAD 구성) 확정 후 구현한다.
     평문은 반환값으로만 오가며 파일이나 로그에 남기지 않는다.
     """
-    raise NotImplementedError("복호화는 BE 암호화 방식 확정 후 구현한다")
-
+    aes_key = unwrap_aes_key(job.wrapped_aes_key)
+    return decrypt_chat(
+        job.crypt_text, aes_key=aes_key, iv=job.iv, job_id=job.job_id
+    )
 
 def analyze_with_llm(
     conversation: Conversation, statistics: ChatStatistics

@@ -283,14 +283,10 @@ async def test_예기치_못한_오류도_failed_로_알린다(
 
 
 @pytest.mark.anyio
-async def test_stub_은_미구현을_알린다() -> None:
+async def test_llm_stub_은_미구현을_알린다() -> None:
     """가짜 값을 반환하면 미구현 상태가 가려지므로 명시적으로 실패한다."""
     with pytest.raises(NotImplementedError):
-        pipeline.decrypt(JOB)
-
-    with pytest.raises(NotImplementedError):
         pipeline.analyze_with_llm(None, None)  # type: ignore[arg-type]
-
 
 # --- 컨슈머 ---
 
