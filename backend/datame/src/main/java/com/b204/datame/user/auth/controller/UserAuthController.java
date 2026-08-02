@@ -54,6 +54,14 @@ public class UserAuthController {
         return ResponseEntity.ok(ApiResponse.success("이메일 인증을 완료했습니다."));
     }
 
+    @PostMapping("/password-resets")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @Valid @RequestBody EmailRequestDto emailRequestDto
+    ) {
+        userAuthService.resetPassword(emailRequestDto);
+        return ResponseEntity.ok(ApiResponse.success("임시 비밀번호를 이메일로 전송했습니다."));
+    }
+
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponseDto>> login(
             @Valid @RequestBody LoginRequestDto loginRequestDto
@@ -73,6 +81,7 @@ public class UserAuthController {
                 .header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.expire().toString())
                 .body(ApiResponse.success("로그아웃했습니다."));
     }
+
 
     private ResponseEntity<ApiResponse<LoginResponseDto>> tokenResponse(AuthTokenResult result) {
         return ResponseEntity.ok()

@@ -73,4 +73,8 @@ public class UserEntity {
     @Enumerated(EnumType.STRING)
     @Column(name="role", length=20, nullable = false)
     private UserRoleType role;
+
+    public void setPassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
 }

@@ -37,4 +37,22 @@ public class EmailSender {
 
         mailSender.send(message);
     }
+
+    public void sendTemporaryPassword(String recipientEmail, String temporaryPassword) {
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(senderEmail);
+        message.setTo(recipientEmail);
+        message.setSubject("[DataMe] 임시 비밀번호 안내");
+        message.setText("""
+                DataMe 임시 비밀번호가 발급되었습니다.
+
+                임시 비밀번호: %s
+
+                위 비밀번호로 로그인한 뒤 비밀번호를 변경해 주세요.
+                본인이 요청하지 않았다면 고객센터에 문의해 주세요.
+                """.formatted(temporaryPassword));
+
+        mailSender.send(message);
+    }
 }
