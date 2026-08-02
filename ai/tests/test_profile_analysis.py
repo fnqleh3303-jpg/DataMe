@@ -1,0 +1,305 @@
+"""LLM 프로필 분석 검증. 실제 API 호출 없이 동작한다."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from app.analysis import profile_analysis
+from app.analysis.models import Conversation, Message
+from app.analysis.profile_analysis import (
+    ProfileAnalysis,
+    SegmentObservation,
+    analyze,
+    format_segment,
+    format_statistics,
+    split_segments,
+    to_contract,
+)
+from app.analysis.statistics import ChatStatistics, collect
+from app.core.config import Settings
+from app.core.exceptions import OutputContractError
+from app.providers.base import LLMProvider, ModelT
+
+BASE = datetime(2026, 7, 1, 10, 0, tzinfo=UTC)
+OWNER = "민서"
+
+OBSERVATION = {
+    "topic": "일상 잡담",
+    "tone": "짧고 직설적",
+    "emotion": "감정 표현이 적음",
+    "relationship": "대화를 이끄는 편",
+}
+ANALYSIS = {
+    "conversationType": "아니 근데로 시작하는 팩트 폭격기",
+    "conversationStyleSummary": "직설적으로 말하지만 상대 말을 놓치지 않아요.",
+    "preferenceEnergy": 75,
+    "reaction": 60,
+    "expression": 70,
+    "avoidantAttachment": 20,
+    "anxiousAttachment": 30,
+    "secureAttachment": 50,
+    "observation": "질문으로 대화를 여는 빈도가 높습니다",
+    "aiAnalysis": "말하게 만드는 쪽에 가깝습니다",
+}
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def _settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(
+        _env_file=None,
+        analysis_chunk_size=3,
+        analysis_max_chunks=2,
+        analysis_temperature=0.3,
+    )
+    monkeypatch.setattr(profile_analysis, "get_settings", lambda: settings)
+
+
+class _StubProvider(LLMProvider):
+    """호출 순서대로 지정한 응답을 돌려주는 대역."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self._error = error
+        self.calls: list[dict[str, Any]] = []
+
+    async def generate_structured(
+        self,
+        *,
+        instructions: str,
+        user_content: str,
+        output_model: type[ModelT],
+        temperature: float | None = None,
+    ) -> ModelT:
+        self.calls.append(
+            {
+                "instructions": instructions,
+                "user_content": user_content,
+                "model": output_model.__name__,
+                "temperature": temperature,
+            }
+        )
+
+        if self._error is not None:
+            raise self._error
+
+        payload = OBSERVATION if output_model is SegmentObservation else ANALYSIS
+        return output_model.model_validate(payload)
+
+    def stream_text(self, **kwargs: Any) -> Any:
+        raise NotImplementedError
+
+
+def _conversation(count: int, *, others: int = 1) -> Conversation:
+    messages = []
+
+    for index in range(count):
+        sender = OWNER if index % (others + 1) == 0 else f"상대{index % others}"
+        messages.append(
+            Message(sender, f"발화 내용 {index}", BASE + timedelta(minutes=index))
+        )
+
+    return Conversation(owner_name=OWNER, messages=tuple(messages))
+
+
+# --- 구간 분할 ---
+
+
+def test_구간_크기대로_나눈다() -> None:
+    """analysis_chunk_size 를 3 으로 고정했다. 상한(2) 아래여야 표본 추출이 안 걸린다."""
+    segments = split_segments(_conversation(6))
+
+    assert len(segments) == 2
+    assert all(len(segment) == 3 for segment in segments)
+
+
+def test_상한을_넘으면_표본을_고른다() -> None:
+    """analysis_max_chunks 를 2 로 고정했다."""
+    segments = split_segments(_conversation(30))
+
+    assert len(segments) == 2
+
+
+def test_표본은_전체에서_고르게_뽑는다() -> None:
+    """최근 대화만 보면 과거의 성향 변화를 놓친다."""
+    segments = split_segments(_conversation(30))
+
+    first = segments[0][0].content
+    second = segments[1][0].content
+
+    assert first != second
+    assert first == "발화 내용 0"
+
+
+def test_빈_대화는_구간이_없다() -> None:
+    assert split_segments(Conversation(OWNER, ())) == []
+
+
+# --- 포맷 ---
+
+
+def test_본인과_상대를_구분한다() -> None:
+    conversation = _conversation(4)
+
+    formatted = format_segment(list(conversation.messages), conversation)
+
+    assert formatted.startswith("나:")
+    assert "상대" in formatted
+
+
+def test_실명이_들어가지_않는다() -> None:
+    conversation = Conversation(
+        owner_name=OWNER,
+        messages=(
+            Message(OWNER, "안녕", BASE),
+            Message("양은하", "어 왔어", BASE + timedelta(minutes=1)),
+            Message("홍서준", "나도", BASE + timedelta(minutes=2)),
+        ),
+    )
+
+    formatted = format_segment(list(conversation.messages), conversation)
+
+    assert "양은하" not in formatted
+    assert "홍서준" not in formatted
+    assert "상대A" in formatted
+    assert "상대B" in formatted
+
+
+def test_pii_가_마스킹된다() -> None:
+    conversation = Conversation(
+        owner_name=OWNER,
+        messages=(Message(OWNER, "내 번호 010-1234-5678 이야", BASE),),
+    )
+
+    formatted = format_segment(list(conversation.messages), conversation)
+
+    assert "010-1234-5678" not in formatted
+    assert "[전화번호]" in formatted
+
+
+def test_여러_줄_발화는_한_줄로_합친다() -> None:
+    conversation = Conversation(
+        owner_name=OWNER, messages=(Message(OWNER, "첫째\n둘째", BASE),)
+    )
+
+    formatted = format_segment(list(conversation.messages), conversation)
+
+    assert formatted.count("\n") == 0
+
+
+def test_통계_요약에_대화_형태가_들어간다() -> None:
+    solo = _conversation(4, others=1)
+    group = _conversation(9, others=2)
+
+    assert "1:1 대화" in format_statistics(collect(solo), solo)
+    assert "단체 대화" in format_statistics(collect(group), group)
+
+
+# --- 분석 흐름 ---
+
+
+@pytest.mark.anyio
+async def test_구간별_관찰_후_종합한다() -> None:
+    provider = _StubProvider()
+
+    await analyze(_conversation(30), collect(_conversation(30)), provider=provider)
+
+    models = [call["model"] for call in provider.calls]
+
+    assert models == ["SegmentObservation", "SegmentObservation", "ProfileAnalysis"]
+
+
+@pytest.mark.anyio
+async def test_종합_단계에_통계와_관찰이_모두_들어간다() -> None:
+    provider = _StubProvider()
+    conversation = _conversation(9)
+
+    await analyze(conversation, collect(conversation), provider=provider)
+
+    reduce_content = provider.calls[-1]["user_content"]
+
+    assert "[통계 지표]" in reduce_content
+    assert "[구간별 관찰]" in reduce_content
+    assert "일상 잡담" in reduce_content
+
+
+@pytest.mark.anyio
+async def test_설정된_temperature_를_사용한다() -> None:
+    provider = _StubProvider()
+    conversation = _conversation(9)
+
+    await analyze(conversation, collect(conversation), provider=provider)
+
+    assert all(call["temperature"] == 0.3 for call in provider.calls)
+
+
+@pytest.mark.anyio
+async def test_계약_위반_응답은_전파된다() -> None:
+    provider = _StubProvider(error=OutputContractError())
+    conversation = _conversation(9)
+
+    with pytest.raises(OutputContractError):
+        await analyze(conversation, collect(conversation), provider=provider)
+
+
+# --- 계약 변환 ---
+
+
+def test_규칙_지표는_llm_값을_쓰지_않는다() -> None:
+    """replySpeed 와 participationRate 는 계산으로 확정한 값이다."""
+    analysis = ProfileAnalysis.model_validate(ANALYSIS)
+    statistics = ChatStatistics(
+        reply_speed=95,
+        participation_rate=63,
+        question_rate=31,
+        empathy_day_avg=3,
+        lmao_rate=22,
+        lol_rate=7,
+        word_count=(),
+    )
+
+    profile, attachment, observation, ai_analysis = to_contract(analysis, statistics)
+
+    assert profile.reply_speed == 95
+    assert profile.participation_rate == 63
+    assert profile.preference_energy == 75
+    assert attachment.secure_attachment == 50
+    assert observation == "질문으로 대화를 여는 빈도가 높습니다"
+    assert ai_analysis == "말하게 만드는 쪽에 가깝습니다"
+
+
+def test_계약_제약을_만족한다() -> None:
+    analysis = ProfileAnalysis.model_validate(ANALYSIS)
+
+    assert len(analysis.conversation_type) <= 30
+    assert len(analysis.conversation_style_summary) <= 100
+    assert len(analysis.observation) <= 50
+    assert analysis.preference_energy != 50
+
+
+@pytest.mark.parametrize("field", ["preferenceEnergy", "reaction", "expression"])
+def test_중립값은_거부된다(field: str) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        ProfileAnalysis.model_validate({**ANALYSIS, field: 50})
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"conversationType": "가" * 31},
+        {"conversationStyleSummary": "가" * 101},
+        {"observation": "가" * 51},
+        {"reaction": 101},
+    ],
+)
+def test_제약_위반은_거부된다(override: dict[str, Any]) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        ProfileAnalysis.model_validate({**ANALYSIS, **override})

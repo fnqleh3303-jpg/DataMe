@@ -60,6 +60,7 @@ class FakeLLMProvider(LLMProvider):
         instructions: str,
         user_content: str,
         output_model: type[ModelT],
+        temperature: float | None = None,
     ) -> ModelT:
         self.calls.append(FakeCall(instructions, user_content))
 

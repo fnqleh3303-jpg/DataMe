@@ -79,6 +79,7 @@ class OpenAIProvider(LLMProvider):
         instructions: str,
         user_content: str,
         output_model: type[ModelT],
+        temperature: float | None = None,
     ) -> ModelT:
         """JSON 모드로 응답을 받아 output_model 로 검증한다.
 
@@ -86,11 +87,13 @@ class OpenAIProvider(LLMProvider):
         """
 
         async def _call() -> str | None:
+            extra = {} if temperature is None else {"temperature": temperature}
             try:
                 response = await self._client.chat.completions.create(
                     model=self._model,
                     messages=self._messages(instructions, user_content),
                     response_format={"type": "json_object"},
+                    **extra,
                 )
             except Exception as e:
                 raise translate_error(e) from e

@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # 분석 워커
     worker_enabled: bool = False
 
+    # 분석 llm
+    analysis_chunk_size: int = Field(default=300, gt=0)
+    analysis_max_chunks: int = Field(default=8, gt=0, le=50)
+    analysis_temperature: float = Field(default=0.3, ge=0, le=2)
 
 
 @lru_cache

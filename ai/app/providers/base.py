@@ -55,6 +55,7 @@ class LLMProvider(ABC):
         instructions: str,
         user_content: str,
         output_model: type[ModelT],
+        temperature: float | None = None,
     ) -> ModelT:
         """구조화 응답을 생성한다.
 
@@ -71,6 +72,9 @@ class LLMProvider(ABC):
             ProviderRateLimitError: 요청 한도 초과.
             OutputContractError: 응답이 output_model 을 만족하지 않음.
             ProviderError: 그 밖의 provider 오류.
+
+        temperature: 
+            응답 다양성. 낮을수록 결정적이다. 미지정 시 모델 기본값.    
         """
 
     @abstractmethod

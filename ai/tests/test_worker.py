@@ -118,8 +118,11 @@ def happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     def _decrypt(job: AnalyzeJob) -> str:
         return "복호화된 원문"
 
-    def _analyze(conversation: Any, statistics: ChatStatistics) -> Any:
+    async def _analyze(
+        conversation: Any, statistics: ChatStatistics, **kwargs: Any
+    ) -> Any:
         return PROFILE, ATTACHMENT, "질문이 많습니다", "말하게 만드는 편입니다"
+    
 
     async def _replace(*args: Any, **kwargs: Any) -> int:
         return 0
@@ -256,7 +259,9 @@ async def test_실패시_진행률이_보존된다(
 ) -> None:
     """PARSING 단계까지 진행한 뒤 실패하면 그 진행률이 담긴다."""
 
-    def _analyze(conversation: Any, statistics: ChatStatistics) -> Any:
+    async def _analyze(
+        conversation: Any, statistics: ChatStatistics, **kwargs: Any
+    ) -> Any:
         raise InfraError()
 
     monkeypatch.setattr(pipeline, "analyze_with_llm", _analyze)
@@ -282,11 +287,6 @@ async def test_예기치_못한_오류도_failed_로_알린다(
     assert recorder.statuses[-1].error_code is AnalysisErrorCode.INTERNAL_ERROR
 
 
-@pytest.mark.anyio
-async def test_llm_stub_은_미구현을_알린다() -> None:
-    """가짜 값을 반환하면 미구현 상태가 가려지므로 명시적으로 실패한다."""
-    with pytest.raises(NotImplementedError):
-        pipeline.analyze_with_llm(None, None)  # type: ignore[arg-type]
 
 # --- 컨슈머 ---
 
