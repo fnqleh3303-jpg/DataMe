@@ -31,6 +31,9 @@ import java.security.SecureRandom;
 @RequiredArgsConstructor
 public class UserAuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String TEMPORARY_PASSWORD_CHARACTERS =
+            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*";
+    private static final int TEMPORARY_PASSWORD_LENGTH = 16;
 
     private final EmailVerificationProperties emailVerificationProperties;
     private final UserRepository userRepository;
@@ -105,6 +108,23 @@ public class UserAuthService {
     }
 
     @Transactional
+    public void resetPassword(EmailRequestDto emailRequestDto) {
+        String email = emailRequestDto.getEmail();
+        UserEntity user = userRepository.findByEmail(email)
+                .filter(foundUser -> foundUser.getLoginType() == UserLoginType.LOCAL)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+
+        String temporaryPassword = generateTemporaryPassword();
+        user.setPassword(passwordEncoder.encode(temporaryPassword));
+
+        try {
+            emailSender.sendTemporaryPassword(email, temporaryPassword);
+        } catch (MailException exception) {
+            throw new UserExepction(UserErrorCode.FAILED_SEND_EMAIL);
+        }
+    }
+
+    @Transactional
     public AuthTokenResult login(LoginRequestDto loginRequestDto) {
         Authentication authenticationRequest = UsernamePasswordAuthenticationToken
                 .unauthenticated(loginRequestDto.getEmail(), loginRequestDto.getPassword());
@@ -151,5 +171,15 @@ public class UserAuthService {
             code.append(SECURE_RANDOM.nextInt(10));
         }
         return code.toString();
+    }
+
+
+    private String generateTemporaryPassword() {
+        StringBuilder password = new StringBuilder(TEMPORARY_PASSWORD_LENGTH);
+        for (int i = 0; i < TEMPORARY_PASSWORD_LENGTH; i++) {
+            int index = SECURE_RANDOM.nextInt(TEMPORARY_PASSWORD_CHARACTERS.length());
+            password.append(TEMPORARY_PASSWORD_CHARACTERS.charAt(index));
+        }
+        return password.toString();
     }
 }
