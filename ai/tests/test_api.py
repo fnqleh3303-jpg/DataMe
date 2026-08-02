@@ -9,7 +9,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.deps import get_provider
+from app.analysis.embedding import FakeEmbedder
+from app.api.deps import get_embedder, get_provider
+
+# autouse fixture 가 모듈 속성을 갈아치우기 전에 원본을 확보한다
+from app.api.mirror import _retrieve as _real_retrieve
 from app.core.config import Settings
 from app.core.exceptions import (
     AIServiceError,
@@ -26,6 +30,7 @@ from app.providers.base import (
     TokenUsage,
 )
 from app.providers.fake import FakeLLMProvider
+from app.schemas.mirror import MirrorChatMessageRequest
 
 ENDPOINT = "/internal/mirror-chats/messages"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
@@ -47,6 +52,26 @@ def _events(body: str) -> list[dict[str, Any]]:
 
 TEST_API_KEY = "test-internal-key"
 
+@pytest.fixture(autouse=True)
+def _no_retrieval(monkeypatch: pytest.MonkeyPatch) -> None:
+    """라우터 테스트는 검색 결과에 의존하지 않는다.
+
+    검색 자체를 검증하는 테스트는 real_retrieve fixture 로 원본을 받는다.
+    """
+    from app.api import mirror
+
+    async def _empty(*args: Any, **kwargs: Any) -> Any:
+        return mirror.RetrievedContext()
+
+    monkeypatch.setattr(mirror, "_retrieve", _empty)
+
+
+@pytest.fixture
+def real_retrieve() -> Any:
+    """autouse 패치와 무관한 원본 _retrieve 를 돌려준다."""
+    from app.api.mirror import _retrieve
+
+    return _retrieve
 
 @pytest.fixture(autouse=True)
 def _fixed_internal_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,6 +89,7 @@ def _client(
 ) -> Iterator[TestClient]:
     """provider 를 교체하고 내부 인증 헤더를 붙인 클라이언트를 연다."""
     app.dependency_overrides[get_provider] = lambda: provider
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
     try:
         with TestClient(app) as client:
             if api_key is not None:
@@ -290,3 +316,155 @@ def test_인증_실패_응답에_키_값이_남지_않는다() -> None:
 
     assert TEST_API_KEY not in response.text
     assert "wrong-key" not in response.text    
+
+# --- 컨텍스트 검색 ---
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+class _SearchRecorder:
+    """검색 호출을 기록하고 지정한 결과를 돌려준다."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self._error = error
+        self.searches: list[dict[str, Any]] = []
+        self.representative_calls: list[dict[str, Any]] = []
+
+    async def search_chunks(self, query: str, **kwargs: Any) -> list[str]:
+        if self._error:
+            raise self._error
+        self.searches.append({"query": query, **kwargs})
+        return [f"{kwargs['chunk_type']} 결과"]
+
+    async def fetch_representative_samples(self, **kwargs: Any) -> list[str]:
+        if self._error:
+            raise self._error
+        self.representative_calls.append(kwargs)
+        return ["ㅇㅇ", "ㄱㄱ"]
+
+
+@pytest.fixture
+def search(monkeypatch: pytest.MonkeyPatch) -> _SearchRecorder:
+    from app.api import mirror
+
+    recorder = _SearchRecorder()
+    monkeypatch.undo()  # _no_retrieval 해제
+    monkeypatch.setattr(mirror, "search_chunks", recorder.search_chunks)
+    monkeypatch.setattr(
+        mirror, "fetch_representative_samples", recorder.fetch_representative_samples
+    )
+    return recorder
+
+
+@pytest.mark.anyio
+async def test_지식과_말투를_모두_검색한다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.analysis.vector_store import TYPE_KNOWLEDGE, TYPE_STYLE
+    from app.api import mirror
+
+    recorder = _SearchRecorder()
+    monkeypatch.setattr(mirror, "search_chunks", recorder.search_chunks)
+    monkeypatch.setattr(
+        mirror, "fetch_representative_samples", recorder.fetch_representative_samples
+    )
+
+    request = MirrorChatMessageRequest.model_validate(_fixture("valid"))
+    context = await _real_retrieve(request, FakeEmbedder())
+
+    types = [call["chunk_type"] for call in recorder.searches]
+
+    assert types == [TYPE_KNOWLEDGE, TYPE_STYLE]
+    assert context.representative == ("ㅇㅇ", "ㄱㄱ")
+
+
+@pytest.mark.anyio
+async def test_검색에_user_id_가_전달된다(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api import mirror
+
+    recorder = _SearchRecorder()
+    monkeypatch.setattr(mirror, "search_chunks", recorder.search_chunks)
+    monkeypatch.setattr(
+        mirror, "fetch_representative_samples", recorder.fetch_representative_samples
+    )
+
+    payload = _fixture("valid")
+    request = MirrorChatMessageRequest.model_validate(payload)
+    await _real_retrieve(request, FakeEmbedder())
+
+    assert all(call["user_id"] == payload["userId"] for call in recorder.searches)
+    assert recorder.representative_calls[0]["user_id"] == payload["userId"]
+
+
+@pytest.mark.anyio
+async def test_지식_검색은_요청한_topk_를_쓴다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api import mirror
+
+    recorder = _SearchRecorder()
+    monkeypatch.setattr(mirror, "search_chunks", recorder.search_chunks)
+    monkeypatch.setattr(
+        mirror, "fetch_representative_samples", recorder.fetch_representative_samples
+    )
+
+    payload = _fixture("valid")
+    request = MirrorChatMessageRequest.model_validate(payload)
+    await _real_retrieve(request, FakeEmbedder())
+    
+    assert recorder.searches[0]["top_k"] == payload["retrieval"]["topK"]
+    assert recorder.searches[1]["top_k"] == mirror._STYLE_SEARCH_LIMIT
+
+
+@pytest.mark.anyio
+async def test_검색_실패해도_빈_컨텍스트로_진행한다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """대화가 끊기는 것보다 컨텍스트 없이 답하는 편이 낫다."""
+    from app.api import mirror
+    from app.core.exceptions import VectorStoreError
+
+    recorder = _SearchRecorder(error=VectorStoreError())
+    monkeypatch.setattr(mirror, "search_chunks", recorder.search_chunks)
+    monkeypatch.setattr(
+        mirror, "fetch_representative_samples", recorder.fetch_representative_samples
+    )
+
+    request = MirrorChatMessageRequest.model_validate(_fixture("valid"))
+    context = await mirror._retrieve(request, FakeEmbedder())
+
+    assert context.knowledge == ()
+    assert context.style == ()
+    assert context.representative == ()
+
+
+def test_검색_결과가_프롬프트에_들어간다() -> None:
+    from app.api import mirror
+
+    request = MirrorChatMessageRequest.model_validate(_fixture("valid"))
+    context = mirror.RetrievedContext(
+        knowledge=("사용자는 젤리를 좋아한다",),
+        style=("아니 근데 그건 좀",),
+        representative=("ㅇㅇ",),
+    )
+
+    content = mirror._build_user_content(request, context)
+
+    assert "사용자는 젤리를 좋아한다" in content
+    assert "아니 근데 그건 좀" in content
+    assert "ㅇㅇ" in content
+
+
+def test_빈_컨텍스트여도_프롬프트가_구성된다() -> None:
+    from app.api import mirror
+
+    payload = _fixture("valid")
+    request = MirrorChatMessageRequest.model_validate(payload)
+
+    content = mirror._build_user_content(request, mirror.RetrievedContext())
+
+    assert payload["question"] in content
+    assert "[관련 정보]" not in content
