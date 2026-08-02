@@ -22,6 +22,26 @@ services:
   redis:
     image: redis:8.8.1
     restart: always
+    # 채팅 내역과 생성 큐는 원본 데이터이므로 Redis에 영속화한다.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --aof-use-rdb-preamble
+      - "yes"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-512mb}
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   backend:
     build: ./backend/datame
@@ -44,7 +64,7 @@ services:
       mysql:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
 
   ai:
     build: ./ai
@@ -63,3 +83,4 @@ services:
 
 volumes:
   mysql_data:
+  redis_data:
