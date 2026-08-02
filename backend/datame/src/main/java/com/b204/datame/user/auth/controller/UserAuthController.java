@@ -2,9 +2,12 @@ package com.b204.datame.user.auth.controller;
 
 import com.b204.datame._util.config.RefreshTokenProperties;
 import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
+import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
+import com.b204.datame.user.auth.dto.req.PasswordChangeRequestDto;
 import com.b204.datame.user.auth.dto.req.SignUpRequestDto;
 import com.b204.datame.user.auth.dto.res.AuthTokenResult;
 import com.b204.datame.user.auth.dto.res.LoginResponseDto;
@@ -16,6 +19,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,12 +59,29 @@ public class UserAuthController {
         return ResponseEntity.ok(ApiResponse.success("이메일 인증을 완료했습니다."));
     }
 
+    @PostMapping("/nickname-validation")
+    public ResponseEntity<ApiResponse<Void>> nicknameValidation(
+            @Valid @RequestBody NicknameRequestDto nicknameRequestDto
+    ) {
+        userAuthService.nicknameValidation(nicknameRequestDto);
+        return ResponseEntity.ok(ApiResponse.success("사용 가능한 이메일입니다."));
+    }
+
     @PostMapping("/password-resets")
     public ResponseEntity<ApiResponse<Void>> resetPassword(
             @Valid @RequestBody EmailRequestDto emailRequestDto
     ) {
         userAuthService.resetPassword(emailRequestDto);
         return ResponseEntity.ok(ApiResponse.success("임시 비밀번호를 이메일로 전송했습니다."));
+    }
+
+    @PatchMapping("/password-resets")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @Valid @RequestBody PasswordChangeRequestDto requestDto
+    ) {
+        userAuthService.changePassword(principal.getUserId(), requestDto);
+        return ResponseEntity.ok(ApiResponse.success("비밀번호가 변경되었습니다."));
     }
 
     @PostMapping("/login")

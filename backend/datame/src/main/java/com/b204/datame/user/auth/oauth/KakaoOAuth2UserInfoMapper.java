@@ -26,8 +26,7 @@ public class KakaoOAuth2UserInfoMapper implements SocialOAuth2UserInfoMapper {
         Map<String, Object> properties = nestedMap(attributes.get("properties"));
         return new SocialOAuth2UserInfo(
                 id.toString(),
-                stringValue(properties.get("nickname")),
-                stringValue(properties.get("profile_image"))
+                stringValue(properties.get("nickname"))
         );
     }
 

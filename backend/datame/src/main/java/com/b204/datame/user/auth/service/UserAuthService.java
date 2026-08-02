@@ -4,9 +4,11 @@ import com.b204.datame._util.config.EmailVerificationProperties;
 import com.b204.datame._util.crypto.UserDataKeyGenerator;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
+import com.b204.datame.user.auth.dto.req.PasswordChangeRequestDto;
 import com.b204.datame.user.auth.dto.req.SignUpRequestDto;
 import com.b204.datame.user.auth.dto.res.AuthTokenResult;
 import com.b204.datame.user.domain.UserEntity;
@@ -108,6 +110,13 @@ public class UserAuthService {
     }
 
     @Transactional
+    public void nicknameValidation(NicknameRequestDto nicknameRequestDto) {
+        String nickname = nicknameRequestDto.getNickname();
+        if(userRepository.existsByNickname(nickname))
+            throw new UserExepction(UserErrorCode.DUPLICATE_NICKNAME);
+    }
+
+    @Transactional
     public void resetPassword(EmailRequestDto emailRequestDto) {
         String email = emailRequestDto.getEmail();
         UserEntity user = userRepository.findByEmail(email)
@@ -122,6 +131,19 @@ public class UserAuthService {
         } catch (MailException exception) {
             throw new UserExepction(UserErrorCode.FAILED_SEND_EMAIL);
         }
+    }
+
+    @Transactional
+    public void changePassword(Long userId, PasswordChangeRequestDto requestDto) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+
+        if (user.getPassword() == null
+                || !passwordEncoder.matches(requestDto.getCurrentPassword(), user.getPassword())) {
+            throw new UserExepction(UserErrorCode.PASSWORD_MISMATCH);
+        }
+
+        user.setPassword(passwordEncoder.encode(requestDto.getNewPassword()));
     }
 
     @Transactional

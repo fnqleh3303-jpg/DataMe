@@ -1,6 +1,7 @@
 package com.b204.datame._util.exception;
 
 import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame._util.storage.Exception.StorageException;
 import com.b204.datame.profile.exception.ProfileException;
 import com.b204.datame.analysis.exception.AnalysisException;
 import com.b204.datame.user.Exception.UserExepction;
@@ -64,6 +65,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AnalysisException.class)
     public ResponseEntity<ApiResponse<Void>> handleAnalysis(AnalysisException e) {
         log.warn("분석에서 예외 발생: {}", e.getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
+
+    // 저장소 예외 처리
+    @ExceptionHandler(StorageException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAnalysis(StorageException e) {
+        log.warn("파일 저장소에서 예외 발생: {}", e.getMessage());
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
