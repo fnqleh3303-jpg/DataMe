@@ -90,7 +90,7 @@ class AttachmentType(StrictModel):
 
 class WordAnalysis(StrictModel):
     question_rate: Score
-    empathy_day_avg: int = Field(ge=0)
+    empathy_day_avg: Score
     lmao_rate: Score
     lol_rate: Score
     observation: str = Field(max_length=50)

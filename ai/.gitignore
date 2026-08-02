@@ -20,3 +20,6 @@ dist/
 # Keys
 keys/
 *.pem
+
+# sample
+tests/fixtures/local/

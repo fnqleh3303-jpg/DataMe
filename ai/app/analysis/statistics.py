@@ -58,9 +58,9 @@ _QUESTION_PATTERN: Final = re.compile(
 
 # 공감 표현. 감탄·동조·위로 세 갈래로 둔다
 _EMPATHY_PATTERN: Final = re.compile(
-    r"헐|대박|우와|와우|아이고|어떡해|"
-    r"맞아|그러니까|그치|인정|그러게|"
-    r"힘내|고생|괜찮|수고|축하"
+    r"헐|대박|우와|와우|아이고|어떡해|미쳤|쩐다|ㄷㄷ|"
+    r"맞아|그러니까|그치|인정|그러게|ㅇㅈ|그러네|"
+    r"힘내|고생|괜찮|수고|축하|화이팅|파이팅"
 )
 
 # ㅋ 와 ㅎ 는 뉘앙스가 달라 따로 센다
@@ -181,13 +181,42 @@ def _tokenizer() -> Kiwi:
         _kiwi = Kiwi()
     return _kiwi
 
+def _name_variants(name: str) -> set[str]:
+    """호칭으로 쓰이는 이름 변형.
+
+    한국 이름은 성을 떼고 부르는 경우가 많아 발신자명 그대로만 제외하면
+    "이요한" 은 걸러지고 "요한" 은 남는다.
+    """
+    variants = {name}
+
+    if len(name) >= 3:
+        variants.add(name[1:])  # 성 제외
+    if len(name) >= 2:
+        variants.add(name[-2:])  # 끝 두 글자
+
+    return variants
+
+# ㅋㅋㅋ 와 ㅋㅋㅋㅋㅋ 는 같은 표현이므로 하나로 모은다
+_REPEAT_PATTERN: Final = re.compile(r"([ㄱ-ㅎㅏ-ㅣ])\1{1,}")
+
+def _normalize_repeats(form: str) -> str:
+    """반복되는 자모를 두 글자로 줄인다."""
+    return _REPEAT_PATTERN.sub(r"\1\1", form)
+
+def _excluded_words(conversation: Conversation) -> set[str]:
+    excluded = set(_STOPWORDS)
+
+    for sender in conversation.senders:
+        excluded |= {variant.lower() for variant in _name_variants(sender)}
+
+    return excluded
 
 def word_count(conversation: Conversation) -> tuple[tuple[str, int], ...]:
     """본인 발화에서 자주 쓴 표현 상위 N 개를 센다.
 
     참여자 이름은 호칭으로 반복되므로 말버릇으로 보기 어려워 제외한다.
     """
-    excluded = {name.lower() for name in conversation.senders} | _STOPWORDS
+    excluded = _excluded_words(conversation)
     counter: Counter[str] = Counter()
 
     for message in conversation.own_messages:
@@ -202,6 +231,7 @@ def word_count(conversation: Conversation) -> tuple[tuple[str, int], ...]:
             if form.lower() in excluded:
                 continue
 
+            form = _normalize_repeats(form)    
             counter[form] += 1
 
     return tuple(
@@ -226,20 +256,14 @@ def question_rate(conversation: Conversation) -> int:
 
 
 def empathy_day_avg(conversation: Conversation) -> int:
-    """공감 표현의 일평균 횟수.
+    """본인 발화 중 공감 표현이 든 비율.
 
-    대화가 없던 날은 분모에서 제외한다. 전체 기간으로 나누면 장기간
-    쌓인 대화일수록 값이 작아지기 때문이다.
+    일평균 횟수는 대화 기간이 길수록 0 에 수렴해 지표로 쓸 수 없었다.
+    필드명은 계약 호환을 위해 유지한다.
     """
     own = conversation.own_messages
-
-    if not own:
-        return 0
-
-    matched = sum(len(_EMPATHY_PATTERN.findall(m.content)) for m in own)
-    days = len({m.sent_at.date() for m in conversation.messages})
-
-    return round(matched / max(days, 1))
+    matched = sum(1 for m in own if _EMPATHY_PATTERN.search(m.content))
+    return _rate(matched, len(own))
 
 
 def lmao_rate(conversation: Conversation) -> int:

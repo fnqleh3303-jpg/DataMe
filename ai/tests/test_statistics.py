@@ -251,18 +251,17 @@ def test_질문_비율() -> None:
     assert collect(conversation).question_rate == 50
 
 
-def test_공감_표현_일평균() -> None:
-    """하루에 세 번 공감 표현을 쓴 경우."""
+def test_공감_표현_비율() -> None:
     conversation = _conversation(
         [
             (OWNER, "헐 대박", 0),
             (OWNER, "맞아 그러니까", 1),
             (OWNER, "음", 2),
+            (OWNER, "그냥 그렇지", 3),
         ]
     )
 
-    assert collect(conversation).empathy_day_avg == 4
-
+    assert collect(conversation).empathy_day_avg == 50
 
 def test_웃음_표현_비율() -> None:
     conversation = _conversation(
