@@ -94,6 +94,21 @@ def build_style_chunks(conversation: Conversation) -> list[Chunk]:
     return long_chunks + short_chunks
 
 
+def build_knowledge_chunks(
+    facts: list[str], *, created_at: datetime
+) -> list[Chunk]:
+    """지식 문장을 청크로 만든다.
+
+    말투 청크와 달리 길이로 거르지 않는다. 짧아도 사실을 담고 있으면
+    검색 대상이어야 하기 때문이다.
+    """
+    return [
+        Chunk(text=text, chunk_type=TYPE_KNOWLEDGE, created_at=created_at)
+        for fact in facts
+        if (text := fact.strip())
+    ]
+
+
 async def replace_chunks(
     chunks: list[Chunk],
     *,

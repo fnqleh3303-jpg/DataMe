@@ -26,6 +26,11 @@ logger = logging.getLogger(__name__)
 # 구간 관찰문 길이 제한. 종합 단계 프롬프트가 지나치게 길어지지 않게 한다
 _OBSERVATION_MAX: Final = 200
 
+# 구간당 지식 문장 상한. 너무 많으면 사소한 사실까지 벡터에 쌓인다
+_FACT_MAX_COUNT: Final = 8
+_FACT_MAX_LENGTH: Final = 80
+# 종합 후 최종 지식 문장 상한
+_FACT_TOTAL_MAX: Final = 30
 
 class SegmentObservation(StrictModel):
     """구간 하나에서 관찰한 내용.
@@ -38,11 +43,13 @@ class SegmentObservation(StrictModel):
     tone: str = Field(max_length=_OBSERVATION_MAX)
     emotion: str = Field(max_length=_OBSERVATION_MAX)
     relationship: str = Field(max_length=_OBSERVATION_MAX)
-
+    facts: list[str] = Field(default_factory=list)
+    
 class ProfileAnalysis(StrictModel):
     """종합 판단 결과. 계약의 profile·attachmentType·서술 필드에 대응한다."""
 
-    
+    ai_analysis: str = Field(max_length=50)
+    facts: list[str] = Field(default_factory=list)
     conversation_type: str = Field(max_length=30)
     conversation_style_summary: str = Field(max_length=100)
     preference_energy: NonNeutralScore
@@ -52,7 +59,6 @@ class ProfileAnalysis(StrictModel):
     anxious_attachment: Score
     secure_attachment: Score
     observation: str = Field(max_length=50)
-    ai_analysis: str = Field(max_length=50)
 
 
 def split_segments(conversation: Conversation) -> list[list[Message]]:
@@ -137,15 +143,29 @@ _MAP_INSTRUCTIONS: Final = """\
 - tone: 말투와 어휘 선택의 특징
 - emotion: 감정 표현 방식과 정도
 - relationship: 상대에게 반응하는 방식과 대화에서의 위치
+- facts: 대화에서 드러난 화자 "나"에 관한 사실. 최대 8개
 
 규칙:
 - 점수를 매기지 말고 관찰한 사실만 서술한다
 - 각 항목은 200자 이내 한국어로 쓴다
 - 근거가 부족하면 단정하지 말고 "판단하기 어렵다"고 쓴다
 - 반드시 JSON 형식으로만 답한다
+- facts 는 다음 기준으로 뽑는다
+  - 취향·선호(음식, 취미, 좋아하고 싫어하는 것), 상황·관계(직업, 사는 곳, 가족),
+    경험·계획을 담는다
+  - "사용자는 ~다" 형태의 3인칭 서술로 쓰고 80자 이내로 한다
+  - 성격이나 태도는 쓰지 않는다. 그건 별도 항목에서 분석한다
+    쓰지 말 것: "유머 감각이 뛰어나다", "소통을 중요시한다", "배려심이 있다"
+    쓸 것: "젤리와 초콜릿을 좋아한다", "대전에 산다", "러닝을 한다"
+  - 구체적인 대상(음식·장소·활동·소속·사람)이 문장에 반드시 들어가야 한다
+  - 대상 없이 성향만 서술하는 문장은 넣지 않는다
+  - 상대에 관한 정보는 넣지 않는다. 화자 "나" 의 사실만 쓴다
+  - 오늘 점심 메뉴처럼 일회성이고 곧 무의미해질 내용은 제외한다
+  - 대화에서 확인되지 않은 내용을 추측해 쓰지 않는다
+  - 근거가 없으면 빈 배열로 둔다
 
 출력 형식:
-{"topic": "...", "tone": "...", "emotion": "...", "relationship": "..."}\
+{"topic": "...", "tone": "...", "emotion": "...", "relationship": "...", "facts": ["사용자는 ...", "..."]}
 """
 
 _REDUCE_INSTRUCTIONS: Final = """\
@@ -183,6 +203,16 @@ _REDUCE_INSTRUCTIONS: Final = """\
 - conversationStyleSummary: 대화 방식 설명. 100자 이내, "~해요" 체
 - observation: 통계에서 드러난 특징 한 줄. 50자 이내
 - aiAnalysis: 그 특징이 의미하는 바 한 줄. 50자 이내
+- facts: 구간별로 수집된 지식 문장을 중복 없이 정리한 목록
+  - 구간에서 수집된 문장을 최대한 보존한다. 판단이 애매하면 남긴다
+  - 같은 사실을 다르게 표현한 문장들만 하나로 합친다
+    (예: "카페에서 공부하는 것을 선호한다" 와 "카페에서 공부할 계획이다" → 하나로)
+  - "사용자는 ~다" 형태의 3인칭 서술을 유지한다
+  - 성격만 서술하고 구체적 대상이 없는 문장은 제외한다
+    제외 예: "유머 감각이 뛰어나다", "소통을 중요시한다"
+    유지 예: "젤리와 초콜릿을 좋아한다", "대전에 산다", "카카오페이로 송금한다"
+  - 원문 표현을 유지하고 새로 요약하거나 지어내지 않는다
+  - 10개 이상 남기는 것을 목표로 한다
 
 규칙:
 - 통계 지표를 근거로 삼되 관찰 내용의 맥락을 함께 반영한다
@@ -191,7 +221,7 @@ _REDUCE_INSTRUCTIONS: Final = """\
 - 반드시 JSON 형식으로만 답한다
 
 출력 형식:
-{"conversationType": "...", "conversationStyleSummary": "...", "preferenceEnergy": 0, "reaction": 0, "expression": 0, "avoidantAttachment": 0, "anxiousAttachment": 0, "secureAttachment": 0, "observation": "...", "aiAnalysis": "..."}\
+{"conversationType": "...", "conversationStyleSummary": "...", "preferenceEnergy": 0, "reaction": 0, "expression": 0, "avoidantAttachment": 0, "anxiousAttachment": 0, "secureAttachment": 0, "observation": "...", "aiAnalysis": "...", "facts": ["...", "..."]}
 """
 
 
@@ -199,28 +229,28 @@ def _format_observations(observations: list[SegmentObservation]) -> str:
     blocks = []
 
     for index, item in enumerate(observations, start=1):
+        facts = "\n".join(f"  - {fact}" for fact in item.facts) or "  - 없음"
         blocks.append(
             f"[구간 {index}]\n"
             f"주제: {item.topic}\n"
             f"말투: {item.tone}\n"
             f"감정: {item.emotion}\n"
-            f"관계: {item.relationship}"
+            f"관계: {item.relationship}\n"
+            f"사실:\n{facts}"
         )
 
     return "\n\n".join(blocks)
-
 
 async def analyze(
     conversation: Conversation,
     statistics: ChatStatistics,
     *,
     provider: LLMProvider,
-) -> ProfileAnalysis:
-    """구간별로 관찰한 뒤 통계와 함께 종합한다.
+) -> tuple[ProfileAnalysis, list[str]]:
+    """구간별로 관찰한 뒤 통합과 함께 종합한다.
 
-    Raises:
-        OutputContractError: LLM 응답이 형식을 따르지 않음.
-        ProviderError: 그 밖의 호출 실패.
+    Returns:
+        (종합 분석 결과, 중복이 제거된 지식 문장 목록)
     """
     segments = split_segments(conversation)
 
@@ -238,6 +268,9 @@ async def analyze(
             output_model=SegmentObservation,
             temperature=temperature,
         )
+        # 지시를 초과해 반환하는 경우가 있다. 종합 단계에서 어차피 정리되므로
+        # 실패시키지 않고 앞부분만 사용한다
+        observation.facts = observation.facts[:_FACT_MAX_COUNT]
         observations.append(observation)
 
     user_content = "\n\n".join(
@@ -250,13 +283,26 @@ async def analyze(
         ]
     )
 
-    
-    return await provider.generate_structured(
+    analysis = await provider.generate_structured(
         instructions=_REDUCE_INSTRUCTIONS,
         user_content=user_content,
         output_model=ProfileAnalysis,
         temperature=temperature,
     )
+
+    return analysis, _clean_facts(analysis)
+
+def _clean_facts(analysis: ProfileAnalysis) -> list[str]:
+    """종합 단계에서 정리된 지식 문장을 마스킹한다."""
+    cleaned = []
+
+    for fact in analysis.facts[:_FACT_TOTAL_MAX]:
+        text = fact.strip()
+
+        if text and len(text) <= _FACT_MAX_LENGTH:
+            cleaned.append(mask(text))
+
+    return cleaned
 
 def to_contract(
     analysis: ProfileAnalysis, statistics: ChatStatistics

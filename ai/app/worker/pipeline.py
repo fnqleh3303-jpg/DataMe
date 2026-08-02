@@ -15,7 +15,11 @@ from app.analysis.embedding import Embedder, OpenAIEmbedder
 from app.analysis.models import Conversation
 from app.analysis.parser import ChatParser
 from app.analysis.statistics import ChatStatistics, collect
-from app.analysis.vector_store import build_style_chunks, replace_chunks
+from app.analysis.vector_store import (
+    build_knowledge_chunks,
+    build_style_chunks,
+    replace_chunks,
+)
 from app.core.exceptions import AIServiceError, ChatParseError
 from app.infra.callback_client import send_result, send_status, try_send_status
 from app.infra.mysql_client import AnalyzeJob, fetch_analyze_job
@@ -77,20 +81,19 @@ async def analyze_with_llm(
     statistics: ChatStatistics,
     *,
     provider: LLMProvider,
-) -> tuple[AnalysisProfile, AttachmentType, str, str]:
-    """LLM 으로 의미 해석이 필요한 지표를 산출한다.
-
-    규칙으로 확정한 statistics 를 프롬프트 입력으로 받아 근거 있는 판단을
-    내린다.
+) -> tuple[AnalysisProfile, AttachmentType, str, str, list[str]]:
+    """LLM 으로 의미 해석이 필요한 지표와 지식 문장을 산출한다.
 
     Returns:
-        (프로필, 애착 유형, 관찰, AI 분석)
+        (프로필, 애착 유형, 관찰, AI 분석, 지식 문장 목록)
     """
-    analysis = await profile_analysis.analyze(
+    analysis, facts = await profile_analysis.analyze(
         conversation, statistics, provider=provider
     )
-    return profile_analysis.to_contract(analysis, statistics)
-
+    profile, attachment, observation, ai_analysis = profile_analysis.to_contract(
+        analysis, statistics
+    )
+    return profile, attachment, observation, ai_analysis, facts
 
 def _build_result(
     job: AnalyzeJob,
@@ -164,16 +167,21 @@ async def run(
         await _notify(job_id, AnalysisStatus.ANALYZING, _PROGRESS_ANALYZING)
         progress = _PROGRESS_ANALYZING
 
-        profile, attachment, observation, ai_analysis = await analyze_with_llm(
+        profile, attachment, observation, ai_analysis, facts = await analyze_with_llm(
             conversation, statistics, provider=provider or OpenAIProvider()
         )
 
+        chunks = build_style_chunks(conversation) + build_knowledge_chunks(
+            facts, created_at=conversation.messages[-1].sent_at
+        )
+
         await replace_chunks(
-            build_style_chunks(conversation),
+            chunks,
             user_id=job.user_id,
             relation_id=job.relation_id,
             embedder=embedder or OpenAIEmbedder(),
         )
+
 
         await send_result(
             _build_result(

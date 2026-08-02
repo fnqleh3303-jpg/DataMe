@@ -121,7 +121,7 @@ def happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _analyze(
         conversation: Any, statistics: ChatStatistics, **kwargs: Any
     ) -> Any:
-        return PROFILE, ATTACHMENT, "질문이 많습니다", "말하게 만드는 편입니다"
+        return PROFILE, ATTACHMENT, "질문이 많습니다", "말하게 만드는 편입니다", []
     
 
     async def _replace(*args: Any, **kwargs: Any) -> int:
