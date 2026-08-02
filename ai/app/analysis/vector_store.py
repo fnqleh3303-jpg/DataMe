@@ -19,6 +19,7 @@ from typing import Final
 from qdrant_client import models
 
 from app.analysis.embedding import Embedder
+from app.analysis.masking import mask
 from app.analysis.models import Conversation
 from app.core.config import get_settings
 from app.core.exceptions import VectorStoreError
@@ -65,7 +66,7 @@ def build_style_chunks(conversation: Conversation) -> list[Chunk]:
     short_counts: dict[str, int] = {}
 
     for message in conversation.own_messages:
-        text = message.content.strip()
+        text = mask(message.content).strip()
 
         if not text:
             continue
