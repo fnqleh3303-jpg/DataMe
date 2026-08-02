@@ -9,6 +9,7 @@ import com.b204.datame.user.auth.oauth.StatelessOAuth2AuthorizedClientRepository
 import com.b204.datame.user.domain.UserRoleType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -62,7 +63,6 @@ public class SecurityConfig {
                                 "/auth/login",
                                 "/auth/oauth/**",
                                 "/auth/token/refresh",
-                                "/auth/password-resets",
                                 "/auth/email-verifications/**",
                                 // Swagger
                                 "/swagger-ui.html",
@@ -71,6 +71,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/v3/api-docs.yaml"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/password-resets").permitAll()
 
                         .requestMatchers("/admin/**").hasRole(UserRoleType.ADMIN.name())
                         .anyRequest().authenticated()
