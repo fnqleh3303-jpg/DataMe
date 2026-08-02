@@ -11,6 +11,7 @@ from typing import Annotated
 
 from fastapi import Header
 
+from app.analysis.embedding import Embedder, OpenAIEmbedder
 from app.core.config import get_settings
 from app.core.exceptions import UnauthorizedError
 from app.providers.base import LLMProvider
@@ -53,3 +54,13 @@ def verify_internal_api_key(
     ):
         logger.warning("내부 인증 실패")
         raise UnauthorizedError()
+
+@lru_cache
+def _embedder() -> Embedder:
+    """임베더 싱글턴."""
+    return OpenAIEmbedder()
+
+
+def get_embedder() -> Embedder:
+    """라우터에 주입할 임베더를 반환한다."""
+    return _embedder()
