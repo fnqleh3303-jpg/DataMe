@@ -12,6 +12,7 @@ import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @RequiredArgsConstructor
@@ -42,7 +43,7 @@ public class SocialUserService {
                 .nickname(nickname)
                 .email(null)
                 .password(null)
-                .userImageUrl(userInfo.profileImageUrl())
+                .userImageEntity(null)
                 .loginType(UserLoginType.SOCIAL)
                 .wrappedAesKey(userDataKeyGenerator.generateWrappedAesKey())
                 .role(UserRoleType.USER)
@@ -57,4 +58,5 @@ public class SocialUserService {
 
         return savedUser;
     }
+
 }

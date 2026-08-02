@@ -1,9 +1,11 @@
 package com.b204.datame.user.auth.controller;
 
 import com.b204.datame._util.config.RefreshTokenProperties;
+import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
 import com.b204.datame.user.auth.dto.req.LoginRequestDto;
+import com.b204.datame.user.auth.dto.req.PasswordChangeRequestDto;
 import com.b204.datame.user.auth.dto.res.AuthTokenResult;
 import com.b204.datame.user.auth.oauth.RefreshTokenCookieFactory;
 import com.b204.datame.user.auth.service.UserAuthService;
@@ -11,16 +13,23 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockCookie;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +51,7 @@ class UserAuthControllerTest {
                     refreshTokenProperties,
                     refreshTokenCookieFactory
             ))
+            .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
             .build();
 
     @Test
@@ -83,6 +93,57 @@ class UserAuthControllerTest {
         verify(userAuthService).confirmEmailVerificationCode(captor.capture());
         assertThat(captor.getValue().getEmail()).isEqualTo(email);
         assertThat(captor.getValue().getCode()).isEqualTo(code);
+    }
+
+    @Test
+    void resetPassword() throws Exception {
+        mockMvc.perform(post("/auth/password-resets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "test@example.com"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        ArgumentCaptor<EmailRequestDto> captor = ArgumentCaptor.forClass(EmailRequestDto.class);
+        verify(userAuthService).resetPassword(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo("test@example.com");
+    }
+
+    @Test
+    void changePassword() throws Exception {
+        AuthenticatedUserPrincipal principal = new AuthenticatedUserPrincipal(
+                1L,
+                "test@example.com",
+                Map.of(),
+                List.of()
+        );
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of())
+        );
+
+        try {
+            mockMvc.perform(patch("/auth/password-resets")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {
+                                      "currentPassword": "old-password",
+                                      "newPassword": "new-password"
+                                    }
+                                    """))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(200));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        ArgumentCaptor<PasswordChangeRequestDto> captor =
+                ArgumentCaptor.forClass(PasswordChangeRequestDto.class);
+        verify(userAuthService).changePassword(eq(1L), captor.capture());
+        assertThat(captor.getValue().getCurrentPassword()).isEqualTo("old-password");
+        assertThat(captor.getValue().getNewPassword()).isEqualTo("new-password");
     }
 
     @Test

@@ -1,0 +1,143 @@
+package com.b204.datame.user.account.service;
+
+import com.b204.datame._util.storage.Exception.StorageErrorCode;
+import com.b204.datame._util.storage.Exception.StorageException;
+import com.b204.datame._util.storage.dto.FileUploadResult;
+import com.b204.datame._util.storage.service.StorageFileService;
+import com.b204.datame._util.storage.service.StorageService;
+import com.b204.datame.user.Exception.UserErrorCode;
+import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.account.dto.req.NicknameRequestDto;
+import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
+import com.b204.datame.user.domain.UserEntity;
+import com.b204.datame.user.domain.UserImageEntity;
+import com.b204.datame.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.Locale;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class UserService {
+    private final UserRepository userRepository;
+    private final StorageService storageService;
+    private final StorageFileService storageFileService;
+
+    @Transactional(readOnly = true)
+    public UserInfoResponseDto getUserInfo(Long userId) {
+        UserEntity userEntity = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+
+        UserImageEntity userImageEntity = userEntity.getUserImageEntity();
+        return UserInfoResponseDto.builder()
+                .userImageUrl(userImageEntity != null ? userImageEntity.getImagePath() : null)
+                .name(userEntity.getName())
+                .nickname(userEntity.getNickname())
+                .build();
+    }
+
+    @Transactional
+    public void updateUser(Long userId, NicknameRequestDto request, MultipartFile image) {
+        UserEntity userEntity = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+
+        String newNickname = request != null ? request.getNickname() : null;
+        // 닉네임을 먼저 확인
+        if (StringUtils.hasText(newNickname)
+                && !newNickname.equals(userEntity.getNickname())) {
+            if (userRepository.existsByNickname(newNickname)) {
+                throw new UserExepction(UserErrorCode.DUPLICATE_NICKNAME);
+            }
+            userEntity.setNickname(newNickname);
+        }
+
+        if (image != null && !image.isEmpty()) {
+            validateFileImageExtension(image);
+
+            UserImageEntity previousImage = userEntity.getUserImageEntity();
+            String previousFileKey = previousImage != null ? previousImage.getFileKey() : null;
+            FileUploadResult result = storageService.upload(image, "profile-img/");
+
+            registerStorageCleanup(result.getFileKey(), previousFileKey);
+            // cascade로 인한 save() 무용
+            UserImageEntity newImage = UserImageEntity.builder()
+                    .imageName(result.getStoredFileName())
+                    .imagePath(result.getFileUrl())
+                    .fileKey(result.getFileKey())
+                    .fileSize(result.getFileSize())
+                    .build();
+            userEntity.setUserImageEntity(newImage);
+
+        }
+    }
+
+
+    // 파일 확장자 검사
+    private void validateFileImageExtension(MultipartFile file) {
+        storageFileService.validateFile(file);
+
+        String contentType = file.getContentType();
+        String extension = storageFileService.getExtension(file).toLowerCase(Locale.ROOT);
+
+        if (!StringUtils.hasText(contentType)) {
+            throw new StorageException(StorageErrorCode.INVALID_FILE_EXTENSION);
+        }
+
+        boolean validPair = switch (contentType) {
+            case MediaType.IMAGE_JPEG_VALUE
+                    -> extension.equals(".jpg") || extension.equals(".jpeg");
+            case MediaType.IMAGE_PNG_VALUE
+                    -> extension.equals(".png");
+            case "image/webp"
+                    -> extension.equals(".webp");
+            default
+                    -> false;
+        };
+        if (!validPair) {
+            throw new StorageException(StorageErrorCode.INVALID_FILE_EXTENSION);
+        }
+    }
+
+    // 트랜잭션과 저장소 동기화(커밋 성공/실패 시 저장소 상태 동기화)
+    private void registerStorageCleanup(String newFileKey, String previousFileKey) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteSafely(newFileKey, "트랜잭션 동기화 등록 실패로 새 프로필 이미지 정리");
+            throw new IllegalStateException("프로필 이미지 변경에는 활성 트랜잭션이 필요합니다.");
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteSafely(previousFileKey, "이전 프로필 이미지 정리");
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                    deleteSafely(newFileKey, "롤백된 새 프로필 이미지 정리");
+                }
+            }
+        });
+    }
+
+    private void deleteSafely(String fileKey, String operation) {
+        if (!StringUtils.hasText(fileKey)) {
+            return;
+        }
+
+        try {
+            storageService.delete(fileKey);
+        } catch (RuntimeException e) {
+            log.error("{} 실패. fileKey={}", operation, fileKey, e);
+        }
+    }
+}

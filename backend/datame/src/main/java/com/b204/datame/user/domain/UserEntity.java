@@ -3,7 +3,6 @@ package com.b204.datame.user.domain;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -16,12 +15,12 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class UserEntity {
     @Builder
-    public UserEntity(String name, String nickname, String email, String password, String userImageUrl, UserLoginType loginType, byte[] wrappedAesKey, UserRoleType role) {
+    public UserEntity(String name, String nickname, String email, String password, UserImageEntity userImageEntity, UserLoginType loginType, byte[] wrappedAesKey, UserRoleType role) {
         this.name = name;
         this.nickname = nickname;
         this.email = email;
         this.password = password;
-        this.userImageUrl = userImageUrl;
+        this.userImageEntity = userImageEntity;
         this.loginType = loginType;
         this.wrappedAesKey = wrappedAesKey;
         this.role = role;
@@ -49,8 +48,9 @@ public class UserEntity {
     @Column(name = "password", length = 100, nullable = true)
     private String password;
 
-    @Column(name="user_imgae_url")
-    private String userImageUrl;
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "user_image_id")
+    private UserImageEntity userImageEntity;
 
     @Enumerated(EnumType.STRING)
     @Column(name="login_type", length=20, nullable = false)
@@ -76,5 +76,12 @@ public class UserEntity {
 
     public void setPassword(String encodedPassword) {
         this.password = encodedPassword;
+    }
+    public void setNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void setUserImageEntity(UserImageEntity userImageEntity) {
+        this.userImageEntity = userImageEntity;
     }
 }

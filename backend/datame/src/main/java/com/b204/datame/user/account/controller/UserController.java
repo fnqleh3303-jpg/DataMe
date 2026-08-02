@@ -1,0 +1,50 @@
+package com.b204.datame.user.account.controller;
+
+import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
+import com.b204.datame.user.account.dto.req.NicknameRequestDto;
+import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
+import com.b204.datame.user.account.service.UserService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@RequestMapping("/user")
+@RequiredArgsConstructor
+public class UserController {
+    private final UserService userService;
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<UserInfoResponseDto>> getMyInfo(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        UserInfoResponseDto userInfoResponseDto = userService.getUserInfo(principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(userInfoResponseDto));
+    }
+
+    @PatchMapping(
+            value = "/me",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<ApiResponse<Void>> updateMyInfo(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @Valid @RequestPart(value = "profile", required = false) NicknameRequestDto requestDto,
+            @RequestPart(value = "image", required = false) MultipartFile image
+    ) {
+        userService.updateUser(
+                principal.getUserId(),
+                requestDto,
+                image
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("사용자 정보가 수정되었습니다.")
+        );
+    }
+
+}

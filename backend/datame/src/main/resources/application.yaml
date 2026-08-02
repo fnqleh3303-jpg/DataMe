@@ -96,3 +96,14 @@ crypto:
   rsa:
     public-key-location: classpath:keys/public-key.pem
     key-id: datame-rsa-2026-07
+cloud:
+  aws:
+    credentials:
+      access-key: ${CLOUD_AWS_CREDENTIALS_ACCESS_KEY}    # AWS IAM 액세스 키
+      secret-key: ${CLOUD_AWS_CREDENTIALS_SECRET_KEY}    # AWS IAM 시크릿 키
+    region:
+      static: ap-northeast-2           # AWS 서비스 지역 (서울)
+    stack:
+      auto: false                      # CloudFormation 자동 구성 사용 여부
+    s3:
+      bucket: example-dev-storage-ap   # 사용할 S3 버킷 이름
