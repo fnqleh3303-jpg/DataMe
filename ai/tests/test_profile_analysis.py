@@ -29,6 +29,7 @@ OBSERVATION = {
     "tone": "짧고 직설적",
     "emotion": "감정 표현이 적음",
     "relationship": "대화를 이끄는 편",
+    "facts": ["사용자는 젤리를 좋아한다", "사용자는 대전에 산다"],
 }
 ANALYSIS = {
     "conversationType": "아니 근데로 시작하는 팩트 폭격기",
@@ -41,6 +42,7 @@ ANALYSIS = {
     "secureAttachment": 50,
     "observation": "질문으로 대화를 여는 빈도가 높습니다",
     "aiAnalysis": "말하게 만드는 쪽에 가깝습니다",
+    "facts": ["사용자는 젤리를 좋아한다", "사용자는 대전에 산다"],
 }
 
 
@@ -303,3 +305,111 @@ def test_제약_위반은_거부된다(override: dict[str, Any]) -> None:
 
     with pytest.raises(ValidationError):
         ProfileAnalysis.model_validate({**ANALYSIS, **override})
+
+# --- 지식 문장 ---
+
+
+@pytest.mark.anyio
+async def test_구간_관찰이_종합_단계로_전달된다() -> None:
+    provider = _StubProvider()
+    conversation = _conversation(9)
+
+    await analyze(conversation, collect(conversation), provider=provider)
+
+    reduce_content = provider.calls[-1]["user_content"]
+
+    assert "사용자는 젤리를 좋아한다" in reduce_content
+
+
+@pytest.mark.anyio
+async def test_종합_결과의_지식_문장을_반환한다() -> None:
+    provider = _StubProvider()
+    conversation = _conversation(9)
+
+    _, facts = await analyze(conversation, collect(conversation), provider=provider)
+
+    assert facts == ["사용자는 젤리를 좋아한다", "사용자는 대전에 산다"]
+
+
+@pytest.mark.anyio
+async def test_구간이_facts_를_초과해도_실패하지_않는다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LLM 이 지시한 개수를 넘겨 반환하는 경우가 있다."""
+
+    class _ManyFactsProvider(_StubProvider):
+        async def generate_structured(self, **kwargs: Any) -> Any:
+            if kwargs["output_model"] is SegmentObservation:
+                payload = {**OBSERVATION, "facts": [f"사용자는 사실{i}이다" for i in range(20)]}
+                return SegmentObservation.model_validate(payload)
+            return await super().generate_structured(**kwargs)
+
+    conversation = _conversation(9)
+
+    result, _ = await analyze(
+        conversation, collect(conversation), provider=_ManyFactsProvider()
+    )
+
+    assert result.conversation_type == ANALYSIS["conversationType"]
+
+
+def test_지식_문장에_pii_가_남지_않는다() -> None:
+    from app.analysis.profile_analysis import _clean_facts
+
+    analysis = ProfileAnalysis.model_validate(
+        {**ANALYSIS, "facts": ["사용자의 번호는 010-1234-5678 이다"]}
+    )
+
+    facts = _clean_facts(analysis)
+
+    assert "010-1234-5678" not in facts[0]
+    assert "[전화번호]" in facts[0]
+
+
+def test_지식_문장_길이_제한() -> None:
+    from app.analysis.profile_analysis import _FACT_MAX_LENGTH, _clean_facts
+
+    analysis = ProfileAnalysis.model_validate(
+        {**ANALYSIS, "facts": ["가" * (_FACT_MAX_LENGTH + 1), "사용자는 젤리를 좋아한다"]}
+    )
+
+    assert _clean_facts(analysis) == ["사용자는 젤리를 좋아한다"]
+
+
+def test_빈_문장은_제외된다() -> None:
+    from app.analysis.profile_analysis import _clean_facts
+
+    analysis = ProfileAnalysis.model_validate(
+        {**ANALYSIS, "facts": ["  ", "사용자는 젤리를 좋아한다", ""]}
+    )
+
+    assert _clean_facts(analysis) == ["사용자는 젤리를 좋아한다"]
+
+
+# --- 지식 청크 ---
+
+
+def test_지식_청크_구성() -> None:
+    from datetime import datetime
+
+    from app.analysis.vector_store import TYPE_KNOWLEDGE, build_knowledge_chunks
+
+    chunks = build_knowledge_chunks(
+        ["사용자는 대전에 산다", "  ", "사용자는 젤리를 좋아한다"],
+        created_at=BASE,
+    )
+
+    assert len(chunks) == 2
+    assert all(chunk.chunk_type == TYPE_KNOWLEDGE for chunk in chunks)
+    assert all(not chunk.is_representative for chunk in chunks)
+    assert isinstance(chunks[0].created_at, datetime)
+
+
+def test_지식_청크는_짧아도_검색_대상이다() -> None:
+    """말투 청크와 달리 길이로 거르지 않는다."""
+    from app.analysis.vector_store import build_knowledge_chunks
+
+    chunks = build_knowledge_chunks(["짧다"], created_at=BASE)
+
+    assert len(chunks) == 1
+    assert not chunks[0].is_representative
