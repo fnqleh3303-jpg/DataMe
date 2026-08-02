@@ -64,6 +64,7 @@ public class SecurityConfig {
                                 "/auth/oauth/**",
                                 "/auth/token/refresh",
                                 "/auth/email-verifications/**",
+                                "/auth/nickname-validation",
                                 // Swagger
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
