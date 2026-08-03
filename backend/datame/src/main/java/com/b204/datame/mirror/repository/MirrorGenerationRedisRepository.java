@@ -653,17 +653,16 @@ public class MirrorGenerationRedisRepository {
                 millis(properties.cancellationTtl())
         );
 
-        if (result == null || result.equals("NOT_FOUND")) {
-            throw new IllegalArgumentException("The chat does not exist or is not owned by the user.");
-        }
-        if (result.equals("CORRUPT")) {
-            throw new IllegalStateException("A Mirror chat delete index has an unexpected data type.");
-        }
-        if (result.equals("DELETED")) {
+        if (result == null) {
+            throw new IllegalStateException("Redis에서 채팅 삭제 결과를 반환하지 않았습니다.");
+        } else if (result.equals("NOT_FOUND")) {
+            throw new IllegalArgumentException("채팅이 존재하지 않거나 해당 사용자의 채팅이 아닙니다.");
+        } else if (result.equals("CORRUPT")) {
+            throw new IllegalStateException("채팅 삭제 인덱스의 Redis 자료형이 올바르지 않습니다.");
+        } else if (result.equals("DELETED")) {
             return Optional.empty();
-        }
-        if (!result.startsWith("CANCELLED:")) {
-            throw new IllegalStateException("Unexpected chat delete result: " + result);
+        } else if (!result.startsWith("CANCELLED:")) {
+            throw new IllegalStateException("Redis에서 예상하지 못한 채팅 삭제 결과를 반환했습니다: " + result);
         }
         return Optional.of(parsePositiveLong(
                 result.substring("CANCELLED:".length()),

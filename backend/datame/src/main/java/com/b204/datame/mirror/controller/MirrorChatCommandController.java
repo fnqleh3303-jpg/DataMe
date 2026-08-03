@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -106,5 +107,27 @@ public class MirrorChatCommandController {
         return ResponseEntity
                 .status(HttpStatus.ACCEPTED)
                 .body(ApiResponse.accepted(response));
+    }
+
+    /** 인증 사용자가 소유한 대화와 관련 Redis 데이터를 즉시 삭제한다. */
+    @Operation(
+            summary = "이전 대화 삭제",
+            description = "선택한 대화와 메시지를 영구 삭제합니다. 삭제한 대화는 복구할 수 없습니다."
+    )
+    @ApiResponses(
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    description = "대화 삭제 완료"
+            )
+    )
+    @DeleteMapping("/{mirrorChatId}")
+    public ResponseEntity<ApiResponse<Void>> deleteChat(
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+
+            @PathVariable long mirrorChatId
+    ) {
+        mirrorChatCommandService.deleteChat(principal.getUserId(), mirrorChatId);
+        return ResponseEntity.ok(ApiResponse.success("대화가 삭제되었습니다."));
     }
 }

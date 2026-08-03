@@ -208,6 +208,30 @@ public class MirrorChatCommandService {
         }
     }
 
+    /**
+     * 사용자가 선택한 대화와 메시지를 Redis에서 즉시 삭제한다.
+     * 예를 들어 사용자 7이 대화 501을 삭제하면 사용자 7의 목록, 대화 정보와 메시지가 함께 제거된다.
+     * 대화 501이 없거나 다른 사용자의 대화인 경우에는 모두 같은 404를 반환한다.
+     */
+    public void deleteChat(long userId, long mirrorChatId) {
+        requirePositiveChatId(mirrorChatId);
+
+        try {
+            // 예: 메시지 9001의 AI 답변을 생성 중이라면, 생성 처리가 삭제 사실을 확인하고 중단할 수 있도록
+            // 9001의 취소 표시만 잠시 남기고 대화 501에 속한 나머지 데이터는 한 번에 삭제한다.
+            generationRepository.deleteChat(mirrorChatId, userId);
+        } catch (DataAccessException exception) {
+            // Redis 연결 실패처럼 잠시 후 재시도할 수 있는 장애다.
+            throw new MirrorException(MirrorErrorCode.STORE_UNAVAILABLE, exception);
+        } catch (IllegalArgumentException exception) {
+            // 존재하지 않는 대화와 다른 사용자의 대화를 외부에서 구분할 수 없게 같은 404로 처리한다.
+            throw new MirrorException(MirrorErrorCode.CHAT_NOT_FOUND, exception);
+        } catch (IllegalStateException exception) {
+            // Redis 키 자료형 손상이나 예상하지 못한 삭제 결과처럼 서버 내부 확인이 필요한 상태다.
+            throw new MirrorException(MirrorErrorCode.INVALID_STORE_STATE, exception);
+        }
+    }
+
     private MirrorChatCreatedResponse restoreCreatedChat(long userId, long userMessageId) {
         MirrorGeneration generation = findReplayGeneration(userId, userMessageId);
         MirrorChatMeta meta = chatRepository
