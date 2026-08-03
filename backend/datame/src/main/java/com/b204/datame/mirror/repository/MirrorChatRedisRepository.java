@@ -168,11 +168,11 @@ public class MirrorChatRedisRepository {
     private final StringRedisTemplate redisTemplate;
 
     public long nextChatId() {
-        return nextId(MirrorRedisKeys.CHAT_ID_SEQUENCE, "chat");
+        return nextId(MirrorRedisKeys.CHAT_ID_SEQUENCE, "채팅");
     }
 
     public long nextMessageId() {
-        return nextId(MirrorRedisKeys.MESSAGE_ID_SEQUENCE, "message");
+        return nextId(MirrorRedisKeys.MESSAGE_ID_SEQUENCE, "메시지");
     }
 
     /** 저장소 테스트와 마이그레이션용 내부 명령이며 API 명령은 생성 작업 저장소를 사용한다. */
@@ -197,7 +197,7 @@ public class MirrorChatRedisRepository {
                 Long.toString(meta.mirrorChatId())
         );
 
-        requireSuccessfulWrite(result, "create chat");
+        requireSuccessfulWrite(result, "채팅 생성");
     }
 
     /** 내부 명령이며 API에서는 AI 작업 예약까지 원자적으로 처리해야 한다. */
@@ -228,13 +228,11 @@ public class MirrorChatRedisRepository {
         );
 
         if (result == null) {
-            throw new IllegalStateException("Redis returned no result while marking a chat as viewed.");
-        }
-        if (result == -1L) {
-            throw new IllegalArgumentException("The chat does not exist or is not owned by the user.");
-        }
-        if (result == -2L) {
-            throw new IllegalStateException("The chat index is missing or corrupt.");
+            throw new IllegalStateException("Redis에서 채팅 읽음 처리 결과를 반환하지 않았습니다.");
+        } else if (result == -1L) {
+            throw new IllegalArgumentException("채팅이 존재하지 않거나 해당 사용자의 채팅이 아닙니다.");
+        } else if (result == -2L) {
+            throw new IllegalStateException("채팅 인덱스가 없거나 손상되었습니다.");
         }
         return result;
     }
@@ -260,16 +258,13 @@ public class MirrorChatRedisRepository {
         );
 
         if (result == null) {
-            throw new IllegalStateException("Redis returned no result while marking a chat as viewed.");
-        }
-        if (result == -1L) {
-            throw new IllegalArgumentException("The chat does not exist or is not owned by the user.");
-        }
-        if (result == -2L) {
-            throw new IllegalStateException("The chat index is missing or corrupt.");
-        }
-        if (result == -3L) {
-            throw new IllegalArgumentException("readThroughAt must be positive.");
+            throw new IllegalStateException("Redis에서 채팅 읽음 처리 결과를 반환하지 않았습니다.");
+        } else if (result == -1L) {
+            throw new IllegalArgumentException("채팅이 존재하지 않거나 해당 사용자의 채팅이 아닙니다.");
+        } else if (result == -2L) {
+            throw new IllegalStateException("채팅 인덱스가 없거나 손상되었습니다.");
+        } else if (result == -3L) {
+            throw new IllegalArgumentException("readThroughAt은 양수여야 합니다.");
         }
         return result;
     }
@@ -397,7 +392,7 @@ public class MirrorChatRedisRepository {
             int limit
     ) {
         if (limit < 1 || limit > MAX_GENERATION_HISTORY_SIZE) {
-            throw new IllegalArgumentException("history limit must be between 1 and 10.");
+            throw new IllegalArgumentException("대화 이력 조회 개수는 1 이상 10 이하여야 합니다.");
         }
         if (findOwnedBy(mirrorChatId, userId).isEmpty()) {
             return List.of();
@@ -424,7 +419,7 @@ public class MirrorChatRedisRepository {
     private long nextId(String key, String target) {
         Long id = redisTemplate.opsForValue().increment(key);
         if (id == null || id <= 0) {
-            throw new IllegalStateException("Failed to issue a " + target + " ID.");
+            throw new IllegalStateException(target + " ID 발급에 실패했습니다.");
         }
         return id;
     }
@@ -446,18 +441,18 @@ public class MirrorChatRedisRepository {
                 updateLastViewedAt ? "1" : "0"
         );
 
-        requireSuccessfulWrite(result, "append message");
+        requireSuccessfulWrite(result, "메시지 추가");
     }
 
     private void validateFirstMessage(MirrorChatMeta meta, MirrorChatMessage firstMessage) {
         if (meta.mirrorChatId() != firstMessage.mirrorChatId()) {
-            throw new IllegalArgumentException("The chat and first message IDs do not match.");
+            throw new IllegalArgumentException("채팅 ID와 첫 메시지의 채팅 ID가 일치하지 않습니다.");
         }
         requireRole(firstMessage, MirrorMessageRole.USER);
         if (meta.createdAt() != firstMessage.createdAt()
                 || meta.lastViewedAt() != firstMessage.createdAt()) {
             throw new IllegalArgumentException(
-                    "A new chat must use the first message time for createdAt and lastViewedAt."
+                    "새 채팅의 createdAt과 lastViewedAt은 첫 메시지 시각과 같아야 합니다."
             );
         }
 
@@ -468,40 +463,35 @@ public class MirrorChatRedisRepository {
                 firstMessage.createdAt()
         ).title();
         if (!meta.title().equals(expectedTitle)) {
-            throw new IllegalArgumentException("The chat title must be derived from the first message.");
+            throw new IllegalArgumentException("채팅 제목은 첫 메시지를 기준으로 생성해야 합니다.");
         }
     }
 
     private void requireRole(MirrorChatMessage message, MirrorMessageRole expected) {
         if (message.role() != expected) {
-            throw new IllegalArgumentException("Expected message role: " + expected.wireValue());
+            throw new IllegalArgumentException("메시지 역할이 올바르지 않습니다. 예상 역할: " + expected.wireValue());
         }
     }
 
     private void requireSuccessfulWrite(Long result, String operation) {
         if (result == null) {
-            throw new IllegalStateException("Redis returned no result while attempting to " + operation + ".");
-        }
-        if (result == 0L) {
-            throw new IllegalArgumentException("The chat does not exist or is not owned by the user.");
-        }
-        if (result == -1L) {
-            throw new IllegalStateException("The chat already exists.");
-        }
-        if (result == -2L) {
-            throw new IllegalStateException("A Redis chat key has an unexpected data type.");
-        }
-        if (result != 1L) {
-            throw new IllegalStateException("Unexpected Redis result while attempting to " + operation + ".");
+            throw new IllegalStateException("Redis에서 " + operation + " 결과를 반환하지 않았습니다.");
+        } else if (result == 0L) {
+            throw new IllegalArgumentException("채팅이 존재하지 않거나 해당 사용자의 채팅이 아닙니다.");
+        } else if (result == -1L) {
+            throw new IllegalStateException("이미 존재하는 채팅입니다.");
+        } else if (result == -2L) {
+            throw new IllegalStateException("Redis 채팅 키의 자료형이 올바르지 않습니다.");
+        } else if (result != 1L) {
+            throw new IllegalStateException("Redis에서 " + operation + " 중 예상하지 못한 결과를 반환했습니다.");
         }
     }
 
     private void validatePage(long offset, int limit, int maxLimit) {
         if (offset < 0 || offset > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("offset must be between 0 and Integer.MAX_VALUE.");
-        }
-        if (limit <= 0 || limit > maxLimit) {
-            throw new IllegalArgumentException("limit must be between 1 and " + maxLimit + ".");
+            throw new IllegalArgumentException("offset은 0 이상 Integer.MAX_VALUE 이하여야 합니다.");
+        } else if (limit <= 0 || limit > maxLimit) {
+            throw new IllegalArgumentException("limit은 1 이상 " + maxLimit + " 이하여야 합니다.");
         }
     }
 
@@ -532,7 +522,7 @@ public class MirrorChatRedisRepository {
     private String requiredString(Map<Object, Object> values, String field) {
         Object value = values.get(field);
         if (value == null || value.toString().isBlank()) {
-            throw new IllegalStateException("A required Redis chat field is missing or invalid: " + field);
+            throw new IllegalStateException("필수 Redis 채팅 필드가 없거나 올바르지 않습니다: " + field);
         }
         return value.toString();
     }
@@ -541,7 +531,7 @@ public class MirrorChatRedisRepository {
         try {
             return Long.parseLong(value);
         } catch (NumberFormatException exception) {
-            throw new IllegalStateException("Failed to parse a numeric Redis field: " + field, exception);
+            throw new IllegalStateException("Redis 숫자 필드를 변환할 수 없습니다: " + field, exception);
         }
     }
 
