@@ -114,8 +114,9 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserSearchResponseDto> searchUsers(Long userId, String keyword) {
-        if(keyword.isBlank() || keyword.isEmpty()) return null;
+        if(keyword == null || keyword.isBlank() || keyword.isEmpty()) return List.of();
 
+        keyword = keyword.strip();
         return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCaseOrderByNicknameAsc(keyword, keyword)
                 .stream()
                 .filter(userEntity -> !userEntity.getUserId().equals(userId))
