@@ -1,9 +1,10 @@
 {
+  "userMessageId": 9001,
   "chatId": 501,
   "userId": 77,
   "question": "나는 왜 이 사람한테만 말이 길어질까?",
   "profile": {
-    "aiSummary": "공감 폭주 골든 리트리버형",
+    "conversationType": "공감 폭주 골든 리트리버형",
     "scores": {
       "stableRelationship": 68,
       "preferenceEnergy": 55,
@@ -12,12 +13,16 @@
       "participationRate": 64,
       "expression": 45
     },
-    "styleSamples": ["ㅇㅋ 그럼 그때 보자", "아니 근데 그건 좀"],
     "wordHabits": ["ㄹㅇ", "아니근데"]
   },
   "history": [
-    { "role": "user", "content": "요즘 좀 지치네" },
-    { "role": "ai", "content": "무슨 일 있었어?" }
-  ],
-  "retrieval": { "topK": 5 }
+    {
+      "role": "user",
+      "content": "요즘 좀 지치네"
+    },
+    {
+      "role": "ai",
+      "content": "무슨 일 있었어?"
+    }
+  ]
 }
