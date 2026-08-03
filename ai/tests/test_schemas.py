@@ -88,7 +88,7 @@ def test_failed_아니면_오류_필드_금지() -> None:
 
 PROFILE = {
     "conversationType": "공감으로 분위기를 여는 사람",
-    "conversationStyleSummary": "상대의 말을 먼저 받아주고 질문으로 대화를 이어갑니다.",
+    "conversationTypeIntro": "상대의 말을 먼저 받아주고 질문으로 대화를 이어갑니다.",
     "preferenceEnergy": 55,
     "reaction": 80,
     "replySpeed": 40,
@@ -104,7 +104,7 @@ PROFILE = {
         {"reaction": 101},  # 상한 초과
         {"reaction": -1},  # 하한 미만
         {"conversationType": "가" * 31},  # maxLength 초과
-        {"conversationStyleSummary": "가" * 101},  # maxLength 초과
+        {"conversationTypeIntro": "가" * 101},
     ],
 )
 def test_profile_제약_위반_거부(override: dict) -> None:

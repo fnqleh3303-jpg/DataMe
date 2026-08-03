@@ -72,7 +72,7 @@ class AnalysisProfile(StrictModel):
     """성향 5축은 중립값 50을 허용하지 않는다."""
 
     conversation_type: str = Field(max_length=30)
-    conversation_style_summary: str = Field(max_length=100)
+    conversation_type_intro: str = Field(max_length=100)
     preference_energy: NonNeutralScore
     reaction: NonNeutralScore
     reply_speed: NonNeutralScore

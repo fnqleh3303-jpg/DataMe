@@ -33,7 +33,7 @@ OBSERVATION = {
 }
 ANALYSIS = {
     "conversationType": "아니 근데로 시작하는 팩트 폭격기",
-    "conversationStyleSummary": "직설적으로 말하지만 상대 말을 놓치지 않아요.",
+    "conversationTypeIntro": "직설적으로 말하지만 상대 말을 놓치지 않아요.",
     "preferenceEnergy": 75,
     "reaction": 60,
     "expression": 70,
@@ -278,7 +278,7 @@ def test_계약_제약을_만족한다() -> None:
     analysis = ProfileAnalysis.model_validate(ANALYSIS)
 
     assert len(analysis.conversation_type) <= 30
-    assert len(analysis.conversation_style_summary) <= 100
+    assert len(analysis.conversation_type_intro) <= 100
     assert len(analysis.observation) <= 50
     assert analysis.preference_energy != 50
 
@@ -295,7 +295,7 @@ def test_중립값은_거부된다(field: str) -> None:
     "override",
     [
         {"conversationType": "가" * 31},
-        {"conversationStyleSummary": "가" * 101},
+        {"conversationTypeIntro": "가" * 101},
         {"observation": "가" * 51},
         {"reaction": 101},
     ],
