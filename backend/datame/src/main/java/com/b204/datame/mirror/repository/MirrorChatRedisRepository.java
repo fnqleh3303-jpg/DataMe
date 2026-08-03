@@ -136,6 +136,35 @@ public class MirrorChatRedisRepository {
                     Long.class
             );
 
+    /*
+     * 상세 응답에 실제로 포함한 마지막 메시지 시각까지만 읽음 처리한다.
+     * 조회 직후 새 AI 메시지가 도착해 ZSET 점수가 더 커져도 그 메시지를 미리 읽음 처리하지 않는다.
+     */
+    private static final DefaultRedisScript<Long> MARK_VIEWED_THROUGH_SCRIPT =
+            new DefaultRedisScript<>(
+                    """
+                    if redis.call('TYPE', KEYS[1]).ok ~= 'hash'
+                        or redis.call('HGET', KEYS[1], 'userId') ~= ARGV[1] then
+                        return -1
+                    end
+
+                    local lastMessageAt = tonumber(redis.call('ZSCORE', KEYS[2], ARGV[2]) or '')
+                    local requestedViewedAt = tonumber(ARGV[3])
+                    if not lastMessageAt then
+                        return -2
+                    end
+                    if not requestedViewedAt or requestedViewedAt <= 0 then
+                        return -3
+                    end
+
+                    local previousViewedAt = tonumber(redis.call('HGET', KEYS[1], 'lastViewedAt') or '0')
+                    local viewedAt = math.max(previousViewedAt, math.min(requestedViewedAt, lastMessageAt))
+                    redis.call('HSET', KEYS[1], 'lastViewedAt', viewedAt)
+                    return viewedAt
+                    """,
+                    Long.class
+            );
+
     private final StringRedisTemplate redisTemplate;
 
     public long nextChatId() {
@@ -206,6 +235,41 @@ public class MirrorChatRedisRepository {
         }
         if (result == -2L) {
             throw new IllegalStateException("The chat index is missing or corrupt.");
+        }
+        return result;
+    }
+
+    /**
+     * 상세 응답에 포함된 {@code readThroughAt}까지만 읽음 시각을 전진시킨다.
+     * 오래된 페이지를 다시 읽더라도 기존 lastViewedAt은 뒤로 이동하지 않는다.
+     */
+    public long markViewedThrough(long mirrorChatId, long userId, long readThroughAt) {
+        if (readThroughAt <= 0) {
+            throw new IllegalArgumentException("readThroughAt은 양수여야 합니다.");
+        }
+
+        Long result = redisTemplate.execute(
+                MARK_VIEWED_THROUGH_SCRIPT,
+                List.of(
+                        MirrorRedisKeys.chatMeta(mirrorChatId),
+                        MirrorRedisKeys.userChats(userId)
+                ),
+                Long.toString(userId),
+                Long.toString(mirrorChatId),
+                Long.toString(readThroughAt)
+        );
+
+        if (result == null) {
+            throw new IllegalStateException("Redis returned no result while marking a chat as viewed.");
+        }
+        if (result == -1L) {
+            throw new IllegalArgumentException("The chat does not exist or is not owned by the user.");
+        }
+        if (result == -2L) {
+            throw new IllegalStateException("The chat index is missing or corrupt.");
+        }
+        if (result == -3L) {
+            throw new IllegalArgumentException("readThroughAt must be positive.");
         }
         return result;
     }
@@ -284,6 +348,40 @@ public class MirrorChatRedisRepository {
         return records.stream()
                 .map(record -> toMessage(mirrorChatId, record.getValue()))
                 .toList();
+    }
+
+    /**
+     * 상세 화면에 보여줄 메시지를 최신 항목 기준으로 페이지 조회한다.
+     * Redis는 최신순으로 읽고, 응답은 화면 표시 순서인 과거부터 현재 순서로 되돌린다.
+     */
+    public List<MirrorChatMessage> findRecentMessagePage(
+            long mirrorChatId,
+            long userId,
+            long offset,
+            int limit
+    ) {
+        validatePage(offset, limit, MAX_MESSAGE_PAGE_SIZE);
+        if (findOwnedBy(mirrorChatId, userId).isEmpty()) {
+            return List.of();
+        }
+
+        List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream()
+                .reverseRange(
+                        MirrorRedisKeys.chatMessages(mirrorChatId),
+                        Range.unbounded(),
+                        Limit.limit().offset(Math.toIntExact(offset)).count(limit)
+                );
+
+        if (records == null || records.isEmpty()) {
+            return List.of();
+        }
+
+        List<MirrorChatMessage> messages = new ArrayList<>(records.size());
+        for (MapRecord<String, Object, Object> record : records) {
+            messages.add(toMessage(mirrorChatId, record.getValue()));
+        }
+        Collections.reverse(messages);
+        return List.copyOf(messages);
     }
 
     /**
