@@ -6,6 +6,6 @@ import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 @Getter
-public class UserExepction extends RuntimeException {
+public class UserException extends RuntimeException {
     private final UserErrorCode errorCode;
 }

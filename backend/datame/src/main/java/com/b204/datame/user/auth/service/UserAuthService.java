@@ -2,8 +2,9 @@ package com.b204.datame.user.auth.service;
 
 import com.b204.datame._util.config.EmailVerificationProperties;
 import com.b204.datame._util.crypto.UserDataKeyGenerator;
+import com.b204.datame.settings.domain.SettingsEntity;
 import com.b204.datame.user.Exception.UserErrorCode;
-import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.Exception.UserException;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.auth.dto.req.CodeRequestDto;
 import com.b204.datame.user.auth.dto.req.EmailRequestDto;
@@ -70,14 +71,17 @@ public class UserAuthService {
                 .wrappedAesKey(wrappedAesKey)
                 .role(UserRoleType.USER)
                 .build();
+
+        user.setSettings(createDefaultSettings());
         userRepository.save(user);
+
     }
 
     @Transactional
     public void sendEmailVerificationCode(EmailRequestDto emailRequestDto) {
         String email = emailRequestDto.getEmail();
         if (userRepository.existsByEmail(email)) {
-            throw new UserExepction(UserErrorCode.DUPLICATE_EMAIL_ADDRESS);
+            throw new UserException(UserErrorCode.DUPLICATE_EMAIL_ADDRESS);
         }
 
         String code = generateVerificationCode();
@@ -93,7 +97,7 @@ public class UserAuthService {
             log.warn("이메일 발송 실패.");
             log.warn(exception.getMessage());
             verificationCodeStore.delete(email);
-            throw new UserExepction(UserErrorCode.FAILED_SEND_EMAIL);
+            throw new UserException(UserErrorCode.FAILED_SEND_EMAIL);
         }
     }
 
@@ -103,11 +107,11 @@ public class UserAuthService {
         String code = codeRequestDto.getCode();
 
         String savedCode = verificationCodeStore.find(email).orElseThrow(
-                () -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL)
+                () -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL)
         );
 
         if (!savedCode.equals(code)) {
-            throw new UserExepction(UserErrorCode.EMAIL_CODE_MISMATCH);
+            throw new UserException(UserErrorCode.EMAIL_CODE_MISMATCH);
         }
 
         verificationCodeStore.delete(email);
@@ -117,7 +121,7 @@ public class UserAuthService {
     public void nicknameValidation(NicknameRequestDto nicknameRequestDto) {
         String nickname = nicknameRequestDto.getNickname();
         if(userRepository.existsByNickname(nickname))
-            throw new UserExepction(UserErrorCode.DUPLICATE_NICKNAME);
+            throw new UserException(UserErrorCode.DUPLICATE_NICKNAME);
     }
 
     @Transactional
@@ -125,7 +129,7 @@ public class UserAuthService {
         String email = emailRequestDto.getEmail();
         UserEntity user = userRepository.findByEmail(email)
                 .filter(foundUser -> foundUser.getLoginType() == UserLoginType.LOCAL)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
 
         String temporaryPassword = generateTemporaryPassword();
         user.setPassword(passwordEncoder.encode(temporaryPassword));
@@ -133,18 +137,18 @@ public class UserAuthService {
         try {
             emailSender.sendTemporaryPassword(email, temporaryPassword);
         } catch (MailException exception) {
-            throw new UserExepction(UserErrorCode.FAILED_SEND_EMAIL);
+            throw new UserException(UserErrorCode.FAILED_SEND_EMAIL);
         }
     }
 
     @Transactional
     public void changePassword(Long userId, PasswordChangeRequestDto requestDto) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
 
         if (user.getPassword() == null
                 || !passwordEncoder.matches(requestDto.getCurrentPassword(), user.getPassword())) {
-            throw new UserExepction(UserErrorCode.PASSWORD_MISMATCH);
+            throw new UserException(UserErrorCode.PASSWORD_MISMATCH);
         }
 
         user.setPassword(passwordEncoder.encode(requestDto.getNewPassword()));
@@ -160,23 +164,23 @@ public class UserAuthService {
             UserPrincipal principal = (UserPrincipal) authentication.getPrincipal();
             return authTokenService.issue(principal);
         } catch (AuthenticationException exception) {
-            throw new UserExepction(UserErrorCode.INVALID_LOGIN_CREDENTIALS);
+            throw new UserException(UserErrorCode.INVALID_LOGIN_CREDENTIALS);
         }
     }
 
     @Transactional
     public AuthTokenResult refresh(String refreshToken) {
         if (refreshToken == null || refreshToken.isBlank()) {
-            throw new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN);
+            throw new UserException(UserErrorCode.INVALID_REFRESH_TOKEN);
         }
 
         Long userId = refreshTokenService.findUserId(refreshToken)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN));
+                .orElseThrow(() -> new UserException(UserErrorCode.INVALID_REFRESH_TOKEN));
 
         refreshTokenService.delete(refreshToken);
 
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.INVALID_REFRESH_TOKEN));
+                .orElseThrow(() -> new UserException(UserErrorCode.INVALID_REFRESH_TOKEN));
 
         return authTokenService.issue(UserPrincipal.from(user));
     }
@@ -207,5 +211,14 @@ public class UserAuthService {
             password.append(TEMPORARY_PASSWORD_CHARACTERS.charAt(index));
         }
         return password.toString();
+    }
+
+    private SettingsEntity createDefaultSettings() {
+        return SettingsEntity.builder()
+                .allAlertPermission(true)
+                .analysisAlert(true)
+                .chatAlert(true)
+                .profileVisitAlert(true)
+                .build();
     }
 }
