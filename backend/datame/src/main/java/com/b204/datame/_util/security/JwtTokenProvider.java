@@ -20,7 +20,7 @@ public class JwtTokenProvider {
 
     private static final JwsHeader JWT_HEADER =
             JwsHeader.with(MacAlgorithm.HS256)
-                    .type("AT+JWT")
+                    .type("JWT")
                     .build();
 
     private String encodeWithHeader(JwtClaimsSet claims) {

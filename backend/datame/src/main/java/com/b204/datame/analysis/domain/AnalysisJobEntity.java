@@ -1,5 +1,6 @@
 package com.b204.datame.analysis.domain;
 
+import com.b204.datame.user.domain.UserEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +22,8 @@ import java.time.LocalDateTime;
 public class AnalysisJobEntity {
 
     // 키 발급 시점에는 소유자만 확정된다. 암호문과 관계는 제출 시점에 채운다.
-    public AnalysisJobEntity(Long userId) {
-        this.userId = userId;
+    public AnalysisJobEntity(UserEntity user) {
+        this.user = user;
         this.status = JobStatus.CREATED;
     }
 
@@ -31,8 +32,17 @@ public class AnalysisJobEntity {
     @Column(name = "job_id")
     private Long id;
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private UserEntity user;
+
+    public Long getUserId() {
+        return user.getUserId();
+    }
+
+    public void setUser(UserEntity user) {
+        this.user = user;
+    }
 
     // AES-GCM 암호문. 평문 10MB 상한을 고려해 MEDIUMBLOB을 쓴다.
     @Column(name = "crypt_text", columnDefinition = "MEDIUMBLOB")

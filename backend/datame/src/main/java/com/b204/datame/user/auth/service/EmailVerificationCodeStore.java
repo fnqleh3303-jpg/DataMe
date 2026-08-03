@@ -13,7 +13,7 @@ import java.util.Optional;
 
 public class EmailVerificationCodeStore {
     private static final String KEY_PREFIX =
-            "email-verification:signup:";
+            "email-verification:";
 
     private final StringRedisTemplate redisTemplate;
 

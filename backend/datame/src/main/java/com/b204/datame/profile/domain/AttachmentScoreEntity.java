@@ -36,6 +36,10 @@ public class AttachmentScoreEntity {
     @JoinColumn(name = "profile_id", nullable = false)
     private ProfileEntity profile;
 
+    public void setProfile(ProfileEntity profile) {
+        this.profile = profile;
+    }
+
     @Column(name = "avoidant_attachment", nullable = false)
     private int avoidantAttachment;
 

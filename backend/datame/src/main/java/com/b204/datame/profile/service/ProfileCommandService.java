@@ -5,10 +5,7 @@ import com.b204.datame.profile.domain.ProfileEntity;
 import com.b204.datame.profile.domain.WordAnalysisEntity;
 import com.b204.datame.profile.domain.WordCountEntity;
 import com.b204.datame.profile.dto.req.ProfileCreateCommand;
-import com.b204.datame.profile.repository.AttachmentScoreRepository;
 import com.b204.datame.profile.repository.ProfileRepository;
-import com.b204.datame.profile.repository.WordAnalysisRepository;
-import com.b204.datame.profile.repository.WordCountRepository;
 import com.b204.datame.relation.repository.RelationTypeRepository;
 import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
@@ -25,9 +22,6 @@ public class ProfileCommandService {
     private static final boolean DEFAULT_PUBLIC = false;
 
     private final ProfileRepository profileRepository;
-    private final AttachmentScoreRepository attachmentScoreRepository;
-    private final WordAnalysisRepository wordAnalysisRepository;
-    private final WordCountRepository wordCountRepository;
     private final UserRepository userRepository;
     private final RelationTypeRepository relationTypeRepository;
     private final StableRelationshipCalculator stableRelationshipCalculator;
@@ -36,13 +30,13 @@ public class ProfileCommandService {
     // 한 트랜잭션으로 묶어야 애착 점수 없는 프로필 같은 반쪽 상태가 남지 않는다.
     @Transactional
     public Long create(ProfileCreateCommand command) {
-        ProfileEntity profile = profileRepository.save(toProfile(command));
+        ProfileEntity profile = toProfile(command);
 
-        attachmentScoreRepository.save(toAttachmentScore(profile, command.attachment()));
-        wordAnalysisRepository.save(toWordAnalysis(profile, command.wordHabit()));
-        saveWords(profile, command.words());
+        profile.setAttachmentScore(toAttachmentScore(profile, command.attachment()));
+        profile.setWordAnalysis(toWordAnalysis(profile, command.wordHabit()));
+        addWords(profile, command.words());
 
-        return profile.getProfileId();
+        return profileRepository.save(profile).getProfileId();
     }
 
     // 이전 프로필은 그대로 둔다. 새 행이 곧 현재 프로필이다.
@@ -98,19 +92,17 @@ public class ProfileCommandService {
     }
 
     // 단어가 하나도 없는 결과도 유효하다. 그때는 INSERT를 하지 않는다.
-    private void saveWords(ProfileEntity profile, List<ProfileCreateCommand.Word> words) {
+    private void addWords(ProfileEntity profile, List<ProfileCreateCommand.Word> words) {
         if (words == null || words.isEmpty()) {
             return;
         }
 
-        wordCountRepository.saveAll(
-                words.stream()
-                        .map(word -> WordCountEntity.builder()
-                                .profile(profile)
-                                .word(word.word())
-                                .count(word.count())
-                                .build())
-                        .toList()
-        );
+        words.stream()
+                .map(word -> WordCountEntity.builder()
+                        .profile(profile)
+                        .word(word.word())
+                        .count(word.count())
+                        .build())
+                .forEach(profile::addWordCount);
     }
 }

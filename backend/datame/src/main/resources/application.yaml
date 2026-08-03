@@ -4,8 +4,8 @@ spring:
   config:
     # 실행 위치가 backend/datame 이든 저장소 루트이든 .env 를 찾도록 두 경로를 모두 둔다
     import:
-      - "optional:file:.env[.properties]"
-      - "optional:file:backend/datame/.env[.properties]"
+      - "optional:file:backend.env[.properties]"
+      - "optional:file:backend/datame/backend.env[.properties]"
   datasource:
     url: jdbc:mysql://localhost:3306/${MYSQL_DATABASE}?useSSL=false&useUnicode=true&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER}
@@ -17,7 +17,7 @@ spring:
       port: ${REDIS_PORT:6379}
   mail:
     host: smtp.naver.com
-    port: 465
+    port: 587
     username: ${MAIL_USERNAME}
     password: ${MAIL_PASSWORD}
 
@@ -106,4 +106,4 @@ cloud:
     stack:
       auto: false                      # CloudFormation 자동 구성 사용 여부
     s3:
-      bucket: example-dev-storage-ap   # 사용할 S3 버킷 이름
+      bucket: ${CLOUD_AWS_S3_BUCKET}   # 사용할 S3 버킷 이름

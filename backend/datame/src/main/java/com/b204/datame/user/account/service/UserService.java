@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.Locale;
 
 @Service
@@ -58,13 +59,15 @@ public class UserService {
                 throw new UserExepction(UserErrorCode.DUPLICATE_NICKNAME);
             }
             userEntity.setNickname(newNickname);
+            userEntity.setUpdatedAt(LocalDateTime.now());
         }
+
+        UserImageEntity previousImage = userEntity.getUserImageEntity();
+        String previousFileKey = previousImage != null ? previousImage.getFileKey() : null;
 
         if (image != null && !image.isEmpty()) {
             validateFileImageExtension(image);
 
-            UserImageEntity previousImage = userEntity.getUserImageEntity();
-            String previousFileKey = previousImage != null ? previousImage.getFileKey() : null;
             FileUploadResult result = storageService.upload(image, "profile-img/");
 
             registerStorageCleanup(result.getFileKey(), previousFileKey);
@@ -76,10 +79,30 @@ public class UserService {
                     .fileSize(result.getFileSize())
                     .build();
             userEntity.setUserImageEntity(newImage);
-
+            userEntity.setUpdatedAt(LocalDateTime.now());
+        }
+        else {
+            if(previousFileKey != null) {
+                registerStorageCleanup("", previousFileKey);
+                // cascade로 인한 save() 무용
+                userEntity.setUserImageEntity(null);
+                userEntity.setUpdatedAt(LocalDateTime.now());
+            }
         }
     }
 
+    @Transactional
+    public void deleteUser(Long userId) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+
+        UserImageEntity userImage = user.getUserImageEntity();
+        if (userImage != null) {
+            registerStorageCleanup(null, userImage.getFileKey());
+        }
+
+        userRepository.delete(user);
+    }
 
     // 파일 확장자 검사
     private void validateFileImageExtension(MultipartFile file) {

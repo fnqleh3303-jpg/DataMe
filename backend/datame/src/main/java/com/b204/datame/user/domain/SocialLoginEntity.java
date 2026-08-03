@@ -50,6 +50,10 @@ public class SocialLoginEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private UserEntity user;
 
+    public void setUser(UserEntity user) {
+        this.user = user;
+    }
+
     @Enumerated(EnumType.STRING)
     @Column(name = "platform", length = 20, nullable = false)
     private SocialLoginPlatform platform;

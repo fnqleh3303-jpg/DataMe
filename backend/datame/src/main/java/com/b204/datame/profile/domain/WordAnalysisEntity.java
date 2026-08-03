@@ -40,6 +40,10 @@ public class WordAnalysisEntity {
     @JoinColumn(name = "profile_id", nullable = false)
     private ProfileEntity profile;
 
+    public void setProfile(ProfileEntity profile) {
+        this.profile = profile;
+    }
+
     @Column(name = "question_rate", nullable = false)
     private int questionRate;
 

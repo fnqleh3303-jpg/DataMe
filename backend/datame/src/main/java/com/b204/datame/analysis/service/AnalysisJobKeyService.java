@@ -4,6 +4,7 @@ import com.b204.datame.analysis.domain.AnalysisJobEntity;
 import com.b204.datame.analysis.domain.JobStatus;
 import com.b204.datame.analysis.dto.res.AnalysisJobKeyResponse;
 import com.b204.datame.analysis.repository.AnalysisJobRepository;
+import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import java.util.Base64;
 public class AnalysisJobKeyService {
 
     private final AnalysisJobRepository analysisJobRepository;
+    private final UserRepository userRepository;
 
     // RsaPublicKeyConfig가 등록한 빈을 재사용한다. 개인키는 FastAPI에만 있다.
     private final PublicKey dataEncryptionPublicKey;
@@ -25,8 +27,10 @@ public class AnalysisJobKeyService {
     @Transactional
     public AnalysisJobKeyResponse issueKey(Long userId) {
         AnalysisJobEntity job = analysisJobRepository
-                .findFirstByUserIdAndStatusOrderByIdDesc(userId, JobStatus.CREATED)
-                .orElseGet(() -> analysisJobRepository.save(new AnalysisJobEntity(userId)));
+                .findFirstByUserUserIdAndStatusOrderByIdDesc(userId, JobStatus.CREATED)
+                .orElseGet(() -> analysisJobRepository.save(
+                        new AnalysisJobEntity(userRepository.getReferenceById(userId))
+                ));
 
         return AnalysisJobKeyResponse.from(job, encodePublicKey());
     }

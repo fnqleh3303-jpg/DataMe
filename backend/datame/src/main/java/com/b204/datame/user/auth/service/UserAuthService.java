@@ -18,6 +18,7 @@ import com.b204.datame.user.domain.UserRoleType;
 import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -31,6 +32,7 @@ import java.security.SecureRandom;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class UserAuthService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final String TEMPORARY_PASSWORD_CHARACTERS =
@@ -88,6 +90,8 @@ public class UserAuthService {
                     emailVerificationProperties.expires().toMinutes()
             );
         } catch (MailException exception) {
+            log.warn("이메일 발송 실패.");
+            log.warn(exception.getMessage());
             verificationCodeStore.delete(email);
             throw new UserExepction(UserErrorCode.FAILED_SEND_EMAIL);
         }
@@ -99,7 +103,7 @@ public class UserAuthService {
         String code = codeRequestDto.getCode();
 
         String savedCode = verificationCodeStore.find(email).orElseThrow(
-                () -> new UserExepction(UserErrorCode.EMAIL_CODE_MISMATCH)
+                () -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL)
         );
 
         if (!savedCode.equals(code)) {

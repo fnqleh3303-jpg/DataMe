@@ -2,6 +2,7 @@ package com.b204.datame.profile.domain;
 
 import com.b204.datame.relation.domain.RelationEntity;
 import com.b204.datame.user.domain.UserEntity;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -11,6 +12,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -19,6 +22,8 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(
@@ -76,6 +81,15 @@ public class ProfileEntity {
     @Column(name = "public", nullable = false)
     private boolean isPublic;
 
+    @OneToOne(mappedBy = "profile", cascade = CascadeType.ALL, orphanRemoval = true)
+    private AttachmentScoreEntity attachmentScore;
+
+    @OneToOne(mappedBy = "profile", cascade = CascadeType.ALL, orphanRemoval = true)
+    private WordAnalysisEntity wordAnalysis;
+
+    @OneToMany(mappedBy = "profile", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<WordCountEntity> wordCounts = new ArrayList<>();
+
     @Builder
     public ProfileEntity(
             UserEntity user,
@@ -101,5 +115,24 @@ public class ProfileEntity {
         this.participationRate = participationRate;
         this.expression = expression;
         this.isPublic = isPublic;
+    }
+
+    public void setAttachmentScore(AttachmentScoreEntity attachmentScore) {
+        this.attachmentScore = attachmentScore;
+        attachmentScore.setProfile(this);
+    }
+
+    public void setWordAnalysis(WordAnalysisEntity wordAnalysis) {
+        this.wordAnalysis = wordAnalysis;
+        wordAnalysis.setProfile(this);
+    }
+
+    public void addWordCount(WordCountEntity wordCount) {
+        wordCounts.add(wordCount);
+        wordCount.setProfile(this);
+    }
+
+    public void setUser(UserEntity user) {
+        this.user = user;
     }
 }
