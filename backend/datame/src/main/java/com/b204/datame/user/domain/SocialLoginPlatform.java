@@ -1,7 +1,7 @@
 package com.b204.datame.user.domain;
 
 import com.b204.datame.user.Exception.UserErrorCode;
-import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.Exception.UserException;
 
 import java.util.Arrays;
 
@@ -14,6 +14,6 @@ public enum SocialLoginPlatform {
         return Arrays.stream(values())
                 .filter(platform -> platform.name().equalsIgnoreCase(provider))
                 .findFirst()
-                .orElseThrow(() -> new UserExepction(UserErrorCode.UNSUPPORTED_OAUTH_PROVIDER));
+                .orElseThrow(() -> new UserException(UserErrorCode.UNSUPPORTED_OAUTH_PROVIDER));
     }
 }

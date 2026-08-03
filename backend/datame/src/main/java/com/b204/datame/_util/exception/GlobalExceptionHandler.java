@@ -5,7 +5,7 @@ import com.b204.datame._util.storage.Exception.StorageException;
 import com.b204.datame.mirror.exception.MirrorException;
 import com.b204.datame.profile.exception.ProfileException;
 import com.b204.datame.analysis.exception.AnalysisException;
-import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.Exception.UserException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -47,8 +47,8 @@ public class GlobalExceptionHandler {
     }
 
     // 유저 예외 처리
-    @ExceptionHandler(UserExepction.class)
-    public ResponseEntity<ApiResponse<Void>> handleValidation(UserExepction e) {
+    @ExceptionHandler(UserException.class)
+    public ResponseEntity<ApiResponse<Void>> handleValidation(UserException e) {
         log.warn("유저에서 예외 발생: {}", e.getErrorCode().getMessage());
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())

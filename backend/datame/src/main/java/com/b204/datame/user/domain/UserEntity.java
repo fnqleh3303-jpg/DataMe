@@ -3,6 +3,7 @@ package com.b204.datame.user.domain;
 import com.b204.datame.analysis.domain.AnalysisJobEntity;
 import com.b204.datame.notification.domain.NotificationEntity;
 import com.b204.datame.profile.domain.ProfileEntity;
+import com.b204.datame.settings.domain.SettingsEntity;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
@@ -105,6 +106,14 @@ public class UserEntity {
     )
     private List<NotificationEntity> notifications = new ArrayList<>();
 
+    @OneToOne(
+            mappedBy = "user",
+            fetch = FetchType.LAZY,
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private SettingsEntity settings;
+
     public void addProfile(ProfileEntity profile) {
         profiles.add(profile);
         profile.setUser(this);
@@ -123,6 +132,11 @@ public class UserEntity {
     public void addNotification(NotificationEntity notification) {
         notifications.add(notification);
         notification.setUser(this);
+    }
+
+    public void setSettings(SettingsEntity settings) {
+        this.settings = settings;
+        settings.setUser(this);
     }
 
     public void setPassword(String encodedPassword) {

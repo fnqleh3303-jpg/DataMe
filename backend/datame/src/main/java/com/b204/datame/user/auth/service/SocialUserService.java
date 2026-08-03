@@ -1,6 +1,7 @@
 package com.b204.datame.user.auth.service;
 
 import com.b204.datame._util.crypto.UserDataKeyGenerator;
+import com.b204.datame.settings.domain.SettingsEntity;
 import com.b204.datame.user.auth.oauth.SocialOAuth2UserInfo;
 import com.b204.datame.user.domain.SocialLoginEntity;
 import com.b204.datame.user.domain.SocialLoginPlatform;
@@ -48,6 +49,13 @@ public class SocialUserService {
                 .wrappedAesKey(userDataKeyGenerator.generateWrappedAesKey())
                 .role(UserRoleType.USER)
                 .build();
+
+        user.setSettings(SettingsEntity.builder()
+                .allAlertPermission(true)
+                .analysisAlert(true)
+                .chatAlert(true)
+                .profileVisitAlert(true)
+                .build());
 
         user.addSocialLogin(SocialLoginEntity.builder()
                 .user(user)

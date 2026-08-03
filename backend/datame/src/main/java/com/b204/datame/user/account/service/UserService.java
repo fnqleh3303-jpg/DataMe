@@ -6,7 +6,7 @@ import com.b204.datame._util.storage.dto.FileUploadResult;
 import com.b204.datame._util.storage.service.StorageFileService;
 import com.b204.datame._util.storage.service.StorageService;
 import com.b204.datame.user.Exception.UserErrorCode;
-import com.b204.datame.user.Exception.UserExepction;
+import com.b204.datame.user.Exception.UserException;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
 import com.b204.datame.user.domain.UserEntity;
@@ -36,7 +36,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
 
         UserImageEntity userImageEntity = userEntity.getUserImageEntity();
         return UserInfoResponseDto.builder()
@@ -49,14 +49,14 @@ public class UserService {
     @Transactional
     public void updateUser(Long userId, NicknameRequestDto request, MultipartFile image) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
 
         String newNickname = request != null ? request.getNickname() : null;
         // 닉네임을 먼저 확인
         if (StringUtils.hasText(newNickname)
                 && !newNickname.equals(userEntity.getNickname())) {
             if (userRepository.existsByNickname(newNickname)) {
-                throw new UserExepction(UserErrorCode.DUPLICATE_NICKNAME);
+                throw new UserException(UserErrorCode.DUPLICATE_NICKNAME);
             }
             userEntity.setNickname(newNickname);
             userEntity.setUpdatedAt(LocalDateTime.now());
@@ -94,7 +94,7 @@ public class UserService {
     @Transactional
     public void deleteUser(Long userId) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExepction(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
 
         UserImageEntity userImage = user.getUserImageEntity();
         if (userImage != null) {
