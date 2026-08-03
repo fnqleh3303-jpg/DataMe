@@ -58,8 +58,9 @@ class OpenAIProvider(LLMProvider):
                 raise AIServiceError("OPENAI_API_KEY 가 설정되지 않았습니다")
             client = AsyncOpenAI(
                 api_key=settings.openai_api_key.get_secret_value(),
+                base_url=settings.openai_base_url,
                 timeout=settings.request_timeout_seconds,
-                max_retries=0,  # 재시도는 _call_with_retry 가 담당한다
+                max_retries=0,
             )
 
         self._client = client

@@ -22,7 +22,11 @@ logger = logging.getLogger(__name__)
 
 @lru_cache
 def _provider() -> LLMProvider:
-    """provider 싱글턴. 요청마다 클라이언트를 새로 만들지 않는다."""
+    """provider 싱글턴. 요청마다 클라이언트를 새로 만들지 않는다.
+
+    채팅은 OpenAI 를 쓴다. Gemini 는 GMS 경유 시 스트림 첫 조각이 유실되어
+    응답 첫머리가 잘려 보인다. 분석은 비스트리밍이라 Gemini 를 쓴다.
+    """
     return OpenAIProvider()
 
 

@@ -42,6 +42,7 @@ class OpenAIEmbedder(Embedder):
                 raise AIServiceError("OPENAI_API_KEY 가 설정되지 않았습니다")
             client = AsyncOpenAI(
                 api_key=settings.openai_api_key.get_secret_value(),
+                base_url=settings.openai_base_url,
                 timeout=settings.request_timeout_seconds,
                 max_retries=0,
             )

@@ -24,7 +24,7 @@ from app.core.exceptions import AIServiceError, ChatParseError
 from app.infra.callback_client import send_result, send_status, try_send_status
 from app.infra.mysql_client import AnalyzeJob, fetch_analyze_job
 from app.providers.base import LLMProvider
-from app.providers.openai_provider import OpenAIProvider
+from app.providers.gemini_provider import GeminiProvider
 from app.schemas.analysis import (
     AnalysisProfile,
     AnalysisQueueMessage,
@@ -168,7 +168,7 @@ async def run(
         progress = _PROGRESS_ANALYZING
 
         profile, attachment, observation, ai_analysis, facts = await analyze_with_llm(
-            conversation, statistics, provider=provider or OpenAIProvider()
+            conversation, statistics, provider=provider or GeminiProvider()
         )
 
         chunks = build_style_chunks(conversation) + build_knowledge_chunks(

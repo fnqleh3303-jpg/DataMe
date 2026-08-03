@@ -291,21 +291,42 @@ def test_중립값은_거부된다(field: str) -> None:
         ProfileAnalysis.model_validate({**ANALYSIS, field: 50})
 
 
-@pytest.mark.parametrize(
-    "override",
-    [
-        {"conversationType": "가" * 31},
-        {"conversationTypeIntro": "가" * 101},
-        {"observation": "가" * 51},
-        {"reaction": 101},
-    ],
-)
-def test_제약_위반은_거부된다(override: dict[str, Any]) -> None:
+def test_점수_제약_위반은_거부된다() -> None:
+    """점수는 절삭할 수 없으므로 모델에서 거부한다."""
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        ProfileAnalysis.model_validate({**ANALYSIS, **override})
+        ProfileAnalysis.model_validate({**ANALYSIS, "reaction": 101})
 
+
+@pytest.mark.parametrize(
+    ("field", "limit"),
+    [
+        ("conversationType", 30),
+        ("conversationTypeIntro", 100),
+        ("observation", 50),
+        ("aiAnalysis", 50),
+    ],
+)
+def test_길이_초과는_절삭된다(field: str, limit: int) -> None:
+    """모델이 지시한 글자 수를 넘겨도 분석 전체를 실패시키지 않는다."""
+    analysis = ProfileAnalysis.model_validate({**ANALYSIS, field: "가" * (limit + 50)})
+    statistics = ChatStatistics(
+        reply_speed=95,
+        participation_rate=63,
+        question_rate=31,
+        empathy_day_avg=3,
+        lmao_rate=22,
+        lol_rate=7,
+        word_count=(),
+    )
+
+    profile, _, observation, ai_analysis = to_contract(analysis, statistics)
+
+    assert len(profile.conversation_type) <= 30
+    assert len(profile.conversation_type_intro) <= 100
+    assert len(observation) <= 50
+    assert len(ai_analysis) <= 50
 # --- 지식 문장 ---
 
 
