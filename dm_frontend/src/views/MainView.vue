@@ -22,6 +22,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import ChatUploadSection from '@/components/upload/ChatUploadSection.vue'
+import { readChatFiles, requestAnalysis } from '@/api/analysis'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import { useToastStore } from '@/stores/toast'
@@ -62,14 +63,34 @@ function goAnalyze() {
   scrollToId('analyze')
 }
 
-function startAnalysis() {
+async function startAnalysis(payload) {
   if (!auth.isLoggedIn) {
     // 로그인 후 다시 이 화면으로 돌아올 수 있게 어디서 왔는지 남긴다
     router.push({ path: '/login', query: { redirect: '/#analyze' } })
     return
   }
 
-  // TODO: 실제 업로드 / 분석 요청 연결 (지금은 진행률을 흉내내는 타이머)
+  if (!payload?.files?.length) {
+    toast.show('분석할 대화 파일을 먼저 올려주세요.')
+    return
+  }
+
+  if (!payload.relationId) {
+    toast.show('상대와의 관계를 선택해 주세요.')
+    return
+  }
+
+  try {
+    // 대화 원문은 브라우저에서 암호화한 뒤 보낸다. 평문은 서버로 나가지 않는다.
+    const text = await readChatFiles(payload.files)
+    await requestAnalysis({ text, relationId: payload.relationId })
+  } catch (error) {
+    toast.show(`분석 요청에 실패했어요. ${error.message}`)
+    return
+  }
+
+  // TODO: jobId 로 GET /analysis-jobs/{jobId} 를 폴링해 실제 진행률로 바꾼다
+  //       (지금은 진행률을 흉내내는 타이머)
   notifications.startAnalysis()
 
   toast.show('대화 분석이 진행중이에요. 끝나면 알림으로 알려드려요.', { spinner: true })
