@@ -49,14 +49,13 @@ public class SocialUserService {
                 .role(UserRoleType.USER)
                 .build();
 
-        UserEntity savedUser = userRepository.save(user);
-        socialLoginRepository.save(SocialLoginEntity.builder()
-                .user(savedUser)
+        user.addSocialLogin(SocialLoginEntity.builder()
+                .user(user)
                 .platform(platform)
                 .platformId(userInfo.platformId())
                 .build());
 
-        return savedUser;
+        return userRepository.save(user);
     }
 
 }

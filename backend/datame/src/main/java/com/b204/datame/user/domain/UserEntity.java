@@ -1,5 +1,8 @@
 package com.b204.datame.user.domain;
 
+import com.b204.datame.analysis.domain.AnalysisJobEntity;
+import com.b204.datame.notification.domain.NotificationEntity;
+import com.b204.datame.profile.domain.ProfileEntity;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
@@ -8,6 +11,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "user")
@@ -64,15 +69,61 @@ public class UserEntity {
     @Column(name = "updated_at", updatable = true)
     private LocalDateTime updatedAt;
 
-    @Column(name="deleted_at")
-    private LocalDateTime deletedAt;
-
     @Column(name="aes_key", nullable = false, length=512)
     private byte[] wrappedAesKey;
 
     @Enumerated(EnumType.STRING)
     @Column(name="role", length=20, nullable = false)
     private UserRoleType role;
+
+    // CASCADE를 위한 Field
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<ProfileEntity> profiles = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<SocialLoginEntity> socialLogins = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<AnalysisJobEntity> analysisJobs = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<NotificationEntity> notifications = new ArrayList<>();
+
+    public void addProfile(ProfileEntity profile) {
+        profiles.add(profile);
+        profile.setUser(this);
+    }
+
+    public void addSocialLogin(SocialLoginEntity socialLogin) {
+        socialLogins.add(socialLogin);
+        socialLogin.setUser(this);
+    }
+
+    public void addAnalysisJob(AnalysisJobEntity analysisJob) {
+        analysisJobs.add(analysisJob);
+        analysisJob.setUser(this);
+    }
+
+    public void addNotification(NotificationEntity notification) {
+        notifications.add(notification);
+        notification.setUser(this);
+    }
 
     public void setPassword(String encodedPassword) {
         this.password = encodedPassword;
@@ -83,5 +134,9 @@ public class UserEntity {
 
     public void setUserImageEntity(UserImageEntity userImageEntity) {
         this.userImageEntity = userImageEntity;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

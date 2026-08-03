@@ -18,7 +18,7 @@ public class AnalysisJobQueryService {
     // 소유권 검증까지 한 쿼리로 끝내 남의 작업과 없는 작업을 모두 404로 통일한다.
     public AnalysisJobStatusResponse findStatus(Long jobId, Long userId) {
         AnalysisJobEntity job = analysisJobRepository
-                .findByIdAndUserId(jobId, userId)
+                .findByIdAndUserUserId(jobId, userId)
                 .orElseThrow(() -> new AnalysisException(AnalysisErrorCode.JOB_NOT_FOUND));
 
         return AnalysisJobStatusResponse.from(job);

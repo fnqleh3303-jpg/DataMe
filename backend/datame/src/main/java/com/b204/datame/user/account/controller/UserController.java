@@ -33,7 +33,7 @@ public class UserController {
     )
     public ResponseEntity<ApiResponse<Void>> updateMyInfo(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
-            @Valid @RequestPart(value = "profile", required = false) NicknameRequestDto requestDto,
+            @Valid @RequestPart(value = "user", required = false) NicknameRequestDto requestDto,
             @RequestPart(value = "image", required = false) MultipartFile image
     ) {
         userService.updateUser(
@@ -44,6 +44,16 @@ public class UserController {
 
         return ResponseEntity.ok(
                 ApiResponse.success("사용자 정보가 수정되었습니다.")
+        );
+    }
+
+     @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> deleteMe(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        userService.deleteUser(principal.getUserId());
+        return ResponseEntity.ok(
+                ApiResponse.success("회원 탈퇴에 성공했습니다.")
         );
     }
 

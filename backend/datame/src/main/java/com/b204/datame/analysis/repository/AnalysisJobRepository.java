@@ -14,10 +14,10 @@ import java.util.Optional;
 public interface AnalysisJobRepository extends JpaRepository<AnalysisJobEntity, Long> {
 
     // 키 발급 시 재사용할 미사용 작업 조회. 여러 건이면 가장 최근 것을 쓴다.
-    Optional<AnalysisJobEntity> findFirstByUserIdAndStatusOrderByIdDesc(Long userId, JobStatus status);
+    Optional<AnalysisJobEntity> findFirstByUserUserIdAndStatusOrderByIdDesc(Long userId, JobStatus status);
 
     // 소유권까지 한 번에 검증한다. 남의 작업이면 조회 결과가 없어 404로 처리된다.
-    Optional<AnalysisJobEntity> findByIdAndUserId(Long id, Long userId);
+    Optional<AnalysisJobEntity> findByIdAndUserUserId(Long id, Long userId);
 
     // 타임아웃 배치가 멈춘 작업을 찾는다.
     // created_at이 아니라 updated_at 기준이라 진행 중인 작업은 걸리지 않는다.

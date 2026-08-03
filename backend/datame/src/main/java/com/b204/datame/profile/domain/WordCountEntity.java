@@ -45,6 +45,10 @@ public class WordCountEntity {
     @JoinColumn(name = "profile_id", nullable = false)
     private ProfileEntity profile;
 
+    public void setProfile(ProfileEntity profile) {
+        this.profile = profile;
+    }
+
     @Column(name = "word", length = 30, nullable = false)
     private String word;
 

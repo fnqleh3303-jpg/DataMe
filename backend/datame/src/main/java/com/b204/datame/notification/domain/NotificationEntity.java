@@ -1,5 +1,6 @@
 package com.b204.datame.notification.domain;
 
+import com.b204.datame.user.domain.UserEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -25,8 +26,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class NotificationEntity {
 
-    public NotificationEntity(Long userId, NotificationType type, String title, String content, String link) {
-        this.userId = userId;
+    public NotificationEntity(UserEntity user, NotificationType type, String title, String content, String link) {
+        this.user = user;
         this.type = type;
         this.title = title;
         this.content = content;
@@ -39,8 +40,17 @@ public class NotificationEntity {
     @Column(name = "notification_id")
     private Long id;
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private UserEntity user;
+
+    public Long getUserId() {
+        return user.getUserId();
+    }
+
+    public void setUser(UserEntity user) {
+        this.user = user;
+    }
 
     // 값이 늘 때마다 ALTER TABLE을 하지 않도록 native enum 대신 VARCHAR로 만든다.
     @Enumerated(EnumType.STRING)

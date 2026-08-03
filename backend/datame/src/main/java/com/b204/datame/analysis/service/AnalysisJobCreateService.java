@@ -60,7 +60,7 @@ public class AnalysisJobCreateService {
     // 소유권과 상태, 암호화 데이터를 검증한 뒤 작업에 채운다.
     private AnalysisJobEntity savePayload(Long userId, AnalysisJobCreateRequest request) {
         AnalysisJobEntity job = analysisJobRepository
-                .findByIdAndUserId(request.getJobId(), userId)
+                .findByIdAndUserUserId(request.getJobId(), userId)
                 .orElseThrow(() -> new AnalysisException(AnalysisErrorCode.JOB_NOT_FOUND));
 
         if (job.getStatus() != JobStatus.CREATED) {
