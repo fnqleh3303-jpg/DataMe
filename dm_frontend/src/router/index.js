@@ -6,6 +6,7 @@
 
 import { createRouter, createWebHistory } from 'vue-router'
 import MainView from '@/views/MainView.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,24 +27,27 @@ const router = createRouter({
       path: '/',
       name: 'main',
       component: MainView,
-      meta: { layout: 'landing' },
+      meta: { layout: 'landing', public: true },
     },
     {
       path: '/login',
       name: 'login',
       // lazy-load: 이 페이지는 실제로 방문할 때만 불러온다 (초기 로딩 가벼워짐)
       component: () => import('@/views/LoginView.vue'),
+      meta: { public: true },
     },
     {
       path: '/register',
       name: 'register',
       component: () => import('@/views/RegisterView.vue'),
+      meta: { public: true },
     },
     {
       path: '/find-password',
       name: 'find-password',
       // 비밀번호 찾기 (로그인 화면의 링크)
       component: () => import('@/views/FindPasswordView.vue'),
+      meta: { public: true },
     },
     {
       /*
@@ -179,11 +183,29 @@ const router = createRouter({
       path: '/about',
       name: 'about',
       component: () => import('@/views/AboutView.vue'),
+      meta: { public: true },
     },
   ],
 })
 
-// 예) 로그인 안 한 사용자 막기 같은 건 여기서 처리한다:
-// router.beforeEach((to, from) => { ... })
+/*
+  로그인 검사 — meta.public 이 아닌 모든 화면은 로그인이 필요하다.
+
+  "공개 화면에 표시를 다는" 방식으로 뒀다. 반대로 했다면(보호할 화면에만 표시)
+  새 화면을 추가하면서 표시를 깜빡했을 때 아무나 들어올 수 있게 된다.
+  이 방식이면 깜빡해도 로그인 화면으로 막히므로 안전한 쪽으로 틀린다.
+
+  isLoggedIn 은 localStorage 표시라 새로고침 직후에도 바로 읽을 수 있다.
+  (쿠키로 토큰을 되살리는 restore() 는 뒤에서 돌고, 실패하면 로그아웃된다)
+*/
+router.beforeEach((to) => {
+  if (to.meta.public) return true
+
+  const auth = useAuthStore()
+  if (auth.isLoggedIn) return true
+
+  // 로그인 후 원래 가려던 곳으로 돌려보낸다
+  return { path: '/login', query: { redirect: to.fullPath } }
+})
 
 export default router
