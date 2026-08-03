@@ -46,19 +46,24 @@ class SegmentObservation(StrictModel):
     facts: list[str] = Field(default_factory=list)
     
 class ProfileAnalysis(StrictModel):
-    """종합 판단 결과. 계약의 profile·attachmentType·서술 필드에 대응한다."""
+    """종합 판단 결과.
 
-    ai_analysis: str = Field(max_length=50)
-    facts: list[str] = Field(default_factory=list)
-    conversation_type: str = Field(max_length=30)
-    conversation_type_intro: str = Field(max_length=100)
+    문자열 길이는 제약하지 않는다. 모델이 지시한 글자 수를 넘기는 경우가
+    있는데, 계약 위반으로 분석 전체를 실패시키는 것보다 to_contract 에서
+    절삭하는 편이 낫다. 계약 검증은 AnalysisProfile 이 담당한다.
+    """
+
+    conversation_type: str
+    conversation_type_intro: str
     preference_energy: NonNeutralScore
     reaction: NonNeutralScore
     expression: NonNeutralScore
     avoidant_attachment: Score
     anxious_attachment: Score
     secure_attachment: Score
-    observation: str = Field(max_length=50)
+    observation: str
+    ai_analysis: str
+    facts: list[str] = Field(default_factory=list)
 
 
 def split_segments(conversation: Conversation) -> list[list[Message]]:
@@ -201,8 +206,10 @@ _REDUCE_INSTRUCTIONS: Final = """\
   - 근거 없이 동물이나 사물에 빗대지 않는다. 비유를 쓸 거면
     대화에서 드러난 특징과 연결되어야 한다
 - conversationTypeIntro: 대화 방식 설명. 100자 이내, "~해요" 체    
-- observation: 통계에서 드러난 특징 한 줄. 50자 이내
-- aiAnalysis: 그 특징이 의미하는 바 한 줄. 50자 이내
+- observation: 통계에서 드러난 특징. 한 문장, 50자 이내 (공백 포함)
+- aiAnalysis: 그 특징이 의미하는 바. 한 문장, 50자 이내 (공백 포함)
+  예: "말하게 만드는 쪽에 가깝습니다" (15자)
+  길이를 반드시 지킨다. 넘칠 것 같으면 문장을 줄인다.
 - facts: 구간별로 수집된 지식 문장을 중복 없이 정리한 목록
   - 구간에서 수집된 문장을 최대한 보존한다. 판단이 애매하면 남긴다
   - 같은 사실을 다르게 표현한 문장들만 하나로 합친다
@@ -304,6 +311,12 @@ def _clean_facts(analysis: ProfileAnalysis) -> list[str]:
 
     return cleaned
 
+def _truncate(text: str, limit: int) -> str:
+    """길이 제약을 초과하면 잘라낸다."""
+    stripped = text.strip()
+    return stripped if len(stripped) <= limit else stripped[: limit - 1] + "…"
+
+
 def to_contract(
     analysis: ProfileAnalysis, statistics: ChatStatistics
 ) -> tuple[AnalysisProfile, AttachmentType, str, str]:
@@ -313,8 +326,8 @@ def to_contract(
     시각 연산과 비율 계산을 신뢰성 있게 수행하지 못하기 때문이다.
     """
     profile = AnalysisProfile(
-        conversation_type=analysis.conversation_type,
-        conversation_type_intro=analysis.conversation_type_intro,
+        conversation_type=_truncate(analysis.conversation_type, 30),
+        conversation_type_intro=_truncate(analysis.conversation_type_intro, 100),
         preference_energy=analysis.preference_energy,
         reaction=analysis.reaction,
         reply_speed=statistics.reply_speed,
@@ -327,4 +340,9 @@ def to_contract(
         secure_attachment=analysis.secure_attachment,
     )
 
-    return profile, attachment, analysis.observation, analysis.ai_analysis
+    return (
+        profile,
+        attachment,
+        _truncate(analysis.observation, 50),
+        _truncate(analysis.ai_analysis, 50),
+    )
