@@ -20,6 +20,7 @@ public record MirrorGenerationQueueMessage(
 ) {
 
     private static final int MAX_HISTORY_SIZE = 10;
+    private static final int MAX_QUESTION_LENGTH = 2_000;
 
     public MirrorGenerationQueueMessage {
         requirePositive(userMessageId, "userMessageId");
@@ -27,6 +28,9 @@ public record MirrorGenerationQueueMessage(
         requirePositive(userId, "userId");
         if (question == null || question.isBlank()) {
             throw new IllegalArgumentException("question is required.");
+        }
+        if (question.codePointCount(0, question.length()) > MAX_QUESTION_LENGTH) {
+            throw new IllegalArgumentException("question cannot exceed 2000 characters.");
         }
         Objects.requireNonNull(profile, "profile is required.");
         if (history == null || history.size() > MAX_HISTORY_SIZE) {
