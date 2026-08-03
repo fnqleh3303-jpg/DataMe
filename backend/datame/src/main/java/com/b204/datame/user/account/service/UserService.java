@@ -114,7 +114,7 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserSearchResponseDto> searchUsers(Long userId, String keyword) {
-        return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCase(keyword)
+        return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCase(keyword, keyword)
                 .stream()
                 .filter(userEntity -> !userEntity.getUserId().equals(userId))
                 .map((userEntity) -> UserSearchResponseDto.builder()

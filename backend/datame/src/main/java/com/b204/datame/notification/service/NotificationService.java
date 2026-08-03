@@ -24,7 +24,7 @@ public class NotificationService {
     public List<NotificationResponseDto> getAllUserNotification(Long userId) {
         if(!userRepository.existsById(userId))
             throw new UserException(UserErrorCode.NOT_EXISTS_EMAIL);
-        return notificationRepository.findByUser_UserIdOOrderByCreatedAtDesc(userId)
+        return notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(userId)
                 .stream().map(NotificationResponseDto::from)
                 .toList();
     }
