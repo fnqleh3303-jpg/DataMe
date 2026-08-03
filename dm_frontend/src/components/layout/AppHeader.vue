@@ -98,21 +98,27 @@ async function onLogout() {
     <RouterLink to="/" class="logo">DataMe</RouterLink>
 
     <div class="menu">
-      <!-- 채팅 업로드로 가는 유일한 입구 (메인 화면의 분석 구역) -->
-      <button type="button" class="nav-item nav-btn" @click="goCreateProfile">
-        내 프로필 만들기
-      </button>
+      <!--
+        로그인 전에는 검색과 로그인만 남긴다.
+        (v-if 라 DOM 에서 아예 빠진다 — 숨기기만 하면 키보드로 눌러버릴 수 있다)
+      -->
+      <template v-if="auth.isLoggedIn">
+        <!-- 채팅 업로드로 가는 유일한 입구 (메인 화면의 분석 구역) -->
+        <button type="button" class="nav-item nav-btn" @click="goCreateProfile">
+          내 프로필 만들기
+        </button>
 
-      <template v-for="item in navItems" :key="item.label">
-        <RouterLink
-          v-if="item.to"
-          :to="item.to"
-          class="nav-item"
-          :class="{ primary: isActive(item) }"
-        >
-          {{ item.label }}
-        </RouterLink>
-        <span v-else class="nav-item">{{ item.label }}</span>
+        <template v-for="item in navItems" :key="item.label">
+          <RouterLink
+            v-if="item.to"
+            :to="item.to"
+            class="nav-item"
+            :class="{ primary: isActive(item) }"
+          >
+            {{ item.label }}
+          </RouterLink>
+          <span v-else class="nav-item">{{ item.label }}</span>
+        </template>
       </template>
 
       <button
@@ -125,21 +131,24 @@ async function onLogout() {
         <img :src="iconSearch" alt="" width="24" height="24" />
       </button>
 
-      <button type="button" class="icon-btn" aria-label="알림" @click.stop="toggleNotifications">
-        <img :src="iconBell" alt="" width="24" height="24" />
-      </button>
+      <!-- 알림·설정은 내 계정에 딸린 기능이라 로그인 후에만 둔다 -->
+      <template v-if="auth.isLoggedIn">
+        <button type="button" class="icon-btn" aria-label="알림" @click.stop="toggleNotifications">
+          <img :src="iconBell" alt="" width="24" height="24" />
+        </button>
 
-      <NotificationDropdown
-        v-if="notifOpen"
-        :style="{ top: notifPos.top + 'px', left: notifPos.left + 'px' }"
-        @close="notifOpen = false"
-      />
+        <NotificationDropdown
+          v-if="notifOpen"
+          :style="{ top: notifPos.top + 'px', left: notifPos.left + 'px' }"
+          @close="notifOpen = false"
+        />
 
-      <button type="button" class="icon-btn" aria-label="설정" @click="settingsOpen = true">
-        <img :src="iconSetting" alt="" width="24" height="24" />
-      </button>
+        <button type="button" class="icon-btn" aria-label="설정" @click="settingsOpen = true">
+          <img :src="iconSetting" alt="" width="24" height="24" />
+        </button>
 
-      <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
+        <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
+      </template>
 
       <!-- 로그인 전에는 로그인, 로그인 후에는 로그아웃 -->
       <RouterLink v-if="!auth.isLoggedIn" to="/login" class="login-link">로그인</RouterLink>

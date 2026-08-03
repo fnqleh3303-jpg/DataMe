@@ -10,14 +10,17 @@
   ⚠️ 시안 값이 1.3672배로 확대돼 있어 ÷1.3672 한 값으로 옮겼다.
      (Inner 1400 → 1024, 본문 1334.375 → 976 — 4-3 화면과 같은 격자)
 
-  ⚠️ 관계별 데이터는 아직 더미다. 백엔드가 붙으면 relationData 만 API 응답으로
-     교체하면 된다. (9번 공유 설정 화면과 같은 값을 쓴다)
+  관계별 데이터는 profile-controller 에서 받아온다. 탭을 누를 때 그 관계의
+  spectrum / word-habits / comparison 을 한 번 받아 캐시한다.
+  분석 전이라 서버가 404 를 주면 더미 대신 안내 문구를 보여준다.
 
   관계를 바꾸면 육각형 점수 · 관계인 나 막대 · AI 한마디 · 단어 사용 횟수가 함께 바뀐다.
   육각형은 SVG 라 CSS 로 보간되지 않으므로 점수를 직접 굴려 부드럽게 잇는다 (5-2 와 같은 방식).
 -->
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { fetchRelations } from '@/api/analysis'
+import { fetchProfileBundle } from '@/api/profile'
 import ProfileIdentityCard from '@/components/profile/ProfileIdentityCard.vue'
 import RelationTabs from '@/components/profile/RelationTabs.vue'
 import SpectrumCard from '@/components/review/SpectrumCard.vue'
@@ -28,14 +31,23 @@ import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
 import { subjectParticle } from '@/utils/korean'
 
-const tabs = [
-  { key: 'all', label: '종합' },
-  { key: 'friend', label: '친구' },
-  { key: 'lover', label: '연인' },
-  { key: 'family', label: '가족' },
-  { key: 'coworker', label: '동료' },
-  { key: 'etc', label: '기타' },
-]
+/*
+  탭은 서버(GET /relation)가 주는 관계 목록으로 만든다.
+  응답의 relationType 은 friend / romantic 같은 영문 코드라
+  화면에서 쓰던 key 와 우리말 라벨로 옮긴다.
+  (key 는 아래 "내가 공개한 대화" 필터가 계속 쓰므로 기존 이름을 유지한다)
+*/
+const RELATION_VIEW = {
+  overall: { key: 'all', label: '종합' },
+  friend: { key: 'friend', label: '친구' },
+  romantic: { key: 'lover', label: '연인' },
+  family: { key: 'family', label: '가족' },
+  colleague: { key: 'coworker', label: '동료' },
+  other: { key: 'etc', label: '기타' },
+}
+
+// 관계 목록을 받기 전에도 탭 자리가 비지 않도록 종합만 먼저 둔다
+const tabs = ref([{ key: 'all', label: '종합' }])
 
 // 기본값은 종합
 const activeTab = ref('all')
@@ -77,120 +89,120 @@ const relationWords = [
   육각형 6개 축 (순서가 꼭짓점 순서 — 12시부터 시계 방향)
   color 는 관계인 나 막대에 쓰는 --dm-brand-* 토큰 이름.
 */
+// key 는 서버 지표 코드(ConversationStyleMetric)와 같다.
+// 순서와 색은 시안이 정한 것이라 화면에 남겨둔다 (라벨은 서버 값을 우선 쓴다).
 const axes = [
-  { key: 'stability', label: '관계 안정성', color: 'violet' },
-  { key: 'energy', label: '성향 에너지', color: 'mint' },
-  { key: 'empathy', label: '공감 반응', color: 'coral' },
-  { key: 'speed', label: '답장 속도', color: 'violet' },
-  { key: 'participation', label: '대화 참여도', color: 'mint' },
-  { key: 'expression', label: '표현 풍부도', color: 'coral' },
+  { key: 'STABLE_RELATIONSHIP', label: '관계 안정성', color: 'violet' },
+  { key: 'PREFERENCE_ENERGY', label: '성향 에너지', color: 'mint' },
+  { key: 'REACTION', label: '공감 반응', color: 'coral' },
+  { key: 'REPLY_SPEED', label: '답장 속도', color: 'violet' },
+  { key: 'PARTICIPATION_RATE', label: '대화 참여도', color: 'mint' },
+  { key: 'EXPRESSION', label: '표현 풍부도', color: 'coral' },
 ]
 
+const EMPTY_SCORES = Object.fromEntries(axes.map((axis) => [axis.key, 0]))
+
+// spectrum 응답의 metrics 배열을 { 지표코드: 점수 } 로 바꾼다
+function toScores(spectrum) {
+  if (!spectrum) return { ...EMPTY_SCORES }
+  const scores = { ...EMPTY_SCORES }
+  for (const metric of spectrum.metrics ?? []) {
+    if (metric.code in scores) scores[metric.code] = metric.score
+  }
+  return scores
+}
+
 /*
-  ⚠️ 관계별 값은 모두 더미다. 9번 공유 설정 화면과 같은 값을 쓴다.
-     scores  — 육각형 점수 · 관계인 나 막대
-     comment — AI 한마디 (유형 이름 + 설명)
-     counts  — 말습관 단어 7개의 사용 횟수 (relationWords 순서)
+  관계별 데이터는 탭을 누를 때 서버에서 받아 캐시한다.
+  아직 분석이 끝나지 않은 사용자는 서버가 404 를 주므로 hasProfile 이 false 가
+  되고, 화면은 더미 대신 안내 문구를 보여준다.
 */
-const OVERALL = {
+const profiles = ref({})
+const loading = ref(false)
+const loadError = ref('')
+
+// 세 응답(spectrum / word-habits / comparison)을 화면이 쓰기 좋은 형태로 합친다
+function toViewModel(bundle, label) {
+  const { spectrum, wordHabits, comparison } = bundle
+  // 유형 이름·소개는 어느 응답에나 들어 있어 먼저 온 것을 쓴다
+  const summarySource = spectrum ?? comparison
+
+  return {
+    name: label,
+    hasProfile: Boolean(spectrum || wordHabits || comparison),
+    scores: toScores(spectrum),
+    spectrumMetrics: spectrum?.metrics ?? [],
+    metricLabels: Object.fromEntries((spectrum?.metrics ?? []).map((m) => [m.code, m.label])),
+    comment: {
+      title: summarySource?.conversationType ?? '',
+      description: summarySource?.conversationTypeIntro ?? '',
+    },
+    wordCount: wordHabits?.wordCount ?? [],
+    wordAnalysis: wordHabits?.wordAnalysis ?? null,
+    comparison,
+    // "관계인 나" 카드 한 줄 요약 — 종합과 가장 크게 차이 나는 축의 문장을 쓴다
+    summary: pickBiggestInsight(comparison),
+  }
+}
+
+function pickBiggestInsight(comparison) {
+  const metrics = comparison?.metrics ?? []
+  if (!metrics.length) return ''
+
+  const biggest = metrics.reduce((best, metric) =>
+    Math.abs(metric.difference) > Math.abs(best.difference) ? metric : best,
+  )
+  return biggest.insight ?? ''
+}
+
+async function loadTab(key) {
+  if (profiles.value[key]) return
+  const tab = tabs.value.find((item) => item.key === key)
+  if (!tab?.relationId) return
+
+  loading.value = true
+  loadError.value = ''
+  try {
+    // 종합 탭은 비교 대상이 자기 자신이라 comparison 을 부르지 않는다
+    const bundle = await fetchProfileBundle(tab.relationId, { withComparison: key !== 'all' })
+    profiles.value = { ...profiles.value, [key]: toViewModel(bundle, tab.label) }
+  } catch (error) {
+    loadError.value = error?.message ?? '프로필을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  try {
+    const list = await fetchRelations()
+    tabs.value = (list ?? [])
+      .map((item) => ({ ...RELATION_VIEW[item.relationType], relationId: item.relationId }))
+      .filter((tab) => tab.key)
+  } catch (error) {
+    loadError.value = error?.message ?? '관계 목록을 불러오지 못했어요.'
+    return
+  }
+  await loadTab(activeTab.value)
+})
+
+watch(activeTab, (key) => loadTab(key))
+
+// 아직 못 받아왔을 때 쓰는 빈 값 (템플릿이 optional chaining 없이 읽을 수 있게)
+const EMPTY_VIEW = {
   name: '종합',
-  scores: { stability: 72, energy: 64, empathy: 81, speed: 43, participation: 68, expression: 75 },
-  comment: {
-    title: '답장은 진심인 고양이형',
-    description:
-      '먼저 말을 꺼내는 건 조심스럽지만, 대화를 시작하면 상대의 이야기를 오래 들어주는 편이에요.',
-  },
+  hasProfile: false,
+  scores: { ...EMPTY_SCORES },
+  spectrumMetrics: [],
+  metricLabels: {},
+  comment: { title: '', description: '' },
+  wordCount: [],
+  wordAnalysis: null,
+  comparison: null,
+  summary: '',
 }
 
-const relationData = {
-  friend: {
-    name: '친구',
-    summary: '친구 관계에서 농담이 늘어요',
-    scores: {
-      stability: 78,
-      energy: 71,
-      empathy: 84,
-      speed: 58,
-      participation: 74,
-      expression: 80,
-    },
-    comment: {
-      title: '조용한 분위기 메이커',
-      description: '친구와 있을 때는 농담이 늘고 답장도 빨라져요.',
-    },
-    counts: [1240, 986, 754, 621, 543, 305, 280],
-  },
-  lover: {
-    name: '연인',
-    summary: '연인 관계에서 표현이 풍부해져요',
-    scores: {
-      stability: 74,
-      energy: 68,
-      empathy: 88,
-      speed: 66,
-      participation: 71,
-      expression: 90,
-    },
-    comment: {
-      title: '표현이 풍부해지는 사람',
-      description: '연인과의 대화에서는 감정을 그대로 말하는 편이에요.',
-    },
-    counts: [980, 870, 640, 520, 810, 460, 190],
-  },
-  family: {
-    name: '가족',
-    summary: '가족 관계에서는 답장이 느긋해요',
-    scores: {
-      stability: 81,
-      energy: 52,
-      empathy: 70,
-      speed: 31,
-      participation: 55,
-      expression: 58,
-    },
-    comment: {
-      title: '느긋하게 챙기는 사람',
-      description: '답장은 느긋하지만 필요한 이야기는 꼭 짚어요.',
-    },
-    counts: [610, 430, 380, 290, 150, 520, 210],
-  },
-  coworker: {
-    name: '동료',
-    summary: '동료 관계에서는 말이 간결해져요',
-    scores: {
-      stability: 69,
-      energy: 58,
-      empathy: 62,
-      speed: 72,
-      participation: 60,
-      expression: 45,
-    },
-    comment: {
-      title: '말이 간결해지는 사람',
-      description: '일 이야기에서는 결론부터 짧게 말해요.',
-    },
-    counts: [720, 240, 660, 180, 90, 410, 350],
-  },
-  etc: {
-    name: '기타',
-    summary: '관계에 따라 말투가 조금씩 달라요',
-    scores: {
-      stability: 70,
-      energy: 60,
-      empathy: 72,
-      speed: 50,
-      participation: 62,
-      expression: 64,
-    },
-    comment: {
-      title: '상황에 맞추는 사람',
-      description: '관계에 따라 말투가 조금씩 달라져요.',
-    },
-    counts: [840, 610, 500, 470, 330, 260, 220],
-  },
-}
-
-const current = computed(() => relationData[activeTab.value] ?? null)
+const current = computed(() => profiles.value[activeTab.value] ?? EMPTY_VIEW)
 
 /*
   종합으로 돌아갈 때 카드를 바로 지우면 "빈 상자"가 줄어드는 것처럼 보인다.
@@ -200,23 +212,23 @@ const lastRelation = ref('friend')
 watch(activeTab, (key) => {
   if (key !== 'all') lastRelation.value = key
 })
-const slotRelation = computed(() => relationData[lastRelation.value])
+const slotRelation = computed(() => profiles.value[lastRelation.value] ?? EMPTY_VIEW)
 
-const profileMeta = computed(() =>
-  isAll.value
-    ? '전체 대화 12,480개 · 2026.07.20 업데이트'
-    : `${current.value.name} 대화 12,480개 · 2026.07.20 업데이트`,
-)
+// 마지막 분석 시각은 프로필 생성 시각(createdAt)을 쓴다
+const profileMeta = computed(() => {
+  if (!current.value.hasProfile) return '아직 분석 결과가 없어요'
+  return `${isAll.value ? '전체' : current.value.name} 대화 · ${current.value.name} 프로필`
+})
 
-// 지금 보고 있는 관계의 값 (종합이면 OVERALL)
-const shownData = computed(() => (isAll.value ? OVERALL : current.value))
+// 지금 보고 있는 관계의 값
+const shownData = computed(() => current.value)
 
 /*
   관계를 바꿀 때 육각형이 툭 바뀌지 않게 점수를 보간한다.
   (SVG points 는 CSS 로 애니메이션되지 않아 직접 굴린다 — 5-2 와 같은 방식)
 */
 const TWEEN_MS = 650
-const shownScores = ref({ ...OVERALL.scores })
+const shownScores = ref({ ...EMPTY_SCORES })
 let frame = null
 const reduceMotion =
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -245,46 +257,80 @@ watch(
 )
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
+// 라벨은 서버가 준 것을 우선 쓰고, 없으면 시안 라벨을 그대로 둔다
 const metrics = computed(() =>
-  axes.map((axis) => ({ ...axis, score: Math.round(shownScores.value[axis.key]) })),
+  axes.map((axis) => ({
+    ...axis,
+    label: current.value.metricLabels[axis.key] ?? axis.label,
+    score: Math.round(shownScores.value[axis.key] ?? 0),
+  })),
 )
 
 // 가장 높은 축을 요약 문구로 (관계를 바꾸면 함께 바뀐다)
 const spectrumSummary = computed(() => {
+  if (!current.value.hasProfile) return '분석이 끝나면 6개 축 점수가 나타나요'
   const top = metrics.value.reduce((best, m) => (m.score > best.score ? m : best))
   return `${top.label}${subjectParticle(top.label)} ${top.score}점으로 가장 높아요`
+})
+
+// 말습관 한 줄 요약 — 서버가 준 관찰 문장을 쓰고, 없으면 많이 쓴 단어로 만든다
+const wordHabitSummary = computed(() => {
+  const analysis = current.value.wordAnalysis
+  if (analysis?.observation) return analysis.observation
+
+  const top = current.value.wordCount.slice(0, 2).map((item) => `“${item.word}”`)
+  return top.length ? `${top.join('와 ')}를 자주 써요` : '아직 분석된 말습관이 없어요'
 })
 
 /*
   관계인 나 — 왼쪽 연한 막대는 종합 점수, 오른쪽은 그 관계 점수.
   종합으로 돌아가는 동안에도 내용이 남아 있어야 하므로 lastRelation 을 따른다.
 */
-const compareGroups = computed(() =>
-  axes.map((axis) => ({
-    label: axis.label,
-    color: axis.color,
-    all: OVERALL.scores[axis.key],
-    friend: relationData[lastRelation.value].scores[axis.key],
-  })),
-)
+// comparison 응답이 종합 점수와 관계 점수를 함께 주므로 그대로 옮긴다
+const compareGroups = computed(() => {
+  const metricsByCode = Object.fromEntries(
+    (slotRelation.value.comparison?.metrics ?? []).map((metric) => [metric.code, metric]),
+  )
 
-// 말습관 단어 — 관계를 고르면 사용 횟수가 그 관계 값으로 바뀐다
-const habitWords = computed(() => {
-  if (isAll.value) return allWords
-  const counts = relationData[lastRelation.value].counts
-  return relationWords.map((word, index) => ({ ...word, count: counts[index] ?? word.count }))
+  return axes.map((axis) => ({
+    label: metricsByCode[axis.key]?.label ?? axis.label,
+    color: axis.color,
+    all: metricsByCode[axis.key]?.overallScore ?? 0,
+    friend: metricsByCode[axis.key]?.relationScore ?? 0,
+  }))
 })
 
-// 6개 축에 붙는 유형 — 축 이름이라 관계와 무관하게 같다 (시안 231:1265)
-// 설명은 임시 문구 (분석 결과 API 가 붙으면 교체)
-const types = [
-  { label: '안정형', desc: '기복 없이 한결같은 온도로 대화를 이어가는 유형이에요.' },
-  { label: '공주형', desc: '애교와 투정으로 자연스럽게 대화의 중심에 서는 유형이에요.' },
-  { label: '천사형', desc: '상대를 먼저 배려하고 다정하게 위로하는 유형이에요.' },
-  { label: '거북이형', desc: '답장은 느긋해도 한 번을 보내도 진심을 담는 유형이에요.' },
-  { label: '진행자형', desc: '화제를 던지고 흐름을 정리하며 대화를 이끄는 유형이에요.' },
-  { label: '다채형', desc: '상대와 상황에 따라 말투가 다양하게 바뀌는 유형이에요.' },
-]
+/*
+  말습관 단어 — 서버가 준 단어를 시안의 배치 틀(위치·글자 크기)에 순서대로 채운다.
+  종합은 16칸, 관계는 7칸이라 많이 쓴 단어부터 그만큼만 보여준다.
+*/
+const habitWords = computed(() => {
+  const slots = isAll.value ? allWords : relationWords
+  const words = current.value.wordCount
+
+  return slots
+    .map((slot, index) => {
+      const word = words[index]
+      return word ? { ...slot, text: word.word, count: word.count } : null
+    })
+    .filter(Boolean)
+})
+
+/*
+  6개 축에 붙는 유형 — 축마다 서버가 고른 대표 태그(dominantTag)를 보여준다.
+  선택 규칙(가장 높은 점수 / 50점 기준)은 서버가 이미 적용해서 내려준다.
+*/
+const types = computed(() =>
+  axes.map((axis) => {
+    const metric = current.value.spectrumMetrics.find((item) => item.code === axis.key)
+    const dominant = metric?.tags?.find((tag) => tag.code === metric.dominantTag || tag.isDominant)
+
+    return {
+      label: dominant?.label ?? '',
+      desc: dominant?.description ?? '',
+    }
+  }),
+)
 
 /*
   ── 맨 아래: 내가 공개한 대화 ─────────────────
@@ -313,14 +359,24 @@ watch(activeTab, () => {
       <div class="body">
         <!-- 이름 + AI 한마디를 한 박스에 (스펙트럼 카드와 같은 모양, 그라데이션 없음) -->
         <ProfileIdentityCard
-          :label="`${shownData.name} 관계 프로필 · 완성도 68%`"
+          :label="`${shownData.name} 관계 프로필`"
           name="홍길동"
           :meta="profileMeta"
-          :comment-title="shownData.comment.title"
-          :comment-description="shownData.comment.description"
+          :comment-title="shownData.comment.title || '아직 분석 결과가 없어요'"
+          :comment-description="
+            shownData.comment.description ||
+            '대화를 업로드하고 분석이 끝나면 이곳에 나의 대화 성향이 나타나요.'
+          "
         />
 
         <RelationTabs v-model="activeTab" :tabs="tabs" />
+
+        <!-- 분석 전이거나 불러오지 못했을 때 -->
+        <p v-if="loadError" class="notice error">{{ loadError }}</p>
+        <p v-else-if="loading" class="notice">불러오는 중이에요…</p>
+        <p v-else-if="!current.hasProfile" class="notice">
+          이 관계의 분석 결과가 아직 없어요. 메인 화면에서 대화를 업로드하면 분석이 시작돼요.
+        </p>
 
         <!-- 상세로 갈 때 지금 보고 있는 관계를 실어 보낸다 (상세에는 관계 선택이 없다) -->
         <SpectrumCard
@@ -350,7 +406,7 @@ watch(activeTab, () => {
             :words="habitWords"
             :cloud-width="null"
             :cloud-height="isAll ? 220 : 170"
-            summary="“진짜”와 “근데”를 자주 써요"
+            :summary="wordHabitSummary"
             to="/word-habit"
           />
         </div>
@@ -465,5 +521,21 @@ watch(activeTab, () => {
   .body {
     padding-inline: 0;
   }
+}
+
+/* 분석 전 · 로딩 · 오류 안내 */
+.notice {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+}
+
+.notice.error {
+  background: rgba(209, 67, 67, 0.08);
+  color: #d14343;
 }
 </style>
