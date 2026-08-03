@@ -3,10 +3,15 @@
   Figma: 206:743 "1-3. 회원가입 (Relationship Prism)"
 -->
 <script setup>
-import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import * as authApi from '@/api/auth'
+import { useToastStore } from '@/stores/toast'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
+
+const router = useRouter()
+const toast = useToastStore()
 
 const form = ref({
   name: '',
@@ -16,15 +21,116 @@ const form = ref({
   passwordConfirm: '',
 })
 
-// 이메일 인증 완료 여부 (Figma 206:779 VerifyBox — 인증 후에만 보이는 상태)
-const emailVerified = ref(false)
+// ── 닉네임 중복 검사 (POST /auth/nickname-validation)
+// null = 아직 검사 안 함 / true = 사용 가능 / false = 사용 불가
+const nicknameOk = ref(null)
 
-function requestEmailVerification() {
-  // TODO: 백엔드 인증 API 연결 (api/auth.js)
+async function checkNickname() {
+  if (!form.value.nickname) return
+  try {
+    await authApi.validateNickname(form.value.nickname)
+    nicknameOk.value = true
+  } catch (error) {
+    // 서버 연결 실패(status 0)는 중복이 아니라 "검사를 못 한 것"이다
+    if (error.status === 0) {
+      toast.show(error.message)
+      return
+    }
+    nicknameOk.value = false
+  }
 }
 
-function submit() {
-  // TODO: 백엔드 회원가입 API 연결 (api/auth.js)
+// 닉네임을 고치면 검사 결과를 무효로 돌린다
+watch(
+  () => form.value.nickname,
+  () => {
+    nicknameOk.value = null
+  },
+)
+
+// ── 이메일 인증 (Figma 206:779 VerifyBox — 인증 후에만 보이는 상태)
+// codeSent 가 되면 인증번호 입력칸이 나타나고, 확인까지 마치면 emailVerified
+const codeSent = ref(false)
+const code = ref('')
+const emailVerified = ref(false)
+const sendingCode = ref(false)
+
+async function requestEmailVerification() {
+  if (!form.value.email) {
+    toast.show('이메일을 먼저 입력해주세요')
+    return
+  }
+  if (sendingCode.value) return
+  sendingCode.value = true
+  try {
+    await authApi.sendEmailCode(form.value.email)
+    codeSent.value = true
+    toast.show('인증번호를 보냈어요. 메일함을 확인해주세요')
+  } catch (error) {
+    toast.show(error.message)
+  } finally {
+    sendingCode.value = false
+  }
+}
+
+async function confirmEmailVerification() {
+  if (!code.value) {
+    toast.show('인증번호를 입력해주세요')
+    return
+  }
+  try {
+    await authApi.confirmEmailCode(form.value.email, code.value)
+    emailVerified.value = true
+    codeSent.value = false
+  } catch {
+    toast.show('인증번호가 맞지 않아요. 다시 확인해주세요')
+  }
+}
+
+// 이메일을 고치면 인증을 처음부터 다시 해야 한다
+watch(
+  () => form.value.email,
+  () => {
+    emailVerified.value = false
+    codeSent.value = false
+    code.value = ''
+  },
+)
+
+// ── 회원가입 (POST /auth/sign-up)
+const submitting = ref(false)
+
+async function submit() {
+  const { name, nickname, email, password, passwordConfirm } = form.value
+
+  if (!name || !email || !password) {
+    toast.show('이름, 이메일, 비밀번호를 입력해주세요')
+    return
+  }
+  if (!emailVerified.value) {
+    toast.show('이메일 인증을 먼저 완료해주세요')
+    return
+  }
+  if (password !== passwordConfirm) {
+    toast.show('비밀번호가 서로 달라요. 다시 확인해주세요')
+    return
+  }
+  if (nickname && nicknameOk.value === false) {
+    toast.show('이미 사용 중인 닉네임이에요')
+    return
+  }
+
+  if (submitting.value) return
+  submitting.value = true
+  try {
+    await authApi.signUp({ name, nickname, email, password })
+    toast.show('회원가입이 완료됐어요. 로그인해주세요')
+    router.push('/login')
+  } catch (error) {
+    toast.show(error.message)
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -47,7 +153,25 @@ function submit() {
         label="닉네임"
         optional-text="(선택)"
         placeholder="입력하지 않으면 이름으로 설정돼요"
-      />
+        :helper="
+          nicknameOk === true
+            ? '사용할 수 있는 닉네임이에요.'
+            : nicknameOk === false
+              ? '이미 사용 중인 닉네임이에요.'
+              : ''
+        "
+      >
+        <template #suffix>
+          <BaseButton
+            variant="gradient"
+            size="sm"
+            :disabled="!form.nickname"
+            @click="checkNickname"
+          >
+            중복 확인
+          </BaseButton>
+        </template>
+      </FormField>
 
       <FormField
         v-model="form.email"
@@ -58,8 +182,28 @@ function submit() {
         helper="회원가입을 위해 이메일 인증이 필요해요."
       >
         <template #suffix>
-          <BaseButton variant="gradient" size="sm" @click="requestEmailVerification">
-            인증하기
+          <BaseButton
+            variant="gradient"
+            size="sm"
+            :disabled="emailVerified || sendingCode"
+            @click="requestEmailVerification"
+          >
+            {{ emailVerified ? '인증 완료' : codeSent ? '다시 보내기' : '인증하기' }}
+          </BaseButton>
+        </template>
+      </FormField>
+
+      <!-- 인증번호 입력 (메일 발송 후에만 표시) -->
+      <FormField
+        v-if="codeSent"
+        v-model="code"
+        class="field-code"
+        label="인증번호"
+        placeholder="메일로 받은 인증번호를 입력하세요"
+      >
+        <template #suffix>
+          <BaseButton variant="gradient" size="sm" @click="confirmEmailVerification">
+            확인
           </BaseButton>
         </template>
       </FormField>
@@ -87,8 +231,8 @@ function submit() {
         placeholder="비밀번호를 다시 입력하세요"
       />
 
-      <BaseButton class="submit-btn" variant="gradient" block @click="submit">
-        회원가입
+      <BaseButton class="submit-btn" variant="gradient" block :disabled="submitting" @click="submit">
+        {{ submitting ? '가입 중…' : '회원가입' }}
       </BaseButton>
 
       <div class="login-row">
@@ -147,6 +291,11 @@ function submit() {
 /* 206:759 / 766 / 783 / 790 = 19.2px 스페이서 */
 .field-gap {
   margin-top: 19.2px;
+}
+
+/* 인증번호 입력칸 — 이메일 필드 바로 아래 붙는다 */
+.field-code {
+  margin-top: 9.6px;
 }
 
 /* 인증 완료 박스 (hidden 노드라 스타일은 토큰 기준으로 구성) */

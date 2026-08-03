@@ -7,8 +7,14 @@
 -->
 <script setup>
 import { ref } from 'vue'
+import * as authApi from '@/api/auth'
+import { useToastStore } from '@/stores/toast'
 import BaseModal from '@/components/common/BaseModal.vue'
 import BaseToggle from '@/components/common/BaseToggle.vue'
+import FormField from '@/components/common/FormField.vue'
+import BaseButton from '@/components/common/BaseButton.vue'
+
+const toast = useToastStore()
 
 defineProps({
   open: { type: Boolean, default: false },
@@ -35,14 +41,54 @@ const notifSettings = ref([
 // ── 계정과 개인정보 (289:1193 — danger = 회원 탈퇴 빨간 글씨)
 const accountItems = [
   { key: 'edit', label: '개인정보 수정' },
+  { key: 'password', label: '비밀번호 변경' },
   { key: 'privacy', label: '개인정보 처리방침' },
   { key: 'terms', label: '서비스 이용약관' },
   { key: 'withdraw', label: '회원 탈퇴', danger: true },
 ]
 
+// 계정 섹션 안에서 무엇을 보여줄지 — 'list'(목록) | 'password'(비밀번호 변경 폼)
+const accountView = ref('list')
+
 function onAccountItem(item) {
-  // TODO: 각 항목 페이지/모달이 생기면 연결 (개인정보 수정 폼, 약관 문서, 탈퇴 플로우)
-  void item
+  if (item.key === 'password') {
+    accountView.value = 'password'
+    return
+  }
+  // TODO: 나머지 항목 페이지/모달이 생기면 연결 (개인정보 수정 폼, 약관 문서, 탈퇴 플로우)
+}
+
+// ── 비밀번호 변경 (PATCH /auth/password-resets)
+const pwForm = ref({ current: '', next: '', confirm: '' })
+const changing = ref(false)
+
+function resetPwForm() {
+  pwForm.value = { current: '', next: '', confirm: '' }
+  accountView.value = 'list'
+}
+
+async function submitPasswordChange() {
+  const { current, next, confirm } = pwForm.value
+  if (!current || !next) {
+    toast.show('현재 비밀번호와 새 비밀번호를 입력해주세요')
+    return
+  }
+  if (next !== confirm) {
+    toast.show('새 비밀번호가 서로 달라요. 다시 확인해주세요')
+    return
+  }
+  if (changing.value) return
+  changing.value = true
+  try {
+    await authApi.changePassword(current, next)
+    toast.show('비밀번호를 바꿨어요')
+    resetPwForm()
+  } catch (error) {
+    // 대부분 현재 비밀번호가 틀린 경우다
+    toast.show(error.status === 400 || error.status === 401 ? '현재 비밀번호가 맞지 않아요' : error.message)
+  } finally {
+    changing.value = false
+  }
 }
 </script>
 
@@ -88,7 +134,8 @@ function onAccountItem(item) {
         <!-- 계정과 개인정보 (289:1190) -->
         <template v-else>
           <h3 class="content-title">계정과 개인정보</h3>
-          <div class="acc-list">
+
+          <div v-if="accountView === 'list'" class="acc-list">
             <button
               v-for="item in accountItems"
               :key="item.key"
@@ -99,6 +146,39 @@ function onAccountItem(item) {
             >
               {{ item.label }}
             </button>
+          </div>
+
+          <!-- 비밀번호 변경 폼 -->
+          <div v-else class="pw-form">
+            <FormField
+              v-model="pwForm.current"
+              label="현재 비밀번호"
+              type="password"
+              placeholder="지금 쓰는 비밀번호를 입력하세요"
+            />
+            <FormField
+              v-model="pwForm.next"
+              label="새 비밀번호"
+              type="password"
+              placeholder="영문, 숫자, 특수문자 포함 8자 이상"
+            />
+            <FormField
+              v-model="pwForm.confirm"
+              label="새 비밀번호 확인"
+              type="password"
+              placeholder="새 비밀번호를 다시 입력하세요"
+            />
+            <div class="pw-actions">
+              <button type="button" class="pw-back" @click="resetPwForm">돌아가기</button>
+              <BaseButton
+                variant="gradient"
+                :disabled="changing"
+                class="pw-submit"
+                @click="submitPasswordChange"
+              >
+                {{ changing ? '변경 중…' : '변경하기' }}
+              </BaseButton>
+            </div>
           </div>
         </template>
       </section>
@@ -217,6 +297,37 @@ function onAccountItem(item) {
 .acc-item.danger {
   font-weight: 400;
   color: #c2554b;
+}
+
+/* 비밀번호 변경 폼 */
+.pw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+.pw-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 4px;
+}
+.pw-back {
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--dm-text-muted);
+  cursor: pointer;
+}
+.pw-back:hover {
+  color: var(--dm-brand-purple);
+}
+.pw-submit {
+  padding-left: 24px;
+  padding-right: 24px;
 }
 
 @media (max-width: 560px) {

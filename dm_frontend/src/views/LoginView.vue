@@ -7,6 +7,7 @@
 import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
 import BaseCheckbox from '@/components/common/BaseCheckbox.vue'
@@ -14,8 +15,9 @@ import kakaoIcon from '@/assets/icons/kakao.svg'
 import naverIcon from '@/assets/icons/naver.svg'
 import googleIcon from '@/assets/icons/google.svg'
 
+// 백엔드 로그인(POST /auth/login)이 이메일 기준이라 아이디 대신 이메일을 받는다
 const form = ref({
-  userId: '',
+  email: '',
   password: '',
 })
 const autoLogin = ref(false)
@@ -32,18 +34,36 @@ const socials = [
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const toast = useToastStore()
 
-function submit() {
-  // TODO: 백엔드 로그인 API 연결 (api/auth.js)
-  //       지금은 API 가 없어 로그인했다는 표시만 남긴다 (임시)
-  auth.login()
+// 요청이 나가 있는 동안 버튼을 잠근다 (연타로 두 번 로그인되는 것 방지)
+const submitting = ref(false)
 
-  /*
-    분석하려다 로그인 화면으로 넘어온 경우 원래 있던 곳으로 돌려보낸다.
-    (메인 화면이 ?redirect=/#analyze 를 붙여 보낸다)
-  */
-  const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-  router.push(back)
+async function submit() {
+  if (!form.value.email || !form.value.password) {
+    toast.show('이메일과 비밀번호를 입력해주세요')
+    return
+  }
+  if (submitting.value) return
+  submitting.value = true
+
+  try {
+    await auth.login(form.value.email, form.value.password)
+
+    /*
+      분석하려다 로그인 화면으로 넘어온 경우 원래 있던 곳으로 돌려보낸다.
+      (메인 화면이 ?redirect=/#analyze 를 붙여 보낸다)
+    */
+    const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    router.push(back)
+  } catch (error) {
+    // 401 은 자격 문제라 고정 안내문, 그 밖(서버 다운 등)은 서버 메시지를 보여준다
+    toast.show(
+      error.status === 401 ? '이메일 또는 비밀번호를 확인해주세요' : error.message,
+    )
+  } finally {
+    submitting.value = false
+  }
 }
 
 function loginWith(provider) {
@@ -58,10 +78,11 @@ function loginWith(provider) {
       <h1 class="title">로그인</h1>
 
       <FormField
-        v-model="form.userId"
+        v-model="form.email"
         class="field-first"
-        label="아이디"
-        placeholder="아이디를 입력하세요"
+        label="이메일"
+        type="email"
+        placeholder="이메일을 입력하세요"
       />
 
       <FormField
@@ -75,15 +96,14 @@ function loginWith(provider) {
       <!-- 자동 로그인 / 찾기 (206:619) -->
       <div class="opt-row">
         <BaseCheckbox v-model="autoLogin">자동 로그인</BaseCheckbox>
+        <!-- 이메일로 로그인해서 아이디 찾기는 없다 -->
         <div class="find-row">
-          <RouterLink to="/find-id" class="find-link">아이디 찾기</RouterLink>
-          <span class="find-sep">|</span>
           <RouterLink to="/find-password" class="find-link">비밀번호 찾기</RouterLink>
         </div>
       </div>
 
-      <BaseButton class="login-btn" variant="gradient" block @click="submit">
-        로그인
+      <BaseButton class="login-btn" variant="gradient" block :disabled="submitting" @click="submit">
+        {{ submitting ? '로그인 중…' : '로그인' }}
       </BaseButton>
 
       <!-- 또는 (206:633) -->

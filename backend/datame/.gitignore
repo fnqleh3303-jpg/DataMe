@@ -38,6 +38,7 @@ out/
 
 ### Secrets ###
 .env
+backend.env
 
 ### mysql_data ###
 mysql_data
