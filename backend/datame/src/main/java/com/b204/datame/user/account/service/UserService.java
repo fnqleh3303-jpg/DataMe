@@ -114,14 +114,15 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<UserSearchResponseDto> searchUsers(Long userId, String keyword) {
-        return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCase(keyword, keyword)
+        return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCaseOOrderByNicknameAsc(keyword, keyword)
                 .stream()
                 .filter(userEntity -> !userEntity.getUserId().equals(userId))
                 .map((userEntity) -> UserSearchResponseDto.builder()
                         .userId(userEntity.getUserId())
                         .name(userEntity.getName())
                         .nickname(userEntity.getNickname())
-                        .userImageUrl(userEntity.getUserImageEntity().getImagePath())
+                        .userImageUrl(userEntity.getUserImageEntity() != null ?
+                                userEntity.getUserImageEntity().getImagePath() : null)
                         .build()).toList();
     }
 
