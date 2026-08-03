@@ -85,6 +85,12 @@ function toggleNotifications(event) {
 
 // 설정 — 페이지가 아니라 가운데 뜨는 모달로 연다
 const settingsOpen = ref(false)
+
+// 로그아웃 (POST /auth/logout) — 끝나면 랜딩으로 보낸다
+async function onLogout() {
+  await auth.logout()
+  router.push('/')
+}
 </script>
 
 <template>
@@ -135,8 +141,9 @@ const settingsOpen = ref(false)
 
       <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
 
-      <!-- 로그인 전에는 로그인 자리를 함께 보여준다 -->
+      <!-- 로그인 전에는 로그인, 로그인 후에는 로그아웃 -->
       <RouterLink v-if="!auth.isLoggedIn" to="/login" class="login-link">로그인</RouterLink>
+      <button v-else type="button" class="login-link" @click="onLogout">로그아웃</button>
     </div>
 
     <!-- 8-8 · 8-8-a. 사용자 검색 — 뒤 배경을 흐린 채 가운데 뜬다 -->
@@ -199,9 +206,14 @@ const settingsOpen = ref(false)
   cursor: pointer;
 }
 
+/* 로그아웃은 button 이라 기본 모양을 지워 링크와 같게 맞춘다 */
 .login-link {
   margin-left: 4px;
   padding: 8px 14px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--dm-border-violet-45);
   font-size: 14px;

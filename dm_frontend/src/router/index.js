@@ -40,6 +40,12 @@ const router = createRouter({
       component: () => import('@/views/RegisterView.vue'),
     },
     {
+      path: '/find-password',
+      name: 'find-password',
+      // 비밀번호 찾기 (로그인 화면의 링크)
+      component: () => import('@/views/FindPasswordView.vue'),
+    },
+    {
       /*
         채팅 업로드 전용 페이지는 없앴다. 업로드는 메인 화면(/) 의
         대화 분석 구역(#analyze)에서만 한다.
