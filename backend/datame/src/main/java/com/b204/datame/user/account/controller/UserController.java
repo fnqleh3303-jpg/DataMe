@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.parameters.P;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -47,7 +48,7 @@ public class UserController {
         );
     }
 
-     @DeleteMapping("/me")
+    @DeleteMapping("/me")
     public ResponseEntity<ApiResponse<Void>> deleteMe(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal
     ) {
@@ -57,4 +58,13 @@ public class UserController {
         );
     }
 
+    @DeleteMapping("/me/image")
+    public ResponseEntity<ApiResponse<Void>> deleteMeImage(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+        userService.deleteUserImage(principal.getUserId());
+        return ResponseEntity.ok(
+                ApiResponse.success("프로필 이미지 삭제에 성공했습니다.")
+        );
+    }
 }

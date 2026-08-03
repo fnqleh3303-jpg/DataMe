@@ -62,10 +62,11 @@ public class UserService {
             userEntity.setUpdatedAt(LocalDateTime.now());
         }
 
-        UserImageEntity previousImage = userEntity.getUserImageEntity();
-        String previousFileKey = previousImage != null ? previousImage.getFileKey() : null;
 
         if (image != null && !image.isEmpty()) {
+            UserImageEntity previousImage = userEntity.getUserImageEntity();
+            String previousFileKey = previousImage != null ? previousImage.getFileKey() : null;
+
             validateFileImageExtension(image);
 
             FileUploadResult result = storageService.upload(image, "profile-img/");
@@ -81,14 +82,6 @@ public class UserService {
             userEntity.setUserImageEntity(newImage);
             userEntity.setUpdatedAt(LocalDateTime.now());
         }
-        else {
-            if(previousFileKey != null) {
-                registerStorageCleanup("", previousFileKey);
-                // cascade로 인한 save() 무용
-                userEntity.setUserImageEntity(null);
-                userEntity.setUpdatedAt(LocalDateTime.now());
-            }
-        }
     }
 
     @Transactional
@@ -102,6 +95,19 @@ public class UserService {
         }
 
         userRepository.delete(user);
+    }
+
+    @Transactional
+    public void deleteUserImage(Long userId) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+        UserImageEntity userImageEntity = user.getUserImageEntity();
+
+        // 이전 file 안전하게 삭제
+        if(userImageEntity != null){
+            registerStorageCleanup(null, userImageEntity.getFileKey());
+            user.setUserImageEntity(null);
+        }
     }
 
     // 파일 확장자 검사
