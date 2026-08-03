@@ -38,7 +38,7 @@ public class NotificationEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "notification_id")
-    private Long id;
+    private Long notificationId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
@@ -70,13 +70,11 @@ public class NotificationEntity {
     @Column(name = "is_read", nullable = false)
     private boolean isRead;
 
-    @Column(name = "read_at")
-    private LocalDateTime readAt;
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "deleted_at")
-    private LocalDateTime deletedAt;
+    public void markAsRead() {
+        this.isRead = true;
+    }
 }
