@@ -42,6 +42,8 @@ router = APIRouter(prefix="/internal", tags=["mirror"])
 # 요청받은 topK 를 그대로 쓴다
 _STYLE_SEARCH_LIMIT: Final = 3
 _REPRESENTATIVE_LIMIT: Final = 3
+# 지식 검색 개수. BE 가 지정하지 않으므로 AI 가 정한다
+_KNOWLEDGE_SEARCH_LIMIT: Final = 5
 
 # 위험 신호 표현. 프롬프트 지시만으로는 완곡한 표현을 놓치는 경우가 있어
 # 감지 결과를 힌트로 덧붙인다. 오탐이 나도 안내가 한 번 더 붙을 뿐이며
@@ -136,7 +138,7 @@ async def _retrieve(
             user_id=request.user_id,
             embedder=embedder,
             chunk_type=TYPE_KNOWLEDGE,
-            top_k=request.retrieval.top_k,
+            top_k=_KNOWLEDGE_SEARCH_LIMIT,
         )
         style = await search_chunks(
             request.question,
@@ -171,7 +173,7 @@ def _build_user_content(
     scores = profile.scores
 
     lines = [
-        f"[프로필] {profile.ai_summary}",
+        f"[프로필] {profile.conversation_type}",
         (
             "[성향] "
             f"관계 안정 {scores.stable_relationship}, "

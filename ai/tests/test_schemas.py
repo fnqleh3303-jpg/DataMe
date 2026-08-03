@@ -114,11 +114,12 @@ def test_profile_제약_위반_거부(override: dict) -> None:
 
 
 MIRROR_REQUEST = {
-    "chatId": 1,
-    "userId": 2,
+    "userMessageId": 9001,
+    "chatId": 501,
+    "userId": 77,
     "question": "나는 왜 이 사람에게만 말이 길어질까?",
     "profile": {
-        "aiSummary": "질문으로 대화를 여는 사람",
+        "conversationType": "질문으로 대화를 여는 사람",
         "scores": {
             "stableRelationship": 70,
             "preferenceEnergy": 55,
@@ -127,21 +128,19 @@ MIRROR_REQUEST = {
             "participationRate": 65,
             "expression": 50,
         },
-        "styleSamples": ["아니 근데"],
         "wordHabits": ["ㄹㅇ"],
     },
     "history": [{"role": "user", "content": "안녕"}],
-    "retrieval": {"topK": 5},
 }
 
 
 @pytest.mark.parametrize(
     "override",
     [
-        {"retrieval": {"topK": 0}},
-        {"retrieval": {"topK": 21}},
         {"history": [{"role": "user", "content": "x"}] * 11},
         {"question": ""},
+        {"profile": {**MIRROR_REQUEST["profile"], "conversationType": "가" * 31}},
+
     ],
 )
 def test_mirror_request_제약_위반_거부(override: dict) -> None:

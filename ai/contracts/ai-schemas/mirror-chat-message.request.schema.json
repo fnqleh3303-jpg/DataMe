@@ -3,18 +3,19 @@
   "$id": "https://dataMe.internal/contracts/ai-schemas/mirror-chat-message.request.schema.json",
   "title": "MirrorChatMessageRequest",
   "type": "object",
-  "required": ["chatId", "userId", "question", "profile", "history", "retrieval"],
+  "required": ["userMessageId", "chatId", "userId", "question", "profile", "history"],
   "additionalProperties": false,
   "properties": {
+    "userMessageId": { "type": "integer" },
     "chatId": { "type": "integer" },
     "userId": { "type": "integer" },
     "question": { "type": "string", "minLength": 1 },
     "profile": {
       "type": "object",
-      "required": ["aiSummary", "scores", "styleSamples", "wordHabits"],
+      "required": ["conversationType", "scores", "wordHabits"],
       "additionalProperties": false,
       "properties": {
-        "aiSummary": { "type": "string", "maxLength": 30 },
+        "conversationType": { "type": "string", "maxLength": 30 },
         "scores": {
           "type": "object",
           "required": [
@@ -30,10 +31,6 @@
             "participationRate": { "type": "integer", "minimum": 0, "maximum": 100 },
             "expression": { "type": "integer", "minimum": 0, "maximum": 100 }
           }
-        },
-        "styleSamples": {
-          "type": "array",
-          "items": { "type": "string", "maxLength": 14 }
         },
         "wordHabits": {
           "type": "array",
@@ -52,14 +49,6 @@
           "role": { "type": "string", "enum": ["user", "ai"] },
           "content": { "type": "string" }
         }
-      }
-    },
-    "retrieval": {
-      "type": "object",
-      "required": ["topK"],
-      "additionalProperties": false,
-      "properties": {
-        "topK": { "type": "integer", "minimum": 1, "maximum": 20 }
       }
     }
   }

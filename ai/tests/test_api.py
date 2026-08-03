@@ -146,7 +146,7 @@ def test_프로필과_질문이_provider_에_전달된다() -> None:
     user_content = provider.calls[0].user_content
 
     assert payload["question"] in user_content
-    assert payload["profile"]["aiSummary"] in user_content
+    assert payload["profile"]["conversationType"] in user_content
 
 
 # --- 입력 검증 ---
@@ -250,9 +250,8 @@ def test_오류_응답에_질문_원문이_남지_않는다() -> None:
 
 
 def test_검증_실패_응답에_질문_원문이_남지_않는다() -> None:
-    """FastAPI 는 위반된 필드의 값만 보고하므로 다른 필드는 노출되지 않는다."""
     payload = _fixture("valid")
-    payload["retrieval"]["topK"] = 21
+    payload["profile"]["scores"]["reaction"] = 101
 
     with _client(FakeLLMProvider(stream_deltas=["응"])) as client:
         response = client.post(ENDPOINT, json=payload)
@@ -400,9 +399,7 @@ async def test_검색에_user_id_가_전달된다(monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.mark.anyio
-async def test_지식_검색은_요청한_topk_를_쓴다(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_검색_개수는_상수를_쓴다(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.api import mirror
 
     recorder = _SearchRecorder()
@@ -411,11 +408,10 @@ async def test_지식_검색은_요청한_topk_를_쓴다(
         mirror, "fetch_representative_samples", recorder.fetch_representative_samples
     )
 
-    payload = _fixture("valid")
-    request = MirrorChatMessageRequest.model_validate(payload)
+    request = MirrorChatMessageRequest.model_validate(_fixture("valid"))
     await _real_retrieve(request, FakeEmbedder())
-    
-    assert recorder.searches[0]["top_k"] == payload["retrieval"]["topK"]
+
+    assert recorder.searches[0]["top_k"] == mirror._KNOWLEDGE_SEARCH_LIMIT
     assert recorder.searches[1]["top_k"] == mirror._STYLE_SEARCH_LIMIT
 
 
@@ -480,7 +476,7 @@ def test_프로필과_성향이_프롬프트에_들어간다() -> None:
 
     content = mirror._build_user_content(request, mirror.RetrievedContext())
 
-    assert payload["profile"]["aiSummary"] in content
+    assert payload["profile"]["conversationType"] in content
     assert str(payload["profile"]["scores"]["reaction"]) in content
     assert payload["profile"]["wordHabits"][0] in content
 

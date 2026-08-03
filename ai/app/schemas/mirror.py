@@ -34,9 +34,8 @@ class ProfileScores(StrictModel):
 
 
 class MirrorProfile(StrictModel):
-    ai_summary: str = Field(max_length=30)
+    conversation_type: str = Field(max_length=30)
     scores: ProfileScores
-    style_samples: list[str] = Field(default_factory=list)
     word_habits: list[str] = Field(default_factory=list)
 
 
@@ -45,19 +44,15 @@ class HistoryItem(StrictModel):
     content: str
 
 
-class RetrievalOption(StrictModel):
-    top_k: int = Field(ge=1, le=20)
-
-
 class MirrorChatMessageRequest(StrictModel):
     """BE → AI 거울자아 질문 요청."""
 
+    user_message_id: int
     chat_id: int
     user_id: int
     question: str = Field(min_length=1)
     profile: MirrorProfile
     history: list[HistoryItem] = Field(max_length=10)
-    retrieval: RetrievalOption
 
 
 class TokenEvent(StrictModel):
