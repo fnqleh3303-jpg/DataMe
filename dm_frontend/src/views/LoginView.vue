@@ -77,34 +77,38 @@ function loginWith(provider) {
     <div class="column">
       <h1 class="title">로그인</h1>
 
-      <FormField
-        v-model="form.email"
-        class="field-first"
-        label="이메일"
-        type="email"
-        placeholder="이메일을 입력하세요"
-      />
+      <!-- form 으로 감싸서 입력칸에서 Enter 를 치면 바로 로그인된다 -->
+      <form class="login-form" @submit.prevent="submit">
+        <FormField
+          v-model="form.email"
+          class="field-first"
+          label="이메일"
+          type="email"
+          placeholder="이메일을 입력하세요"
+        />
 
-      <FormField
-        v-model="form.password"
-        class="field-gap"
-        label="비밀번호"
-        type="password"
-        placeholder="비밀번호를 입력하세요"
-      />
+        <FormField
+          v-model="form.password"
+          class="field-gap"
+          label="비밀번호"
+          type="password"
+          placeholder="비밀번호를 입력하세요"
+        />
 
-      <!-- 자동 로그인 / 찾기 (206:619) -->
-      <div class="opt-row">
-        <BaseCheckbox v-model="autoLogin">자동 로그인</BaseCheckbox>
-        <!-- 이메일로 로그인해서 아이디 찾기는 없다 -->
-        <div class="find-row">
-          <RouterLink to="/find-password" class="find-link">비밀번호 찾기</RouterLink>
+        <!-- 자동 로그인 / 찾기 (206:619) -->
+        <div class="opt-row">
+          <BaseCheckbox v-model="autoLogin">자동 로그인</BaseCheckbox>
+          <!-- 이메일로 로그인해서 아이디 찾기는 없다 -->
+          <div class="find-row">
+            <RouterLink to="/find-password" class="find-link">비밀번호 찾기</RouterLink>
+          </div>
         </div>
-      </div>
 
-      <BaseButton class="login-btn" variant="gradient" block :disabled="submitting" @click="submit">
-        {{ submitting ? '로그인 중…' : '로그인' }}
-      </BaseButton>
+        <!-- type 을 안 주면 form 안에서는 submit 버튼이 된다 (클릭 = Enter 와 동일) -->
+        <BaseButton class="login-btn" variant="gradient" block :disabled="submitting">
+          {{ submitting ? '로그인 중…' : '로그인' }}
+        </BaseButton>
+      </form>
 
       <!-- 또는 (206:633) -->
       <div class="div-row">
@@ -170,6 +174,11 @@ function loginWith(provider) {
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
   text-align: center;
+}
+
+/* form 은 감싸기용일 뿐 — 컬럼 폭을 그대로 이어받는다 */
+.login-form {
+  width: 100%;
 }
 
 .field-first {

@@ -7,13 +7,19 @@
 -->
 <script setup>
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import * as authApi from '@/api/auth'
+import * as userApi from '@/api/user'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import BaseModal from '@/components/common/BaseModal.vue'
 import BaseToggle from '@/components/common/BaseToggle.vue'
+import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
 
+const router = useRouter()
+const auth = useAuthStore()
 const toast = useToastStore()
 
 defineProps({
@@ -51,11 +57,43 @@ const accountItems = [
 const accountView = ref('list')
 
 function onAccountItem(item) {
+  if (item.key === 'edit') {
+    // 개인정보 수정은 페이지로 — 모달을 닫고 이동한다
+    emit('close')
+    router.push('/settings/profile')
+    return
+  }
   if (item.key === 'password') {
     accountView.value = 'password'
     return
   }
-  // TODO: 나머지 항목 페이지/모달이 생기면 연결 (개인정보 수정 폼, 약관 문서, 탈퇴 플로우)
+  if (item.key === 'withdraw') {
+    withdrawOpen.value = true
+    return
+  }
+  // TODO: 나머지 항목 페이지가 생기면 연결 (개인정보 처리방침, 이용약관)
+}
+
+// ── 회원 탈퇴 (DELETE /user/me) — 되돌릴 수 없어 확인 모달을 한 번 거친다
+const withdrawOpen = ref(false)
+const withdrawing = ref(false)
+
+async function confirmWithdraw() {
+  if (withdrawing.value) return
+  withdrawing.value = true
+  try {
+    await userApi.deleteMe()
+    withdrawOpen.value = false
+    emit('close')
+    // 계정이 사라졌으니 이 브라우저의 로그인 흔적도 정리하고 랜딩으로
+    await auth.logout()
+    toast.show('탈퇴가 완료됐어요. 그동안 이용해주셔서 감사해요')
+    router.push('/')
+  } catch (error) {
+    toast.show(error.message)
+  } finally {
+    withdrawing.value = false
+  }
 }
 
 // ── 비밀번호 변경 (PATCH /auth/password-resets)
@@ -183,6 +221,18 @@ async function submitPasswordChange() {
         </template>
       </section>
     </div>
+
+    <!-- 회원 탈퇴 확인 -->
+    <ConfirmModal
+      :open="withdrawOpen"
+      title="정말 탈퇴하시겠어요?"
+      message="계정과 분석 데이터가 모두 삭제돼요."
+      note="이 작업은 되돌릴 수 없어요."
+      :confirm-label="withdrawing ? '탈퇴 중…' : '탈퇴하기'"
+      danger
+      @confirm="confirmWithdraw"
+      @cancel="withdrawOpen = false"
+    />
   </BaseModal>
 </template>
 
