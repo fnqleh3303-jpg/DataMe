@@ -11,6 +11,7 @@ public enum MirrorErrorCode {
     INVALID_QUESTION(HttpStatus.BAD_REQUEST, "질문 형식이 올바르지 않습니다."),
     INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "Idempotency-Key는 UUID 형식이어야 합니다."),
     INVALID_CHAT_ID(HttpStatus.BAD_REQUEST, "대화 ID는 양수여야 합니다."),
+    INVALID_PAGINATION(HttpStatus.BAD_REQUEST, "페이지 조회 조건이 올바르지 않습니다."),
     CHAT_NOT_FOUND(HttpStatus.NOT_FOUND, "대화를 찾을 수 없습니다."),
     GENERATION_IN_PROGRESS(HttpStatus.CONFLICT, "현재 대화의 AI 답변을 생성하고 있습니다."),
     IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Idempotency-Key가 다른 요청에서 이미 사용되었습니다."),
