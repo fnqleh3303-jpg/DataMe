@@ -54,9 +54,13 @@ services:
       # nginx 가 넘겨주는 X-Forwarded-* 를 신뢰해 절대 URL을 https://도메인/api 로 생성
       # (Swagger UI 가 이 값으로 설정·API 문서를 불러온다)
       SERVER_FORWARD_HEADERS_STRATEGY: framework
-      # 브라우저에서는 /api 프리픽스를 거치므로 쿠키 경로도 /api 기준
-      REFRESH_TOKEN_COOKIE_PATH: /api/auth/token/refresh
+      # 브라우저에서는 /api 프리픽스를 거치므로 쿠키 경로도 /api 기준.
+      # /auth/token/refresh 와 /auth/logout 둘 다 쿠키를 읽으므로 /api/auth 로 둔다.
+      REFRESH_TOKEN_COOKIE_PATH: /api/auth
       REFRESH_TOKEN_SECURE: "true"
+      # 소셜 로그인 후 브라우저가 돌아올 곳. .env 의 localhost 값은 로컬 개발용이다.
+      FRONTEND_OAUTH_SUCCESS_URL: https://i15b204.p.ssafy.io
+      FRONTEND_OAUTH_FAILURE_URL: https://i15b204.p.ssafy.io/login
       TZ: Asia/Seoul
     ports:
       - "127.0.0.1:8080:8080" # 호스트 nginx 만 접근
