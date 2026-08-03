@@ -170,10 +170,7 @@ async def run(
         profile, attachment, observation, ai_analysis, facts = await analyze_with_llm(
             conversation, statistics, provider=provider or GeminiProvider()
         )
-
-        chunks = build_style_chunks(conversation) + build_knowledge_chunks(
-            facts, created_at=conversation.messages[-1].sent_at
-        )
+        chunks = build_style_chunks(conversation) + build_knowledge_chunks(facts)
 
         await replace_chunks(
             chunks,
