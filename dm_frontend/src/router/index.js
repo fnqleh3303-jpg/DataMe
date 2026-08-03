@@ -141,6 +141,13 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      path: '/settings/profile',
+      name: 'profile-edit',
+      // 개인정보 수정 (설정 모달의 "개인정보 수정")
+      component: () => import('@/views/ProfileEditView.vue'),
+      meta: { layout: 'app' },
+    },
+    {
       path: '/share',
       name: 'share-settings',
       // 내 프로필 공유 설정 (프로필 헤더의 "공유")

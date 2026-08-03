@@ -72,12 +72,18 @@ async function request(path, options = {}, retried = false) {
   const url = `${env.apiBaseUrl}${path}`
   const { headers, ...rest } = options
 
+  /*
+    FormData(파일 업로드)면 Content-Type 을 직접 정하지 않는다.
+    브라우저가 multipart 경계(boundary)까지 포함해 알아서 붙여야 하기 때문.
+  */
+  const isFormData = rest.body instanceof FormData
+
   let response
   try {
     response = await fetch(url, {
       credentials: 'include', // 리프레시 토큰 쿠키를 실어 보낸다
       headers: {
-        'Content-Type': 'application/json',
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...headers,
       },
@@ -119,5 +125,7 @@ export const api = {
     request(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) }),
   put: (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) }),
   patch: (path, body) => request(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  // 파일 업로드용 — body 로 FormData 를 그대로 받는다
+  patchForm: (path, formData) => request(path, { method: 'PATCH', body: formData }),
   delete: (path) => request(path, { method: 'DELETE' }),
 }
