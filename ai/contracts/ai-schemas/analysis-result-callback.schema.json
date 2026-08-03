@@ -15,14 +15,14 @@
     "profile": {
       "type": "object",
       "required": [
-        "conversationType", "conversationStyleSummary", "preferenceEnergy",
+        "conversationType", "conversationTypeIntro", "preferenceEnergy",
         "reaction", "replySpeed", "participationRate", "expression"
       ],
       "additionalProperties": false,
       "properties": {
         "description": "성향 5축은 중립값 50을 허용하지 않는다. 어느 쪽으로든 기울어야 프로필 표현이 성립한다.",
         "conversationType": { "type": "string", "maxLength": 30 },
-        "conversationStyleSummary": { "type": "string", "maxLength": 100 },
+        "conversationTypeIntro": { "type": "string", "maxLength": 100 },
         "preferenceEnergy": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },
         "reaction": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },
         "replySpeed": { "type": "integer", "minimum": 0, "maximum": 100, "not": { "const": 50 } },

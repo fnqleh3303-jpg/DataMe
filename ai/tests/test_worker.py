@@ -46,7 +46,7 @@ JOB = AnalyzeJob(
 )
 PROFILE = AnalysisProfile(
     conversation_type="고양이형",
-    conversation_style_summary="상대를 먼저 살핍니다",
+    conversation_type_intro="상대를 먼저 살핍니다",
     preference_energy=48,
     reaction=81,
     reply_speed=55,

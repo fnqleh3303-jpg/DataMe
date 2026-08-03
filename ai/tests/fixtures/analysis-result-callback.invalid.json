@@ -4,7 +4,7 @@
   "relationId": 3,
   "profile": {
     "conversationType": "선톡은 어렵지만 답장은 진심인 고양이형",
-    "conversationStyleSummary": "상대의 감정을 먼저 살피면서 대화를 적극적으로 이어가는 편이에요.",
+    "conversationTypeIntro": "상대의 감정을 먼저 살피면서 대화를 적극적으로 이어가는 편이에요.",
     "preferenceEnergy": 48,
     "reaction": 50,
     "replySpeed": 55,

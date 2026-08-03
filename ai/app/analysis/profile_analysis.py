@@ -51,7 +51,7 @@ class ProfileAnalysis(StrictModel):
     ai_analysis: str = Field(max_length=50)
     facts: list[str] = Field(default_factory=list)
     conversation_type: str = Field(max_length=30)
-    conversation_style_summary: str = Field(max_length=100)
+    conversation_type_intro: str = Field(max_length=100)
     preference_energy: NonNeutralScore
     reaction: NonNeutralScore
     expression: NonNeutralScore
@@ -200,7 +200,7 @@ _REDUCE_INSTRUCTIONS: Final = """\
   - 구간별 관찰에서 반복적으로 나타난 행동을 근거로 삼는다
   - 근거 없이 동물이나 사물에 빗대지 않는다. 비유를 쓸 거면
     대화에서 드러난 특징과 연결되어야 한다
-- conversationStyleSummary: 대화 방식 설명. 100자 이내, "~해요" 체
+- conversationTypeIntro: 대화 방식 설명. 100자 이내, "~해요" 체    
 - observation: 통계에서 드러난 특징 한 줄. 50자 이내
 - aiAnalysis: 그 특징이 의미하는 바 한 줄. 50자 이내
 - facts: 구간별로 수집된 지식 문장을 중복 없이 정리한 목록
@@ -221,7 +221,7 @@ _REDUCE_INSTRUCTIONS: Final = """\
 - 반드시 JSON 형식으로만 답한다
 
 출력 형식:
-{"conversationType": "...", "conversationStyleSummary": "...", "preferenceEnergy": 0, "reaction": 0, "expression": 0, "avoidantAttachment": 0, "anxiousAttachment": 0, "secureAttachment": 0, "observation": "...", "aiAnalysis": "...", "facts": ["...", "..."]}
+{"conversationType": "...", "conversationTypeIntro": "...", "preferenceEnergy": 0, "reaction": 0, "expression": 0, "avoidantAttachment": 0, "anxiousAttachment": 0, "secureAttachment": 0, "observation": "...", "aiAnalysis": "...", "facts": ["...", "..."]}
 """
 
 
@@ -314,7 +314,7 @@ def to_contract(
     """
     profile = AnalysisProfile(
         conversation_type=analysis.conversation_type,
-        conversation_style_summary=analysis.conversation_style_summary,
+        conversation_type_intro=analysis.conversation_type_intro,
         preference_energy=analysis.preference_energy,
         reaction=analysis.reaction,
         reply_speed=statistics.reply_speed,
