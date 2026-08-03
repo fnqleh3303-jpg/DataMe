@@ -16,7 +16,8 @@
   아직 분석 로직은 없고, 화면 동작(탭 선택 / 파일 목록 추가·삭제)까지만 구현되어 있다.
 -->
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { fetchRelations } from '@/api/analysis'
 import BaseButton from '@/components/common/BaseButton.vue'
 import BasePill from '@/components/common/BasePill.vue'
 import UploadDropzone from '@/components/upload/UploadDropzone.vue'
@@ -60,8 +61,36 @@ const sources = [
 const selectedSource = ref(sources[0])
 
 // ── 2. 상대와의 관계
-const relations = ['친구', '연인', '가족', '동료', '기타']
-const selectedRelation = ref(relations[0])
+//    분석 요청에는 서버가 정한 relationId 를 그대로 실어 보내야 한다.
+//    그래서 목록을 화면에 박아두지 않고 GET /relation 으로 받아온다.
+//    (relationType 은 friend / romantic 같은 영문 코드라 라벨만 우리말로 바꾼다)
+const RELATION_LABELS = {
+  overall: '전체',
+  friend: '친구',
+  romantic: '연인',
+  family: '가족',
+  colleague: '동료',
+  other: '기타',
+}
+
+const relations = ref([])
+const selectedRelation = ref(null)
+const relationError = ref('')
+
+onMounted(async () => {
+  try {
+    const list = await fetchRelations()
+    relations.value = list.map((item) => ({
+      relationId: item.relationId,
+      label: RELATION_LABELS[item.relationType] ?? item.relationType,
+    }))
+    selectedRelation.value = relations.value[0] ?? null
+  } catch {
+    // 로그인 전이면 401 이 난다. 임의의 id 를 지어내면 엉뚱한 관계로 저장되므로
+    // 목록을 비워두고 안내만 띄운다.
+    relationError.value = '관계 목록을 불러오지 못했어요. 로그인 후 다시 시도해 주세요.'
+  }
+})
 
 // ── 3. 올린 파일 목록
 //    File 객체를 그대로 두면 화면에서 다루기 번거로워, 필요한 값만 뽑아 담는다.
@@ -94,8 +123,11 @@ const analysisScope = {
 function start() {
   emit('start', {
     source: selectedSource.value.key,
-    relation: selectedRelation.value,
-    files: files.value,
+    // 서버로 보낼 값과 화면에 보여줄 값을 같이 넘긴다
+    relationId: selectedRelation.value?.relationId ?? null,
+    relation: selectedRelation.value?.label ?? '',
+    // File 원본만 뽑아 넘긴다 (암호화할 때 .text() 로 읽는다)
+    files: files.value.map((file) => file.raw),
   })
 }
 </script>
@@ -118,17 +150,18 @@ function start() {
     <p class="guide-1">{{ selectedSource.guide[0] }}</p>
     <p class="guide-2">{{ selectedSource.guide[1] }}</p>
 
-    <!-- 관계 선택 -->
+    <!-- 관계 선택 (목록은 서버에서 받아온다) -->
     <div class="relations">
       <BasePill
         v-for="relation in relations"
-        :key="relation"
-        :active="selectedRelation === relation"
+        :key="relation.relationId"
+        :active="selectedRelation?.relationId === relation.relationId"
         @click="selectedRelation = relation"
       >
-        {{ relation }}
+        {{ relation.label }}
       </BasePill>
     </div>
+    <p v-if="relationError" class="relation-error">{{ relationError }}</p>
 
     <!-- 올린 파일 목록 (파일이 없으면 렌더되지 않는다) -->
     <div v-if="files.length" class="files">
@@ -176,6 +209,12 @@ function start() {
 }
 .relations {
   margin-top: 16px;
+}
+
+.relation-error {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #d14343;
 }
 
 .guide-1 {
