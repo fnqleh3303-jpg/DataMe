@@ -7,9 +7,11 @@ import com.b204.datame._util.storage.service.StorageFileService;
 import com.b204.datame._util.storage.service.StorageService;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserException;
+import com.b204.datame.user.account.domain.FollowEntity;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
 import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
+import com.b204.datame.user.account.repository.FollowRepository;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserImageEntity;
 import com.b204.datame.user.repository.UserRepository;
@@ -34,6 +36,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final StorageService storageService;
     private final StorageFileService storageFileService;
+    private final FollowRepository followRepository;
 
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
@@ -131,12 +134,19 @@ public class UserService {
 
     @Transactional
     public void follow(Long userId, Long targetUserId) {
+        UserEntity source = userRepository.findById(userId)
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
         if(userId.equals(targetUserId))
             throw new UserException(UserErrorCode.CANNOT_FOLLOW_SELF);
-        if(!userRepository.existsById(targetUserId))
-            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        UserEntity target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
+        if(followRepository.existsBySource_UserIdAndTarget_UserId(userId, targetUserId))
+            throw new UserException(UserErrorCode.ALREADY_FOLLOWING);
 
-
+        followRepository.save(FollowEntity.builder()
+                .source(source)
+                .target(target)
+                .build());
     }
 
     //////////////////////////////////////////////////////

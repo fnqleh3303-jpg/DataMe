@@ -19,7 +19,9 @@ public enum UserErrorCode {
     UNSUPPORTED_OAUTH_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다."),
     OAUTH_LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "소셜 로그인에 실패했습니다."),
 
-    CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신과 팔로우할 수 없습니다.");
+    CANNOT_FOLLOW_SELF(HttpStatus.BAD_REQUEST, "자기 자신과 팔로우할 수 없습니다."),
+    ALREADY_FOLLOWING(HttpStatus.CONFLICT, "이미 팔로우중인 사용자입니다."),
+    ALREADY_UNFOLLOWING(HttpStatus.BAD_REQUEST, "이미 언팔로우한 사용자입니다.");
 
     private final HttpStatus status;
     private final String message;

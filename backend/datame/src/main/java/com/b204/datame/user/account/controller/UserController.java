@@ -79,4 +79,14 @@ public class UserController {
         List<UserSearchResponseDto> res = userService.searchUsers(principal.getUserId(), keyword);
         return ResponseEntity.ok(ApiResponse.success(res));
     }
+
+    // 사용자 팔로우 요청
+    @PostMapping("{userId}/follow")
+    public ResponseEntity<ApiResponse<Void>> followRequest(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable(name="userId") Long targetUserId
+    ) {
+        userService.follow(principal.getUserId(), targetUserId);
+        return ResponseEntity.ok(ApiResponse.success("팔로우에 성공했습니다."));
+    }
 }
