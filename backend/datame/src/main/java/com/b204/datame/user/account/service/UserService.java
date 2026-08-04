@@ -38,7 +38,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         UserImageEntity userImageEntity = userEntity.getUserImageEntity();
         return UserInfoResponseDto.builder()
@@ -51,7 +51,7 @@ public class UserService {
     @Transactional
     public void updateUser(Long userId, NicknameRequestDto request, MultipartFile image) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         String newNickname = request != null ? request.getNickname() : null;
         // 닉네임을 먼저 확인
@@ -89,7 +89,7 @@ public class UserService {
     @Transactional
     public void deleteUser(Long userId) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         UserImageEntity userImage = user.getUserImageEntity();
         if (userImage != null) {
@@ -102,7 +102,7 @@ public class UserService {
     @Transactional
     public void deleteUserImage(Long userId) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
         UserImageEntity userImageEntity = user.getUserImageEntity();
 
         // 이전 file 안전하게 삭제
@@ -129,6 +129,15 @@ public class UserService {
                         .build()).toList();
     }
 
+    @Transactional
+    public void follow(Long userId, Long targetUserId) {
+        if(userId.equals(targetUserId))
+            throw new UserException(UserErrorCode.CANNOT_FOLLOW_SELF);
+        if(!userRepository.existsById(targetUserId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+
+
+    }
 
     //////////////////////////////////////////////////////
 
