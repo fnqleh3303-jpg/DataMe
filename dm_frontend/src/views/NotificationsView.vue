@@ -108,9 +108,7 @@ function onCardClick(item) {
       </template>
 
       <p v-if="filtered.length === 0" class="empty">
-        {{
-          store.error ?? (activeTab === 'unread' ? '읽지 않은 알림이 없어요' : '알림이 없어요')
-        }}
+        {{ store.error ?? (activeTab === 'unread' ? '읽지 않은 알림이 없어요' : '알림이 없어요') }}
       </p>
     </div>
   </div>

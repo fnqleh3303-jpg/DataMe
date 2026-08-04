@@ -30,3 +30,8 @@ export function subjectParticle(word) {
 export function withParticle(word) {
   return hasFinalConsonant(word) ? '과' : '와'
 }
+
+/** 을 / 를 — "알파벳을" · "숫자를" */
+export function objectParticle(word) {
+  return hasFinalConsonant(word) ? '을' : '를'
+}

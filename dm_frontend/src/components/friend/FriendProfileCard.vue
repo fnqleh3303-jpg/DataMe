@@ -327,7 +327,6 @@ defineEmits(['update:activeView'])
   text-align: right;
 }
 
-
 .disclaimer {
   font-size: 12px;
   line-height: var(--dm-lh-tight);

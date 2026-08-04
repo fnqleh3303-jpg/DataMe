@@ -115,7 +115,10 @@ export async function streamQuestion({ mirrorChatId, question, onAccepted, onTok
       else if (event === 'token') onToken?.(typeof data === 'string' ? data : (data?.token ?? ''))
       else if (event === 'done') return
       else if (event === 'error') {
-        throw new ApiError(0, typeof data === 'string' ? data : (data?.message ?? 'AI 답변 생성에 실패했어요'))
+        throw new ApiError(
+          0,
+          typeof data === 'string' ? data : (data?.message ?? 'AI 답변 생성에 실패했어요'),
+        )
       }
     }
   }

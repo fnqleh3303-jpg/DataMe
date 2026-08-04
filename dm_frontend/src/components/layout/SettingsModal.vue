@@ -8,15 +8,12 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import * as authApi from '@/api/auth'
 import * as userApi from '@/api/user'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import BaseModal from '@/components/common/BaseModal.vue'
 import BaseToggle from '@/components/common/BaseToggle.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
-import FormField from '@/components/common/FormField.vue'
-import BaseButton from '@/components/common/BaseButton.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -44,27 +41,23 @@ const notifSettings = ref([
   { key: 'profileVisit', label: '프로필 방문 알림', on: true },
 ])
 
-// ── 계정과 개인정보 (289:1193 — danger = 회원 탈퇴 빨간 글씨)
+/*
+  ── 계정과 개인정보 (289:1193 — danger = 회원 탈퇴 빨간 글씨)
+  ⚠️ "비밀번호 변경" 항목은 없앴다. 개인정보 수정(11-3) 화면에 같은 기능이
+     이미 있어서 두 곳에서 따로 관리하면 규칙이 어긋난다.
+*/
 const accountItems = [
   { key: 'edit', label: '개인정보 수정' },
-  { key: 'password', label: '비밀번호 변경' },
   { key: 'privacy', label: '개인정보 처리방침' },
   { key: 'terms', label: '서비스 이용약관' },
   { key: 'withdraw', label: '회원 탈퇴', danger: true },
 ]
 
-// 계정 섹션 안에서 무엇을 보여줄지 — 'list'(목록) | 'password'(비밀번호 변경 폼)
-const accountView = ref('list')
-
 function onAccountItem(item) {
   if (item.key === 'edit') {
-    // 개인정보 수정은 페이지로 — 모달을 닫고 이동한다
+    // 개인정보 수정은 페이지로 — 모달을 닫고 이동한다 (비밀번호 변경도 그 화면에 있다)
     emit('close')
     router.push('/settings/profile')
-    return
-  }
-  if (item.key === 'password') {
-    accountView.value = 'password'
     return
   }
   if (item.key === 'withdraw') {
@@ -93,39 +86,6 @@ async function confirmWithdraw() {
     toast.show(error.message)
   } finally {
     withdrawing.value = false
-  }
-}
-
-// ── 비밀번호 변경 (PATCH /auth/password-resets)
-const pwForm = ref({ current: '', next: '', confirm: '' })
-const changing = ref(false)
-
-function resetPwForm() {
-  pwForm.value = { current: '', next: '', confirm: '' }
-  accountView.value = 'list'
-}
-
-async function submitPasswordChange() {
-  const { current, next, confirm } = pwForm.value
-  if (!current || !next) {
-    toast.show('현재 비밀번호와 새 비밀번호를 입력해주세요')
-    return
-  }
-  if (next !== confirm) {
-    toast.show('새 비밀번호가 서로 달라요. 다시 확인해주세요')
-    return
-  }
-  if (changing.value) return
-  changing.value = true
-  try {
-    await authApi.changePassword(current, next)
-    toast.show('비밀번호를 바꿨어요')
-    resetPwForm()
-  } catch (error) {
-    // 대부분 현재 비밀번호가 틀린 경우다
-    toast.show(error.status === 400 || error.status === 401 ? '현재 비밀번호가 맞지 않아요' : error.message)
-  } finally {
-    changing.value = false
   }
 }
 </script>
@@ -173,7 +133,7 @@ async function submitPasswordChange() {
         <template v-else>
           <h3 class="content-title">계정과 개인정보</h3>
 
-          <div v-if="accountView === 'list'" class="acc-list">
+          <div class="acc-list">
             <button
               v-for="item in accountItems"
               :key="item.key"
@@ -184,39 +144,6 @@ async function submitPasswordChange() {
             >
               {{ item.label }}
             </button>
-          </div>
-
-          <!-- 비밀번호 변경 폼 -->
-          <div v-else class="pw-form">
-            <FormField
-              v-model="pwForm.current"
-              label="현재 비밀번호"
-              type="password"
-              placeholder="지금 쓰는 비밀번호를 입력하세요"
-            />
-            <FormField
-              v-model="pwForm.next"
-              label="새 비밀번호"
-              type="password"
-              placeholder="영문, 숫자, 특수문자 포함 8자 이상"
-            />
-            <FormField
-              v-model="pwForm.confirm"
-              label="새 비밀번호 확인"
-              type="password"
-              placeholder="새 비밀번호를 다시 입력하세요"
-            />
-            <div class="pw-actions">
-              <button type="button" class="pw-back" @click="resetPwForm">돌아가기</button>
-              <BaseButton
-                variant="gradient"
-                :disabled="changing"
-                class="pw-submit"
-                @click="submitPasswordChange"
-              >
-                {{ changing ? '변경 중…' : '변경하기' }}
-              </BaseButton>
-            </div>
           </div>
         </template>
       </section>
@@ -347,46 +274,5 @@ async function submitPasswordChange() {
 .acc-item.danger {
   font-weight: 400;
   color: #c2554b;
-}
-
-/* 비밀번호 변경 폼 */
-.pw-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 20px;
-}
-.pw-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 4px;
-}
-.pw-back {
-  padding: 8px 14px;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--dm-text-muted);
-  cursor: pointer;
-}
-.pw-back:hover {
-  color: var(--dm-brand-purple);
-}
-.pw-submit {
-  padding-left: 24px;
-  padding-right: 24px;
-}
-
-@media (max-width: 560px) {
-  .settings-body {
-    flex-direction: column;
-  }
-  .side {
-    flex-direction: row;
-    width: 100%;
-  }
 }
 </style>
