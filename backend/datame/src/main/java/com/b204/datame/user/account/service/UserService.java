@@ -9,6 +9,7 @@ import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserException;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
+import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserImageEntity;
 import com.b204.datame.user.repository.UserRepository;
@@ -23,6 +24,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -109,6 +111,26 @@ public class UserService {
             user.setUserImageEntity(null);
         }
     }
+
+    @Transactional(readOnly = true)
+    public List<UserSearchResponseDto> searchUsers(Long userId, String keyword) {
+        if(keyword == null || keyword.isBlank() || keyword.isEmpty()) return List.of();
+
+        keyword = keyword.strip();
+        return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCaseOrderByNicknameAsc(keyword, keyword)
+                .stream()
+                .filter(userEntity -> !userEntity.getUserId().equals(userId))
+                .map((userEntity) -> UserSearchResponseDto.builder()
+                        .userId(userEntity.getUserId())
+                        .name(userEntity.getName())
+                        .nickname(userEntity.getNickname())
+                        .userImageUrl(userEntity.getUserImageEntity() != null ?
+                                userEntity.getUserImageEntity().getImagePath() : null)
+                        .build()).toList();
+    }
+
+
+    //////////////////////////////////////////////////////
 
     // 파일 확장자 검사
     private void validateFileImageExtension(MultipartFile file) {

@@ -12,6 +12,6 @@ import java.util.List;
  */
 @Repository
 public interface NotificationRepository extends JpaRepository<NotificationEntity, Long> {
-    List<NotificationEntity> findByUser_UserIdOOrderByCreatedAtDesc(long userId);
+    List<NotificationEntity> findByUser_UserIdOrderByCreatedAtDesc(long userId);
     List<NotificationEntity> findByUser_UserIdAndIsReadFalse(long userId);
 }
