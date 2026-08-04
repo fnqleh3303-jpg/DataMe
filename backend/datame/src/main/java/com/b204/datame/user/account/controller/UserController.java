@@ -70,7 +70,7 @@ public class UserController {
         );
     }
 
-    // 팔로우 사용자 검색 API
+    // 닉네임 및 사용자 검색 API
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> searchUsers(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
