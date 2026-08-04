@@ -100,4 +100,28 @@ public class UserController {
 
         return ResponseEntity.ok(ApiResponse.success("언팔로우에 성공했습니다."));
     }
+
+    // 내가 팔로우하는 사용자 목록
+    @GetMapping("/me/following")
+    public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> myFollowing(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+
+        List<UserSearchResponseDto> res =
+                userService.myFollowing(principal.getUserId());
+
+        return ResponseEntity.ok(ApiResponse.success(res));
+    }
+
+    // 나를  팔로우한 사용자 목록
+    @GetMapping("/me/followers")
+    public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> myFollowers(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+
+        List<UserSearchResponseDto> res =
+                userService.myFollowers(principal.getUserId());
+
+        return ResponseEntity.ok(ApiResponse.success(res));
+    }
 }

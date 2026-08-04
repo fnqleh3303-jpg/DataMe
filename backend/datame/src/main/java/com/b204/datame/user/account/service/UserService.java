@@ -17,6 +17,8 @@ import com.b204.datame.user.domain.UserImageEntity;
 import com.b204.datame.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -123,13 +125,7 @@ public class UserService {
         return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCaseOrderByNicknameAsc(keyword, keyword)
                 .stream()
                 .filter(userEntity -> !userEntity.getUserId().equals(userId))
-                .map((userEntity) -> UserSearchResponseDto.builder()
-                        .userId(userEntity.getUserId())
-                        .name(userEntity.getName())
-                        .nickname(userEntity.getNickname())
-                        .userImageUrl(userEntity.getUserImageEntity() != null ?
-                                userEntity.getUserImageEntity().getImagePath() : null)
-                        .build()).toList();
+                .map(UserSearchResponseDto::from).toList();
     }
 
     @Transactional
@@ -143,10 +139,20 @@ public class UserService {
         if(followRepository.existsBySource_UserIdAndTarget_UserId(userId, targetUserId))
             throw new UserException(UserErrorCode.ALREADY_FOLLOWING);
 
-        followRepository.save(FollowEntity.builder()
-                .source(source)
-                .target(target)
-                .build());
+        try {
+            followRepository.saveAndFlush(
+                    FollowEntity.builder()
+                            .source(source)
+                            .target(target)
+                            .build()
+            );
+        } catch (DataIntegrityViolationException e) {
+            if (isFollowUniqueConstraintViolation(e)) {
+                throw new UserException(UserErrorCode.ALREADY_FOLLOWING);
+            }
+            throw e;
+        }
+
     }
 
     @Transactional
@@ -159,14 +165,27 @@ public class UserService {
             throw new UserException(UserErrorCode.NOT_EXISTS_USER);
 
         long deletedCount =
-                followRepository.deleteBySource_UserIdAndTarget_UserId(
-                        userId,
-                        targetUserId
-                );
+                followRepository.deleteBySource_UserIdAndTarget_UserId(userId, targetUserId);
 
         if (deletedCount == 0) {
             throw new UserException(UserErrorCode.ALREADY_UNFOLLOWING);
         }
+    }
+    @Transactional(readOnly = true)
+    public List<UserSearchResponseDto> myFollowing(Long userId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        return followRepository.findBySource_UserId(userId)
+                .stream().map(followEntity ->UserSearchResponseDto.from(followEntity.getTarget()))
+                .toList();
+    }
+    @Transactional(readOnly = true)
+    public List<UserSearchResponseDto> myFollowers(Long userId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        return followRepository.findByTarget_UserId(userId)
+                .stream().map(followEntity ->UserSearchResponseDto.from(followEntity.getSource()))
+                .toList();
     }
 
     //////////////////////////////////////////////////////
@@ -229,5 +248,19 @@ public class UserService {
         } catch (RuntimeException e) {
             log.error("{} 실패. fileKey={}", operation, fileKey, e);
         }
+    }
+
+    // 예외 처리 확인 메서드
+    private boolean isFollowUniqueConstraintViolation(Throwable throwable) {
+        while (throwable != null) {
+            if (throwable instanceof ConstraintViolationException exception) {
+                return "uk_follow_source_target"
+                        .equalsIgnoreCase(exception.getConstraintName());
+            }
+
+            throwable = throwable.getCause();
+        }
+
+        return false;
     }
 }
