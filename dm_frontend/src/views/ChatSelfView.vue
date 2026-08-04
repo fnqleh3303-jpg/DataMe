@@ -22,9 +22,11 @@ import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
 
-// ── 사용자 정보 — 아바타 글자와 "OO의 AI" 이름에 쓴다
+// ── 사용자 정보 — 아바타 사진과 "OO의 AI" 이름에 쓴다
 const userName = ref('나')
 const aiName = ref('나의 AI')
+// 내 프로필 사진 (없으면 ProfileAvatar 가 기본 이미지를 보여준다)
+const userImage = ref('')
 
 // ── 이전 대화 목록 (사이드바)
 const histories = ref([])
@@ -118,7 +120,7 @@ async function loadHistories() {
 
 onMounted(() => {
   loadHistories()
-  // 아바타·이름은 늦게 채워져도 된다 (실패하면 기본값 '나')
+  // 아바타·이름은 늦게 채워져도 된다 (실패하면 기본값 '나' + 기본 이미지)
   getMyInfo()
     .then((me) => {
       const name = me.nickname || me.name
@@ -126,6 +128,7 @@ onMounted(() => {
         userName.value = name
         aiName.value = `${name}의 AI`
       }
+      userImage.value = me.userImageUrl || ''
     })
     .catch(() => {})
 })
@@ -272,7 +275,7 @@ function setFeedback(message, value) {
         <div v-if="messages.length === 0" class="empty-col">
           <!-- 내 프로필 사진이 AI 처럼 신나서 둠칫둠칫 -->
           <div class="groove">
-            <ProfileAvatar :size="64" :initial="userName[0]" ring />
+            <ProfileAvatar :size="64" :src="userImage" ring />
           </div>
           <h1 class="empty-title">나를 닮은 AI와 대화해요</h1>
           <p class="empty-sub">내 대화 데이터를 기반으로 나에 대해 이야기해요.</p>
@@ -303,7 +306,7 @@ function setFeedback(message, value) {
 
             <!-- AI(상대방): 프사 + 이름 + 말풍선 + 시간 -->
             <div v-if="m.role === 'ai'" class="row ai">
-              <ProfileAvatar :size="40" :initial="userName[0]" />
+              <ProfileAvatar :size="40" :src="userImage" />
               <div class="msg-body">
                 <span class="msg-name">{{ aiName }}</span>
                 <div class="msg-line">
@@ -396,7 +399,7 @@ function setFeedback(message, value) {
           <!-- AI 입력중... (카톡처럼 프사 + 점 3개 말풍선, 프사는 둠칫둠칫) -->
           <div v-if="aiTyping" class="row ai">
             <div class="groove">
-              <ProfileAvatar :size="40" :initial="userName[0]" />
+              <ProfileAvatar :size="40" :src="userImage" />
             </div>
             <div class="msg-body">
               <span class="msg-name">{{ aiName }}</span>

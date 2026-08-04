@@ -22,6 +22,8 @@ import RelationBadge from '@/components/friend/RelationBadge.vue'
 
 defineProps({
   name: { type: String, required: true },
+  // 프로필 사진 URL — 없으면 기본 이미지
+  imageUrl: { type: String, default: '' },
   // 닉네임 (@juju). 목록 검색이 이 값도 찾으므로 화면에도 보여준다
   handle: { type: String, default: '' },
   // 이름 옆 배지. 비우면 배지가 없다 (시안은 세 장 모두 "친구" 였다)
@@ -40,7 +42,7 @@ defineEmits(['cancel'])
 <template>
   <li class="card">
     <RouterLink :to="to" class="main" :aria-label="`${name} 공개 프로필 보기`">
-      <img :src="avatarDefault" alt="" class="avatar" />
+      <img :src="imageUrl || avatarDefault" alt="" class="avatar" />
 
       <div class="info">
         <p class="name-row">
@@ -108,6 +110,9 @@ defineEmits(['cancel'])
   flex-shrink: 0;
   width: 80px;
   height: 80px;
+  /* 실제 사진이 들어와도 기본 이미지처럼 원형으로 */
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .info {

@@ -323,7 +323,7 @@ function leaveChat(chat) {
     <div v-if="current" class="detail">
       <!-- PHead (240:939) -->
       <div class="p-head">
-        <ProfileAvatar :size="44" :initial="current.name[0]" />
+        <ProfileAvatar :size="44" :src="current.imageUrl" />
         <div class="p-title">
           <p class="p-name">{{ current.name }}</p>
           <p class="p-sub">
@@ -356,7 +356,7 @@ function leaveChat(chat) {
 
             <!-- 상대: 프사 + 이름 + 말풍선 + 시간 (카톡식) -->
             <div v-if="m.from === 'them'" class="msg-row them">
-              <ProfileAvatar :size="40" :initial="current.name[0]" />
+              <ProfileAvatar :size="40" :src="current.imageUrl" />
               <div class="msg-body">
                 <span class="msg-name">{{ themName }}</span>
                 <div class="msg-line">
@@ -378,7 +378,7 @@ function leaveChat(chat) {
           <!-- 상대 AI 입력중 (보낸 대화 탭) — 점 3개 + 둠칫대는 프사 -->
           <div v-if="aiTyping" class="msg-row them">
             <div class="groove">
-              <ProfileAvatar :size="40" :initial="current.name[0]" />
+              <ProfileAvatar :size="40" :src="current.imageUrl" />
             </div>
             <div class="msg-body">
               <span class="msg-name">{{ themName }}</span>

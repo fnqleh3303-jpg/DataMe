@@ -369,6 +369,7 @@ watch(activeTab, () => {
           :label="`${shownData.name} 관계 프로필`"
           :name="me.name"
           :nickname="me.nickname"
+          :image-url="me.userImageUrl"
           :comment-title="shownData.comment.title || '아직 분석 결과가 없어요'"
           :comment-description="
             shownData.comment.description ||

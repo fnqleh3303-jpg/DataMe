@@ -186,6 +186,7 @@ function cancelFollow(person) {
           v-for="person in people"
           :key="person.id"
           :name="person.name"
+          :image-url="person.imageUrl"
           :handle="person.handle"
           :badge="person.mutual ? '맞팔' : ''"
           :summary="person.summary"

@@ -155,7 +155,7 @@ function decline(req) {
       <div v-if="activeTab === 'sent'" class="list">
         <div v-for="r in sentRequests" :key="r.id" class="card">
           <div class="top-row">
-            <ProfileAvatar :size="40" :initial="r.name[0]" />
+            <ProfileAvatar :size="40" :src="r.imageUrl" />
             <div class="info">
               <p class="name">{{ r.name }}님에게</p>
               <p class="desc">{{ r.desc }}</p>
@@ -190,7 +190,7 @@ function decline(req) {
       <div v-else class="list">
         <div v-for="r in receivedRequests" :key="r.id" class="card">
           <div class="top-row">
-            <ProfileAvatar :size="40" :initial="r.name[0]" />
+            <ProfileAvatar :size="40" :src="r.imageUrl" />
             <div class="info">
               <p class="name">
                 {{ r.title }}

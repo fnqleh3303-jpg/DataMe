@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
         @click="emit('select', c)"
         @keydown.enter="emit('select', c)"
       >
-        <ProfileAvatar :size="44" :initial="c.name[0]" />
+        <ProfileAvatar :size="44" :src="c.imageUrl" />
         <div class="info">
           <span class="name" :class="{ unread: c.unread > 0 }">{{ c.name }}</span>
           <span class="desc">
