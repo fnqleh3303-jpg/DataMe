@@ -40,11 +40,11 @@ public class UserEntity {
     private Long userId;
 
     // 이름
-    @Column(name="name", length=40)
+    @Column(name="name", length=40, nullable = false)
     private String name;
     
-    // 닉네임 미설정 가능
-    @Column(name="nickname", length=40, unique = true)
+    // 닉네임 unique
+    @Column(name="nickname", length=40, unique = true, nullable = false)
     private String nickname;
 
     // social login으로 인한 email nullable
