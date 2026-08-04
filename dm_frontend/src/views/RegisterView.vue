@@ -3,12 +3,13 @@
   Figma: 206:743 "1-3. 회원가입 (Relationship Prism)"
 -->
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import * as authApi from '@/api/auth'
 import { useToastStore } from '@/stores/toast'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
+import { PASSWORD_RULE_TEXT, passwordError } from '@/utils/password'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -47,6 +48,24 @@ watch(
     nicknameOk.value = null
   },
 )
+
+/*
+  ── 비밀번호 규칙 ────────────────────────────
+  안내문은 세 가지 상태로 갈린다.
+    · 비어 있을 때  → 규칙을 알려준다
+    · 어겼을 때     → 무엇이 모자란지 빨간 글씨로
+    · 다 지켰을 때  → 아무것도 띄우지 않는다 (통과했다는 건 조용히)
+*/
+const passwordMessage = computed(() =>
+  form.value.password ? passwordError(form.value.password) : '',
+)
+const passwordHelper = computed(() =>
+  form.value.password ? passwordMessage.value : PASSWORD_RULE_TEXT,
+)
+const passwordConfirmMessage = computed(() => {
+  if (!form.value.passwordConfirm) return ''
+  return form.value.password === form.value.passwordConfirm ? '' : '비밀번호가 서로 달라요.'
+})
 
 // ── 이메일 인증 (Figma 206:779 VerifyBox — 인증 후에만 보이는 상태)
 // codeSent 가 되면 인증번호 입력칸이 나타나고, 확인까지 마치면 emailVerified
@@ -103,20 +122,32 @@ const submitting = ref(false)
 async function submit() {
   const { name, nickname, email, password, passwordConfirm } = form.value
 
-  if (!name || !email || !password) {
-    toast.show('이름, 이메일, 비밀번호를 입력해주세요')
+  if (!name || !nickname || !email || !password) {
+    toast.show('이름, 닉네임, 이메일, 비밀번호를 입력해주세요')
+    return
+  }
+  /*
+    닉네임은 고유해야 하므로 중복 확인을 통과해야 가입할 수 있다.
+    (검사를 안 했거나 이미 쓰는 닉네임이면 여기서 막힌다)
+  */
+  if (nicknameOk.value !== true) {
+    toast.show(
+      nicknameOk.value === false ? '이미 사용 중인 닉네임이에요' : '닉네임 중복 확인을 해주세요',
+    )
     return
   }
   if (!emailVerified.value) {
     toast.show('이메일 인증을 먼저 완료해주세요')
     return
   }
-  if (password !== passwordConfirm) {
-    toast.show('비밀번호가 서로 달라요. 다시 확인해주세요')
+  // 비밀번호 규칙 (8자 이상 + 알파벳·숫자·기호)
+  const pwError = passwordError(password)
+  if (pwError) {
+    toast.show(pwError)
     return
   }
-  if (nickname && nicknameOk.value === false) {
-    toast.show('이미 사용 중인 닉네임이에요')
+  if (password !== passwordConfirm) {
+    toast.show('비밀번호가 서로 달라요. 다시 확인해주세요')
     return
   }
 
@@ -147,19 +178,20 @@ async function submit() {
         placeholder="실명을 입력하세요"
       />
 
+      <!-- 닉네임은 고유값이라 반드시 정해야 하고, 중복 확인을 통과해야 한다 -->
       <FormField
         v-model="form.nickname"
         class="field-gap"
         label="닉네임"
-        optional-text="(선택)"
-        placeholder="입력하지 않으면 이름으로 설정돼요"
+        placeholder="다른 사람과 겹치지 않는 닉네임을 입력하세요"
         :helper="
           nicknameOk === true
             ? '사용할 수 있는 닉네임이에요.'
             : nicknameOk === false
-              ? '이미 사용 중인 닉네임이에요.'
-              : ''
+              ? '이미 사용 중인 닉네임이에요. 다른 닉네임을 입력해주세요.'
+              : '다른 사람과 겹칠 수 없어요. 중복 확인을 눌러 확인해주세요.'
         "
+        :error="nicknameOk === false"
       >
         <template #suffix>
           <BaseButton
@@ -214,13 +246,15 @@ async function submit() {
         <span>이메일 인증이 완료됐어요</span>
       </div>
 
+      <!-- 비어 있을 때만 규칙을 알려주고, 다 지키면 안내문이 사라진다 -->
       <FormField
         v-model="form.password"
         class="field-gap"
         label="비밀번호"
         type="password"
-        placeholder="영문, 숫자, 특수문자 포함 8자 이상"
-        helper="영문자, 숫자, 특수문자를 모두 포함해야 해요."
+        placeholder="알파벳, 숫자, 기호 포함 8자 이상"
+        :helper="passwordHelper"
+        :error="!!passwordMessage"
       />
 
       <FormField
@@ -229,9 +263,17 @@ async function submit() {
         label="비밀번호 확인"
         type="password"
         placeholder="비밀번호를 다시 입력하세요"
+        :helper="passwordConfirmMessage"
+        :error="!!passwordConfirmMessage"
       />
 
-      <BaseButton class="submit-btn" variant="gradient" block :disabled="submitting" @click="submit">
+      <BaseButton
+        class="submit-btn"
+        variant="gradient"
+        block
+        :disabled="submitting"
+        @click="submit"
+      >
         {{ submitting ? '가입 중…' : '회원가입' }}
       </BaseButton>
 

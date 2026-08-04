@@ -22,6 +22,11 @@ defineProps({
   placeholder: { type: String, default: '' },
   // 입력창 아래 안내문
   helper: { type: String, default: '' },
+  /*
+    true 면 안내문과 테두리가 붉어진다.
+    (규칙을 어겼을 때 — 비밀번호 형식 · 닉네임 중복 등)
+  */
+  error: { type: Boolean, default: false },
   type: { type: String, default: 'text' },
   size: { type: String, default: 'md' }, // 'md' | 'lg'
 })
@@ -34,13 +39,19 @@ defineProps({
       <span v-if="optionalText" class="optional">{{ optionalText }}</span>
     </div>
 
-    <div class="input-box">
-      <input v-model="model" class="input" :type="type" :placeholder="placeholder" />
+    <div class="input-box" :class="{ error }">
+      <input
+        v-model="model"
+        class="input"
+        :type="type"
+        :placeholder="placeholder"
+        :aria-invalid="error || undefined"
+      />
       <!-- 입력창 안 오른쪽에 들어가는 버튼 자리 -->
       <slot name="suffix" />
     </div>
 
-    <p v-if="helper" class="helper">{{ helper }}</p>
+    <p v-if="helper" class="helper" :class="{ error }">{{ helper }}</p>
   </div>
 </template>
 
@@ -85,6 +96,11 @@ defineProps({
 .input-box:focus-within {
   border-color: var(--dm-blue-63);
 }
+/* 규칙을 어겼을 때 — 포커스 중에도 붉은 테두리를 유지한다 */
+.input-box.error,
+.input-box.error:focus-within {
+  border-color: var(--dm-brand-coral);
+}
 
 .input {
   flex: 1 0 0;
@@ -103,6 +119,9 @@ defineProps({
   font-size: 14.4px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
+}
+.helper.error {
+  color: var(--dm-red-62);
 }
 
 /* ── lg (로그인 화면) = md 의 1.25배 ─────────────── */

@@ -20,6 +20,7 @@ import { useToastStore } from '@/stores/toast'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
 import avatarDefault from '@/assets/icons/avatar-default.svg'
+import { PASSWORD_RULE_TEXT, passwordError } from '@/utils/password'
 
 const router = useRouter()
 const toast = useToastStore()
@@ -106,6 +107,25 @@ watch(
   },
 )
 
+/*
+  ── 비밀번호 규칙 ────────────────────────────
+  회원가입과 같은 규칙(8자 이상 + 알파벳·숫자·기호)을 쓰고,
+  안내문이 뜨는 방식도 같다.
+    · 비어 있을 때 → 규칙 안내 / 어겼을 때 → 빨간 글씨 / 다 지켰을 때 → 아무것도 없음
+*/
+const newPasswordMessage = computed(() =>
+  form.value.newPassword ? passwordError(form.value.newPassword) : '',
+)
+const newPasswordHelper = computed(() =>
+  form.value.newPassword ? newPasswordMessage.value : PASSWORD_RULE_TEXT,
+)
+const newPasswordConfirmMessage = computed(() => {
+  if (!form.value.newPasswordConfirm) return ''
+  return form.value.newPassword === form.value.newPasswordConfirm
+    ? ''
+    : '새 비밀번호가 서로 달라요.'
+})
+
 // ── 저장 (PATCH /users/me + 비밀번호를 채웠으면 PATCH /auth/password-resets)
 const saving = ref(false)
 
@@ -126,6 +146,12 @@ async function save() {
   if (wantsPasswordChange) {
     if (!currentPassword || !newPassword) {
       toast.show('현재 비밀번호와 새 비밀번호를 입력해주세요')
+      return
+    }
+    // 새 비밀번호도 가입과 같은 규칙을 지켜야 한다
+    const pwError = passwordError(newPassword)
+    if (pwError) {
+      toast.show(pwError)
       return
     }
     if (newPassword !== newPasswordConfirm) {
@@ -249,8 +275,9 @@ async function save() {
             class="field-gap"
             label="새 비밀번호"
             type="password"
-            placeholder="영문, 숫자, 특수문자 포함 8자 이상"
-            helper="영문자, 숫자, 특수문자를 모두 포함해야 해요."
+            placeholder="알파벳, 숫자, 기호 포함 8자 이상"
+            :helper="newPasswordHelper"
+            :error="!!newPasswordMessage"
           />
           <FormField
             v-model="form.newPasswordConfirm"
@@ -258,6 +285,8 @@ async function save() {
             label="새 비밀번호 확인"
             type="password"
             placeholder="비밀번호를 다시 입력하세요"
+            :helper="newPasswordConfirmMessage"
+            :error="!!newPasswordConfirmMessage"
           />
         </section>
 

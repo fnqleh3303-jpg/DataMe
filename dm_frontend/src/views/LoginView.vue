@@ -58,9 +58,7 @@ async function submit() {
     router.push(back)
   } catch (error) {
     // 401 은 자격 문제라 고정 안내문, 그 밖(서버 다운 등)은 서버 메시지를 보여준다
-    toast.show(
-      error.status === 401 ? '이메일 또는 비밀번호를 확인해주세요' : error.message,
-    )
+    toast.show(error.status === 401 ? '이메일 또는 비밀번호를 확인해주세요' : error.message)
   } finally {
     submitting.value = false
   }
