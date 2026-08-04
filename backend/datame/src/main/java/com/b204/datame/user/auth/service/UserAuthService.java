@@ -144,7 +144,7 @@ public class UserAuthService {
     @Transactional
     public void changePassword(Long userId, PasswordChangeRequestDto requestDto) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         if (user.getPassword() == null
                 || !passwordEncoder.matches(requestDto.getCurrentPassword(), user.getPassword())) {

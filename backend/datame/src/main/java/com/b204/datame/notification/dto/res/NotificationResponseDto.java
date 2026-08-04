@@ -16,6 +16,7 @@ public class NotificationResponseDto {
     private String content;
     private String link;
     private NotificationType type;
+    private boolean isRead;
     private LocalDateTime createdAt;
 
     static public NotificationResponseDto from(NotificationEntity notificationEntity) {
@@ -25,6 +26,7 @@ public class NotificationResponseDto {
                 .content(notificationEntity.getContent())
                 .link(notificationEntity.getLink())
                 .type(notificationEntity.getType())
+                .isRead(notificationEntity.isRead())
                 .createdAt(notificationEntity.getCreatedAt())
                 .build();
     }
