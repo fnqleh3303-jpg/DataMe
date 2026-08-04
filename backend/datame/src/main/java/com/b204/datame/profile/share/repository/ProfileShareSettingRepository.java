@@ -13,4 +13,10 @@ public interface ProfileShareSettingRepository extends JpaRepository<ProfileShar
      */
     @EntityGraph(attributePaths = "relation")
     List<ProfileShareSettingEntity> findAllByUser_UserId(Long userId);
+
+    /**
+     * 방문자 화면에는 공개 설정된 관계만 노출하며 기본 선택에 사용할 수 있도록 관계 순서를 보장한다.
+     */
+    @EntityGraph(attributePaths = "relation")
+    List<ProfileShareSettingEntity> findAllByUser_UserIdAndIsPublicTrueOrderByRelation_IdAsc(Long userId);
 }
