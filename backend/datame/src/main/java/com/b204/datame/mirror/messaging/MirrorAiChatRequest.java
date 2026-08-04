@@ -4,13 +4,13 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * USER 메시지 하나를 Spring에서 FastAPI로 전달하는 Redis 큐 계약이다.
+ * USER 메시지 하나를 Spring에서 FastAPI로 전달하는 요청 본문이다.
  *
  * <p>USER 메시지 ID를 저장 메시지 ID와 비동기 작업 ID로 함께 사용하므로 별도 생성 ID를 만들지 않는다.
  * Spring은 불변 MySQL 프로필 스냅샷과 Redis 이전 메시지 최대 10개를 포함한다.
  * FastAPI는 말투·지식 벡터를 Qdrant에서 직접 조회한다.</p>
  */
-public record MirrorGenerationQueueMessage(
+public record MirrorAiChatRequest(
         long userMessageId,
         long chatId,
         long userId,
@@ -22,7 +22,7 @@ public record MirrorGenerationQueueMessage(
     private static final int MAX_HISTORY_SIZE = 10;
     private static final int MAX_QUESTION_LENGTH = 2_000;
 
-    public MirrorGenerationQueueMessage {
+    public MirrorAiChatRequest {
         requirePositive(userMessageId, "userMessageId");
         requirePositive(chatId, "chatId");
         requirePositive(userId, "userId");

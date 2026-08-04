@@ -8,9 +8,6 @@ import com.b204.datame.mirror.domain.MirrorGenerationStatus;
 import com.b204.datame.mirror.domain.MirrorMessageRole;
 import com.b204.datame.mirror.domain.MirrorStoredStreamEvent;
 import com.b204.datame.mirror.domain.MirrorStreamEvent;
-import com.b204.datame.mirror.messaging.MirrorGenerationHistoryMessage;
-import com.b204.datame.mirror.messaging.MirrorGenerationProfileSnapshot;
-import com.b204.datame.mirror.messaging.MirrorGenerationQueueMessage;
 import com.b204.datame.mirror.redis.MirrorRedisKeys;
 import com.b204.datame.mirror.redis.MirrorRedisProperties;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +18,6 @@ import org.springframework.data.redis.connection.stream.RecordId;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -33,11 +28,11 @@ import java.util.Set;
 /**
  * USER 메시지 하나당 AI 생성 작업 하나를 관리하는 Redis 저장소다.
  *
- * <p>별도 생성 ID는 사용하지 않는다. USER 메시지 ID가 큐 작업·생성 HASH·활성 임대·
+ * <p>별도 생성 ID는 사용하지 않는다. USER 메시지 ID가 생성 HASH·활성 임대·
  * 취소 마커·SSE 이벤트 STREAM을 모두 식별한다.</p>
  *
- * <p>접수 스크립트는 USER 메시지 저장까지 한 번에 처리한다. 메시지 저장과 큐 예약을 나누면
- * 장애 구간에서 메시지가 중복되거나 원본 메시지 없이 작업만 등록될 수 있다.</p>
+ * <p>접수 스크립트는 USER 메시지 저장과 작업 접수를 한 번에 처리한다. 둘을 나누면 장애
+ * 구간에서 메시지가 중복되거나 원본 메시지 없이 작업만 남을 수 있다.</p>
  */
 @Repository
 @RequiredArgsConstructor
@@ -60,7 +55,7 @@ public class MirrorGenerationRedisRepository {
 
     /*
      * MIRROR-002 원자 처리 경계:
-     * 멱등성 확인 -> 채팅·메타·메시지 생성 -> 활성 임대 -> 작업 상태 -> 큐 등록.
+     * 멱등성 확인 -> 채팅·메타·메시지 생성 -> 활성 임대 -> 작업 상태.
      */
     private static final DefaultRedisScript<String> ACCEPT_NEW_CHAT_SCRIPT =
             new DefaultRedisScript<>(
@@ -75,8 +70,8 @@ public class MirrorGenerationRedisRepository {
                     local indexType = redis.call('TYPE', KEYS[3]).ok
                     local messageType = redis.call('TYPE', KEYS[4]).ok
                     local generationType = redis.call('TYPE', KEYS[6]).ok
-                    local generationIndexType = redis.call('TYPE', KEYS[8]).ok
-                    local idempotencyIndexType = redis.call('TYPE', KEYS[9]).ok
+                    local generationIndexType = redis.call('TYPE', KEYS[7]).ok
+                    local idempotencyIndexType = redis.call('TYPE', KEYS[8]).ok
                     if metaType ~= 'none' or messageType ~= 'none' or generationType ~= 'none' then
                         return 'CONFLICT'
                     end
@@ -109,9 +104,8 @@ public class MirrorGenerationRedisRepository {
                         'updatedAt', ARGV[4])
                     redis.call('PEXPIRE', KEYS[6], ARGV[8])
                     redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[9])
-                    redis.call('SADD', KEYS[8], ARGV[2])
-                    redis.call('SADD', KEYS[9], KEYS[1])
-                    redis.call('LPUSH', KEYS[7], ARGV[10])
+                    redis.call('SADD', KEYS[7], ARGV[2])
+                    redis.call('SADD', KEYS[8], KEYS[1])
                     return 'CREATED:' .. ARGV[2]
                     """,
                     String.class
@@ -138,8 +132,8 @@ public class MirrorGenerationRedisRepository {
                     local indexType = redis.call('TYPE', KEYS[3]).ok
                     local messageType = redis.call('TYPE', KEYS[4]).ok
                     local generationType = redis.call('TYPE', KEYS[6]).ok
-                    local generationIndexType = redis.call('TYPE', KEYS[8]).ok
-                    local idempotencyIndexType = redis.call('TYPE', KEYS[9]).ok
+                    local generationIndexType = redis.call('TYPE', KEYS[7]).ok
+                    local idempotencyIndexType = redis.call('TYPE', KEYS[8]).ok
                     if (indexType ~= 'none' and indexType ~= 'zset')
                         or (messageType ~= 'stream')
                         or generationType ~= 'none'
@@ -171,9 +165,8 @@ public class MirrorGenerationRedisRepository {
                         'updatedAt', ARGV[4])
                     redis.call('PEXPIRE', KEYS[6], ARGV[7])
                     redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[8])
-                    redis.call('SADD', KEYS[8], ARGV[2])
-                    redis.call('SADD', KEYS[9], KEYS[1])
-                    redis.call('LPUSH', KEYS[7], ARGV[9])
+                    redis.call('SADD', KEYS[7], ARGV[2])
+                    redis.call('SADD', KEYS[8], KEYS[1])
                     return 'CREATED:' .. ARGV[2]
                     """,
                     String.class
@@ -373,22 +366,17 @@ public class MirrorGenerationRedisRepository {
 
     private final StringRedisTemplate redisTemplate;
     private final MirrorRedisProperties properties;
-    private final ObjectMapper objectMapper;
 
-    /** MIRROR-002의 저장과 큐 예약을 원자적으로 처리한다. */
+    /** MIRROR-002의 채팅·메시지 저장과 생성 작업 접수를 원자적으로 처리한다. */
     public MirrorGenerationReservation acceptNewChat(
             MirrorChatMeta meta,
             MirrorChatMessage firstMessage,
             MirrorGeneration generation,
-            MirrorGenerationProfileSnapshot profile,
-            List<MirrorChatMessage> history,
             String clientMessageId
     ) {
         validateReservation(meta.userId(), firstMessage, generation);
         validateNewChat(meta, firstMessage);
-        validateHistory(firstMessage, history, true);
 
-        String queuePayload = queuePayload(firstMessage, generation, profile, history);
         String result = redisTemplate.execute(
                 ACCEPT_NEW_CHAT_SCRIPT,
                 reservationKeys(meta.userId(), meta.mirrorChatId(), firstMessage.messageId(), clientMessageId),
@@ -400,24 +388,19 @@ public class MirrorGenerationRedisRepository {
                 Long.toString(meta.mirrorChatId()),
                 millis(properties.activeGenerationTtl()),
                 millis(properties.generationRetention()),
-                millis(properties.idempotencyTtl()),
-                queuePayload
+                millis(properties.idempotencyTtl())
         );
         return parseReservation(result);
     }
 
-    /** MIRROR-005의 저장과 큐 예약을 원자적으로 처리한다. */
+    /** MIRROR-005의 메시지 저장과 생성 작업 접수를 원자적으로 처리한다. */
     public MirrorGenerationReservation acceptMessage(
             MirrorChatMessage userMessage,
             MirrorGeneration generation,
-            MirrorGenerationProfileSnapshot profile,
-            List<MirrorChatMessage> history,
             String clientMessageId
     ) {
         validateReservation(generation.userId(), userMessage, generation);
-        validateHistory(userMessage, history, false);
 
-        String queuePayload = queuePayload(userMessage, generation, profile, history);
         String result = redisTemplate.execute(
                 ACCEPT_MESSAGE_SCRIPT,
                 reservationKeys(
@@ -433,8 +416,7 @@ public class MirrorGenerationRedisRepository {
                 Long.toString(userMessage.mirrorChatId()),
                 millis(properties.activeGenerationTtl()),
                 millis(properties.generationRetention()),
-                millis(properties.idempotencyTtl()),
-                queuePayload
+                millis(properties.idempotencyTtl())
         );
         return parseReservation(result);
     }
@@ -683,7 +665,6 @@ public class MirrorGenerationRedisRepository {
                 MirrorRedisKeys.chatMessages(mirrorChatId),
                 MirrorRedisKeys.activeUserMessage(mirrorChatId),
                 MirrorRedisKeys.generation(userMessageId),
-                MirrorRedisKeys.GENERATION_PENDING_QUEUE,
                 MirrorRedisKeys.chatGenerationMessages(mirrorChatId),
                 MirrorRedisKeys.chatIdempotencyKeys(mirrorChatId)
         );
@@ -764,64 +745,12 @@ public class MirrorGenerationRedisRepository {
         }
     }
 
-    private String queuePayload(
-            MirrorChatMessage message,
-            MirrorGeneration generation,
-            MirrorGenerationProfileSnapshot profile,
-            List<MirrorChatMessage> history
-    ) {
-        MirrorGenerationQueueMessage queueMessage = new MirrorGenerationQueueMessage(
-                message.messageId(),
-                message.mirrorChatId(),
-                generation.userId(),
-                message.content(),
-                profile,
-                history.stream().map(MirrorGenerationHistoryMessage::from).toList()
-        );
-        try {
-            return objectMapper.writeValueAsString(queueMessage);
-        } catch (JacksonException exception) {
-            throw new IllegalStateException("Failed to serialize the Mirror generation queue message.", exception);
-        }
-    }
-
     private void validateNewChat(MirrorChatMeta meta, MirrorChatMessage firstMessage) {
         MirrorChatMeta expected = MirrorChatMeta.fromFirstMessage(
                 meta.mirrorChatId(), meta.userId(), firstMessage.content(), firstMessage.createdAt()
         );
         if (!meta.equals(expected)) {
             throw new IllegalArgumentException("New chat metadata must be derived from the first USER message.");
-        }
-    }
-
-    private void validateHistory(
-            MirrorChatMessage currentMessage,
-            List<MirrorChatMessage> history,
-            boolean newChat
-    ) {
-        if (history == null) {
-            throw new IllegalArgumentException("history is required.");
-        }
-        if (newChat && !history.isEmpty()) {
-            throw new IllegalArgumentException("A new chat must enqueue an empty history.");
-        }
-
-        long previousCreatedAt = 0L;
-        for (MirrorChatMessage historyMessage : history) {
-            if (historyMessage == null) {
-                throw new IllegalArgumentException("history cannot contain null messages.");
-            }
-            if (historyMessage.mirrorChatId() != currentMessage.mirrorChatId()) {
-                throw new IllegalArgumentException("Every history message must belong to the current chat.");
-            }
-            if (historyMessage.messageId() == currentMessage.messageId()) {
-                throw new IllegalArgumentException("history must exclude the current USER message.");
-            }
-            if (historyMessage.createdAt() < previousCreatedAt
-                    || historyMessage.createdAt() > currentMessage.createdAt()) {
-                throw new IllegalArgumentException("history must be chronological and precede the current message.");
-            }
-            previousCreatedAt = historyMessage.createdAt();
         }
     }
 

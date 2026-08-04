@@ -88,6 +88,19 @@ datame:
       idempotency-ttl: ${MIRROR_IDEMPOTENCY_TTL:P1D}
       cancellation-ttl: ${MIRROR_CANCELLATION_TTL:PT15M}
       max-event-page-size: ${MIRROR_MAX_EVENT_PAGE_SIZE:500}
+    ai:
+      # 이 값은 localhost 기준이라 컨테이너 네트워크에서는 http://ai:8000 으로 덮어쓴다.
+      base-url: ${MIRROR_AI_BASE_URL:http://localhost:8000}
+      # 내부 콜백과 같은 고정 키다. 방향만 반대일 뿐 서버 대 서버 구간은 같은 비밀을 공유한다.
+      api-key: ${INTERNAL_API_KEY}
+      connect-timeout: ${MIRROR_AI_CONNECT_TIMEOUT:PT3S}
+      # 응답 헤더까지의 대기 시간이다. FastAPI가 첫 토큰을 당겨 본 뒤 200을 주므로
+      # 벡터 검색과 LLM 첫 토큰까지의 시간이 여기 포함된다.
+      read-timeout: ${MIRROR_AI_READ_TIMEOUT:PT30S}
+      # 첫 토큰부터 done까지 브라우저 연결을 열어둘 총 시간이다.
+      stream-timeout: ${MIRROR_AI_STREAM_TIMEOUT:PT3M}
+      # 동시에 진행할 수 있는 답변 생성 수다. 초과 요청은 대기하지 않고 즉시 거절된다.
+      max-concurrent-streams: ${MIRROR_AI_MAX_CONCURRENT_STREAMS:32}
   oauth2:
     success-url: ${FRONTEND_OAUTH_SUCCESS_URL}
     failure-url: ${FRONTEND_OAUTH_FAILURE_URL}

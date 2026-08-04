@@ -11,8 +11,6 @@ public final class MirrorRedisKeys {
 
     public static final String CHAT_ID_SEQUENCE = "mirror:id:chat";
     public static final String MESSAGE_ID_SEQUENCE = "mirror:id:message";
-    public static final String GENERATION_PENDING_QUEUE = "queue:mirror:pending";
-    public static final String GENERATION_PROCESSING_QUEUE = "queue:mirror:processing";
 
     private MirrorRedisKeys() {
     }

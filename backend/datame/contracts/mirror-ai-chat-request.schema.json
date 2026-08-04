@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "mirror-generation-queue-message.schema.json",
-  "title": "MirrorGenerationQueueMessage",
+  "$id": "mirror-ai-chat-request.schema.json",
+  "title": "MirrorAiChatRequest",
   "type": "object",
   "additionalProperties": false,
   "required": [
