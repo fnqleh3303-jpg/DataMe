@@ -18,6 +18,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import * as notificationApi from '@/api/notification'
+import * as analysisApi from '@/api/analysis'
 
 // 알림 종류별 아이콘·색 (서버 type 기준 — 새 종류가 생기면 여기만 추가)
 const TYPE_META = {
@@ -130,24 +131,140 @@ export const useNotificationStore = defineStore('notifications', () => {
   */
   const analysis = ref({ running: false, progress: 0 })
 
-  let timer = null
-  const TICK_MS = 600
-  const STEP = 5
+  /*
+    진행률은 서버 상태(JobStatus)를 3초마다 물어 정한다.
+    단계마다 목표 퍼센트가 있고, 다음 단계를 기다리는 동안에는 목표 직전까지만
+    조금씩 채운다. 그러지 않으면 오래 걸리는 ANALYZING 구간에서 숫자가 멈춰
+    "죽은 화면"처럼 보인다.
+  */
+  // 순서가 곧 진행 순서다 (백엔드 JobStatus 의 progressRank 와 같다)
+  const STAGES = [
+    ['CREATED', 5],
+    ['UPLOADED', 15],
+    ['QUEUED', 25],
+    ['VALIDATING', 40],
+    ['PARSING', 55],
+    ['ANALYZING', 75],
+    ['REVIEW_REQUIRED', 90],
+    ['APPLIED', 97],
+    ['COMPLETED', 100],
+  ]
+  const STAGE_INDEX = new Map(STAGES.map(([name], index) => [name, index]))
+  // 이 상태가 오면 더 이상 묻지 않는다 (JobStatus.isTerminal 과 같은 기준)
+  const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED'])
+
+  const POLL_MS = 3000
+  const CREEP_MS = 700
+  const CREEP_STEP = 0.6
+  // 목표에 닿기 직전까지만 채운다 (도착은 실제 상태가 왔을 때만)
+  const CREEP_MARGIN = 2
+
+  const STORAGE_KEY = 'dm.analysisJobId'
+
+  let pollTimer = null
+  let creepTimer = null
+  /*
+    ceiling = 다음 단계 직전까지. 이 값까지만 야금야금 채운다.
+    (지금 단계 값까지만 채우면 도착하자마자 멈춰 죽은 화면처럼 보인다)
+  */
+  let ceiling = 0
 
   function stopTicking() {
-    clearInterval(timer)
-    timer = null
+    clearInterval(pollTimer)
+    clearInterval(creepTimer)
+    pollTimer = null
+    creepTimer = null
   }
 
-  /*
-    ⚠️ 진행률을 알려주는 백엔드가 아직 없어 시간에 따라 흉내낸다.
-       API 가 붙으면 이 타이머를 지우고 서버가 준 진행률을 넣으면 된다.
-       (setProgress 를 그대로 쓰면 화면은 고칠 필요가 없다)
-  */
-  function startAnalysis() {
-    analysis.value = { running: true, progress: 0 }
+  function rememberJob(jobId) {
+    try {
+      if (jobId) localStorage.setItem(STORAGE_KEY, String(jobId))
+      else localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // 시크릿 모드 등 — 이번 세션에서만 유지된다
+    }
+  }
+
+  async function poll(jobId) {
+    let status
+    try {
+      const res = await analysisApi.fetchAnalysisStatus(jobId)
+      status = res?.status
+    } catch {
+      // 일시적인 실패는 넘긴다 (다음 주기에 다시 묻는다)
+      return
+    }
+    if (!status) return
+
+    if (status === 'FAILED' || status === 'CANCELLED') {
+      failAnalysis(status)
+      return
+    }
+
+    const index = STAGE_INDEX.get(status)
+    if (index === undefined) return
+
+    // 이 단계의 값으로 올리고(뒤로는 가지 않는다), 다음 단계 직전까지를 채울 상한으로 삼는다
+    const reached = STAGES[index][1]
+    const next = STAGES[index + 1]?.[1] ?? 100
+    analysis.value.progress = Math.max(analysis.value.progress, reached)
+    ceiling = Math.max(ceiling, next - CREEP_MARGIN)
+
+    if (TERMINAL.has(status)) finishAnalysis()
+  }
+
+  /**
+   * 분석 진행률 추적 시작.
+   * @param {number} jobId  POST /analysis-jobs 가 준 값
+   */
+  function startAnalysis(jobId) {
     stopTicking()
-    timer = setInterval(() => setProgress(analysis.value.progress + STEP), TICK_MS)
+    // 첫 응답이 오기 전에도 조금은 움직이도록 QUEUED 직전까지를 상한으로 둔다
+    ceiling = STAGES[2][1] - CREEP_MARGIN
+    analysis.value = { running: true, progress: 0 }
+    if (!jobId) return
+
+    rememberJob(jobId)
+
+    // 다음 단계 직전까지 천천히 채운다 (숫자가 멈춰 보이지 않게)
+    creepTimer = setInterval(() => {
+      if (analysis.value.progress < ceiling) {
+        analysis.value.progress = Math.min(ceiling, analysis.value.progress + CREEP_STEP)
+      }
+    }, CREEP_MS)
+
+    poll(jobId)
+    pollTimer = setInterval(() => poll(jobId), POLL_MS)
+  }
+
+  // 새로고침으로 끊긴 추적을 되살린다 (진행 중이던 jobId 를 기억해 둔다)
+  function resumeAnalysis() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved) startAnalysis(Number(saved))
+    } catch {
+      // localStorage 를 못 읽으면 되살리지 않는다
+    }
+  }
+
+  function failAnalysis(status) {
+    stopTicking()
+    rememberJob(null)
+    analysis.value = { running: false, progress: 0 }
+
+    items.value.unshift({
+      id: `local-${Date.now()}`,
+      icon: '⚠️',
+      tone: 'coral',
+      title:
+        status === 'CANCELLED'
+          ? '대화 분석이 취소됐어요'
+          : '대화 분석에 실패했어요. 파일을 다시 확인해 주세요',
+      time: '방금',
+      unread: true,
+      group: 'today',
+      local: true,
+    })
   }
 
   function setProgress(value) {
@@ -158,6 +275,7 @@ export const useNotificationStore = defineStore('notifications', () => {
 
   function finishAnalysis() {
     stopTicking()
+    rememberJob(null)
     analysis.value = { running: false, progress: 100 }
     /*
       분석이 끝나면 서버가 ANALYSIS_COMPLETED 알림을 만든다 → 목록을 다시 가져온다.
@@ -189,6 +307,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     remove,
     analysis,
     startAnalysis,
+    resumeAnalysis,
     setProgress,
     finishAnalysis,
   }

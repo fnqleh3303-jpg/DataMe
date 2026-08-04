@@ -82,18 +82,18 @@ async function startAnalysis(payload) {
     return
   }
 
+  let jobId
   try {
     // 대화 원문은 브라우저에서 암호화한 뒤 보낸다. 평문은 서버로 나가지 않는다.
     const text = await readChatFiles(payload.files)
-    await requestAnalysis({ text, relationId: payload.relationId })
+    jobId = await requestAnalysis({ text, relationId: payload.relationId })
   } catch (error) {
     toast.show(`분석 요청에 실패했어요. ${error.message}`)
     return
   }
 
-  // TODO: jobId 로 GET /analysis-jobs/{jobId} 를 폴링해 실제 진행률로 바꾼다
-  //       (지금은 진행률을 흉내내는 타이머)
-  notifications.startAnalysis()
+  // 이 jobId 의 상태를 물어가며 실제 진행률을 보여준다
+  notifications.startAnalysis(jobId)
 
   toast.show('대화 분석이 진행중이에요. 끝나면 알림으로 알려드려요.', { spinner: true })
 
