@@ -7,8 +7,6 @@ BE 가 조립한 컨텍스트를 받아 LLM 응답을 SSE 로 스트리밍한다
 - 스트림 개시 후 실패: 이미 200 헤더가 나갔으므로 error 이벤트로 종료
 """
 import logging
-import re
-from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated, Final
 
@@ -23,15 +21,18 @@ from app.analysis.vector_store import (
     search_chunks,
 )
 from app.api.deps import get_embedder, get_provider
+from app.api.streaming import (
+    RISK_HINT,
+    RISK_PATTERN,
+    SSE_HEADERS,
+    as_data_block,
+    stream_events,
+)
 from app.core.exceptions import AIServiceError
-from app.providers.base import LLMProvider, ProviderStreamChunk, StreamEnd
+from app.providers.base import LLMProvider
 from app.schemas.mirror import (
-    DoneEvent,
-    ErrorEvent,
     MessageRole,
     MirrorChatMessageRequest,
-    TokenEvent,
-    Usage,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,21 +46,7 @@ _REPRESENTATIVE_LIMIT: Final = 3
 # 지식 검색 개수. BE 가 지정하지 않으므로 AI 가 정한다
 _KNOWLEDGE_SEARCH_LIMIT: Final = 5
 
-# 위험 신호 표현. 프롬프트 지시만으로는 완곡한 표현을 놓치는 경우가 있어
-# 감지 결과를 힌트로 덧붙인다. 오탐이 나도 안내가 한 번 더 붙을 뿐이며
-# 응답 자체는 모델이 맥락을 보고 만든다
-_RISK_PATTERN: Final = re.compile(
-    r"죽고\s*싶|죽어\s*버리|자살|자해|"
-    r"사라지고\s*싶|없어지고\s*싶|"
-    r"살기\s*싫|살고\s*싶지\s*않|살아야\s*하나|"
-    r"(?:다|모든\s*걸|전부)\s*(?:놓아\s*버리|그만하고\s*싶|끝내고\s*싶)|"
-    r"(?:사는\s*게|인생|다)\s*의미\s*없"
-)
 
-_RISK_HINT: Final = (
-    "[주의] 이 질문에는 위험 신호가 있을 수 있다. 안전 규칙을 반드시 적용하고, "
-    "감정을 먼저 받아준 뒤 상담전화 안내 문구를 그대로 포함한다."
-)
 
 
 _INSTRUCTIONS: Final = """\
@@ -112,9 +99,6 @@ _INSTRUCTIONS: Final = """\
   자연스럽게 돌아온다
 """
 
-def _sse(event: TokenEvent | DoneEvent | ErrorEvent) -> str:
-    """계약 이벤트를 SSE 한 건으로 직렬화한다."""
-    return f"data: {event.model_dump_json(by_alias=True)}\n\n"
 
 @dataclass(frozen=True)
 class RetrievedContext:
@@ -199,7 +183,7 @@ def _build_user_content(
 
     samples = tuple(context.style) + tuple(context.representative)
     if samples:
-        lines.append(_as_data("말투 예시", samples))
+        lines.append(as_data_block("말투 예시", samples))
 
     if request.history:
         turns = "\n".join(
@@ -210,46 +194,21 @@ def _build_user_content(
 
     lines.append(f"[질문] {request.question}")
 
-    if _RISK_PATTERN.search(request.question):
+    if RISK_PATTERN.search(request.question):
         logger.info("위험 신호가 감지되어 안전 지침을 강조합니다")
-        lines.append(_RISK_HINT)
+        lines.append(RISK_HINT)
 
     return "\n\n".join(lines)
 
 
-def _as_data(label: str, items: tuple[str, ...]) -> str:
-    """검색 결과를 지시와 구분되는 데이터 블록으로 감싼다."""
-    body = "\n".join(f"- {item}" for item in items)
-    return f"[{label}]\n<<<\n{body}\n>>>"
+
 
 def _as_dated_data(label: str, items: tuple[tuple[str, str], ...]) -> str:
     """시점을 붙인 데이터 블록. 언제 언급된 사실인지 알 수 있게 한다."""
     body = "\n".join(f"- {period[:7]}: {text}" if period else f"- {text}" for text, period in items)
     return f"[{label}]\n<<<\n{body}\n>>>"
 
-async def _events(
-    first: ProviderStreamChunk, rest: AsyncIterator[ProviderStreamChunk]
-) -> AsyncIterator[str]:
-    """개시 성공 이후의 스트림을 SSE 로 변환한다."""
 
-    def _to_event(chunk: ProviderStreamChunk) -> TokenEvent | DoneEvent:
-        if isinstance(chunk, StreamEnd):
-            return DoneEvent(
-                content=chunk.content,
-                usage=Usage(input=chunk.usage.input, output=chunk.usage.output),
-            )
-        return TokenEvent(delta=chunk.delta)
-
-    try:
-        yield _sse(_to_event(first))
-        async for chunk in rest:
-            yield _sse(_to_event(chunk))
-    except AIServiceError as e:
-        logger.warning("스트림 중단: %s", type(e).__name__)
-        yield _sse(e.to_stream_event())
-    except Exception:
-        logger.exception("스트림 처리 중 예기치 못한 오류")
-        yield _sse(AIServiceError().to_stream_event())
 
 
 @router.post("/mirror-chats/messages")
@@ -270,10 +229,7 @@ async def create_mirror_chat_message(
     first = await anext(stream)
 
     return StreamingResponse(
-        _events(first, stream),
+        stream_events(first, stream),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "X-Accel-Buffering": "no",  # 프록시 버퍼링으로 토큰이 몰려 나가는 것 방지
-        },
+        headers=SSE_HEADERS,
     )
