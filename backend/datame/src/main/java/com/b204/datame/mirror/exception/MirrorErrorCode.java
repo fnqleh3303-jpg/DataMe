@@ -14,7 +14,7 @@ public enum MirrorErrorCode {
     INVALID_PAGINATION(HttpStatus.BAD_REQUEST, "페이지 조회 조건이 올바르지 않습니다."),
     CHAT_NOT_FOUND(HttpStatus.NOT_FOUND, "대화를 찾을 수 없습니다."),
     GENERATION_IN_PROGRESS(HttpStatus.CONFLICT, "현재 대화의 AI 답변을 생성하고 있습니다."),
-    IDEMPOTENCY_CONFLICT(HttpStatus.CONFLICT, "Idempotency-Key가 다른 요청에서 이미 사용되었습니다."),
+    GENERATION_ALREADY_ACCEPTED(HttpStatus.CONFLICT, "이미 접수된 질문입니다. 대화를 다시 불러오세요."),
     STORE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "채팅 저장소를 일시적으로 사용할 수 없습니다."),
     INVALID_STORE_STATE(HttpStatus.INTERNAL_SERVER_ERROR, "채팅 저장 상태가 올바르지 않습니다.");
 

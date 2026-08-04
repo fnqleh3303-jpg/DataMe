@@ -1,5 +1,8 @@
 package com.b204.datame.mirror.service;
 
+import com.b204.datame.mirror.ai.MirrorAiChatClient;
+import com.b204.datame.mirror.ai.MirrorAiChatProperties;
+import com.b204.datame.mirror.ai.MirrorAiStreamException;
 import com.b204.datame.mirror.domain.MirrorChatMessage;
 import com.b204.datame.mirror.domain.MirrorChatMeta;
 import com.b204.datame.mirror.domain.MirrorGeneration;
@@ -10,25 +13,38 @@ import com.b204.datame.mirror.dto.res.MirrorChatCreatedResponse;
 import com.b204.datame.mirror.dto.res.MirrorMessageAcceptedResponse;
 import com.b204.datame.mirror.exception.MirrorErrorCode;
 import com.b204.datame.mirror.exception.MirrorException;
+import com.b204.datame.mirror.messaging.MirrorAiChatRequest;
+import com.b204.datame.mirror.messaging.MirrorGenerationHistoryMessage;
 import com.b204.datame.mirror.messaging.MirrorGenerationProfileSnapshot;
 import com.b204.datame.mirror.repository.MirrorChatRedisRepository;
 import com.b204.datame.mirror.repository.MirrorGenerationRedisRepository;
+import com.b204.datame.mirror.sse.MirrorChatStreamHandler;
+import com.b204.datame.mirror.sse.MirrorSseConnectionRegistry;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * MIRROR-002와 MIRROR-005의 애플리케이션 흐름을 조율한다.
  *
  * <p>Controller는 인증 사용자와 HTTP 입력만 전달하고, 이 서비스가 입력 정규화, 멱등성,
- * 소유권, 프로필·이전 대화 조립, Redis 원자 명령 결과의 HTTP 의미 변환을 담당한다.
- * 실제 AI 호출과 답변 생성은 pending 큐를 소비하는 FastAPI 워커의 책임이다.</p>
+ * 소유권, 프로필·이전 대화 조립, Redis 원자 명령 결과의 HTTP 의미 변환을 담당한다.</p>
+ *
+ * <p>질문을 저장한 뒤 FastAPI를 직접 호출해 답변을 SSE로 중계한다. 저장 전에 실패하면 아직
+ * 응답이 시작되지 않았으므로 일반 HTTP 오류가 되고, 저장 뒤에 실패하면 이미 열린 스트림의
+ * error 이벤트로 전달된다.</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MirrorChatCommandService {
@@ -38,17 +54,27 @@ public class MirrorChatCommandService {
     private static final String NEW_CHAT_IDEMPOTENCY_SCOPE = "new-chat-";
     private static final String MESSAGE_IDEMPOTENCY_SCOPE = "message-";
 
+    // 토큰보다 먼저 보내는 첫 이벤트다. 새 대화의 식별자를 FE가 이 이벤트로 받는다.
+    private static final String EVENT_ACCEPTED = "accepted";
+    private static final String BUSY_CODE = "AI_BUSY";
+    private static final String INTERNAL_ERROR_CODE = "INTERNAL_ERROR";
+
     private final MirrorChatRedisRepository chatRepository;
     private final MirrorGenerationRedisRepository generationRepository;
     private final MirrorProfileSnapshotFactory profileSnapshotFactory;
+    private final MirrorSseConnectionRegistry connectionRegistry;
+    private final MirrorAiChatClient aiChatClient;
+    private final MirrorAiChatProperties aiChatProperties;
+    // 필드 이름이 MirrorSseConfig의 빈 이름과 같아야 자동 구성된 executor와 구분된다.
+    private final ThreadPoolTaskExecutor mirrorStreamExecutor;
 
     /**
-     * 새 대화와 최초 질문을 저장하고 비동기 AI 작업을 함께 예약한다.
+     * 새 대화와 최초 질문을 저장하고 AI 답변을 SSE로 중계한다.
      *
-     * <p>Spring은 AI 응답을 기다리지 않는다. Redis Lua 명령이 채팅 메타데이터, USER 메시지,
-     * 생성 상태, 멱등성 키, pending 큐 등록을 한 번에 처리한 뒤 이 메서드는 202 응답 값을 반환한다.</p>
+     * <p>Redis Lua 명령이 채팅 메타데이터, USER 메시지, 생성 상태, 멱등성 키를 한 번에 처리한다.
+     * 그 뒤 accepted 이벤트로 새 대화의 식별자를 먼저 알리고 토큰을 이어서 보낸다.</p>
      */
-    public MirrorChatCreatedResponse createChat(
+    public SseEmitter createChat(
             long userId,
             String rawIdempotencyKey,
             String rawQuestion
@@ -59,12 +85,13 @@ public class MirrorChatCommandService {
                 NEW_CHAT_IDEMPOTENCY_SCOPE
         );
 
+        MirrorChatCreatedResponse accepted;
+        MirrorAiChatRequest aiRequest;
         try {
-            // HTTP 재시도는 새 ID 발급이나 MySQL 조회 전에 기존 접수 결과를 우선 복원한다.
-            // 동시에 들어온 요청은 아래 Lua 스크립트가 한 번 더 검사하므로 이 선조회만 믿지 않는다.
-            var replay = generationRepository.findIdempotentUserMessageId(userId, idempotencyKey);
-            if (replay.isPresent()) {
-                return restoreCreatedChat(userId, replay.get());
+            // 재시도는 이미 접수된 생성에 다시 붙을 수 없다. 스트림을 이어받는 수단이 없으므로
+            // FE가 대화를 다시 불러와 저장된 답변을 확인해야 한다.
+            if (generationRepository.findIdempotentUserMessageId(userId, idempotencyKey).isPresent()) {
+                throw new MirrorException(MirrorErrorCode.GENERATION_ALREADY_ACCEPTED);
             }
 
             // 프로필 조회가 실패한 요청은 Redis ID를 소비하지 않도록 ID 발급보다 먼저 수행한다.
@@ -92,38 +119,39 @@ public class MirrorChatCommandService {
                     now
             );
 
-            // 저장과 큐 등록 사이에 장애가 생겨 한쪽만 남지 않도록 Repository의 Lua 경계를 사용한다.
+            // 저장과 작업 접수 사이에 장애가 생겨 한쪽만 남지 않도록 Repository의 Lua 경계를 사용한다.
             MirrorGenerationReservation reservation = generationRepository.acceptNewChat(
                     meta,
                     firstMessage,
                     generation,
-                    profile,
-                    List.of(),
                     idempotencyKey
             );
+            requireAccepted(reservation);
 
-            return switch (reservation.status()) {
-                case CREATED -> new MirrorChatCreatedResponse(
-                        mirrorChatId,
-                        meta.title(),
-                        userMessageId
-                );
-                case REPLAY -> restoreCreatedChat(userId, reservation.userMessageId());
-                case BUSY -> throw new MirrorException(MirrorErrorCode.GENERATION_IN_PROGRESS);
-            };
+            accepted = new MirrorChatCreatedResponse(mirrorChatId, meta.title(), userMessageId);
+            aiRequest = new MirrorAiChatRequest(
+                    userMessageId,
+                    mirrorChatId,
+                    userId,
+                    question,
+                    profile,
+                    List.of()
+            );
         } catch (DataAccessException exception) {
             // Redis와 MySQL의 일시 장애를 FE가 재시도 가능한 503 계약으로 통일한다.
             throw new MirrorException(MirrorErrorCode.STORE_UNAVAILABLE, exception);
         }
+
+        return startStream(userId, accepted.mirrorChatId(), accepted.userMessageId(), accepted, aiRequest);
     }
 
     /**
-     * 기존 대화에 질문을 저장하고 직전 대화와 프로필을 포함한 AI 작업을 예약한다.
+     * 기존 대화에 질문을 저장하고 AI 답변을 SSE로 중계한다.
      *
-     * <p>현재 질문은 queue payload의 question에 별도로 들어간다. 따라서 history는 USER 메시지를
+     * <p>현재 질문은 요청 본문의 question에 별도로 들어간다. 따라서 history는 USER 메시지를
      * 저장하기 전에 읽어 같은 질문이 history와 question에 중복되지 않게 한다.</p>
      */
-    public MirrorMessageAcceptedResponse sendMessage(
+    public SseEmitter sendMessage(
             long userId,
             long mirrorChatId,
             String rawIdempotencyKey,
@@ -136,16 +164,17 @@ public class MirrorChatCommandService {
                 MESSAGE_IDEMPOTENCY_SCOPE
         );
 
+        MirrorMessageAcceptedResponse accepted;
+        MirrorAiChatRequest aiRequest;
         try {
             // 존재 여부와 소유권을 구분하지 않아 다른 사용자의 대화 ID 탐색을 막는다.
             if (!chatRepository.existsOwnedBy(mirrorChatId, userId)) {
                 throw new MirrorException(MirrorErrorCode.CHAT_NOT_FOUND);
             }
 
-            // 활성 작업보다 재시도를 먼저 확인해야 처리 중인 최초 요청도 정상 202로 재생된다.
-            var replay = generationRepository.findIdempotentUserMessageId(userId, idempotencyKey);
-            if (replay.isPresent()) {
-                return restoreAcceptedMessage(userId, mirrorChatId, replay.get());
+            // 활성 작업보다 재시도를 먼저 확인해 이미 접수된 질문을 새 생성으로 만들지 않는다.
+            if (generationRepository.findIdempotentUserMessageId(userId, idempotencyKey).isPresent()) {
+                throw new MirrorException(MirrorErrorCode.GENERATION_ALREADY_ACCEPTED);
             }
 
             // 불필요한 프로필 조회를 줄이는 선검사이며, 실제 동시성 제어는 Lua가 다시 수행한다.
@@ -177,12 +206,10 @@ public class MirrorChatCommandService {
 
             MirrorGenerationReservation reservation;
             try {
-                // USER 메시지 저장, 읽음 시각 갱신, 생성 상태, 큐 등록을 원자적으로 실행한다.
+                // USER 메시지 저장, 읽음 시각 갱신, 생성 상태를 원자적으로 실행한다.
                 reservation = generationRepository.acceptMessage(
                         userMessage,
                         generation,
-                        profile,
-                        history,
                         idempotencyKey
                 );
             } catch (IllegalArgumentException exception) {
@@ -192,20 +219,23 @@ public class MirrorChatCommandService {
                 }
                 throw exception;
             }
+            requireAccepted(reservation);
 
-            return switch (reservation.status()) {
-                case CREATED -> new MirrorMessageAcceptedResponse(userMessageId);
-                case REPLAY -> restoreAcceptedMessage(
-                        userId,
-                        mirrorChatId,
-                        reservation.userMessageId()
-                );
-                case BUSY -> throw new MirrorException(MirrorErrorCode.GENERATION_IN_PROGRESS);
-            };
+            accepted = new MirrorMessageAcceptedResponse(userMessageId);
+            aiRequest = new MirrorAiChatRequest(
+                    userMessageId,
+                    mirrorChatId,
+                    userId,
+                    question,
+                    profile,
+                    history.stream().map(MirrorGenerationHistoryMessage::from).toList()
+            );
         } catch (DataAccessException exception) {
             // 접수 결과를 알 수 없는 경우에도 같은 Idempotency-Key로 안전하게 재시도할 수 있다.
             throw new MirrorException(MirrorErrorCode.STORE_UNAVAILABLE, exception);
         }
+
+        return startStream(userId, mirrorChatId, accepted.userMessageId(), accepted, aiRequest);
     }
 
     /**
@@ -220,6 +250,10 @@ public class MirrorChatCommandService {
             // 예: 메시지 9001의 AI 답변을 생성 중이라면, 생성 처리가 삭제 사실을 확인하고 중단할 수 있도록
             // 9001의 취소 표시만 잠시 남기고 대화 501에 속한 나머지 데이터는 한 번에 삭제한다.
             generationRepository.deleteChat(mirrorChatId, userId);
+
+            // 삭제된 대화의 SSE 연결은 서버가 먼저 끊는다. 남겨두면 취소된 생성의 토큰을
+            // 기다리다 만료될 뿐이고, 클라이언트는 사라진 대화의 화면을 열어둔 채로 남는다.
+            connectionRegistry.closeByChatId(mirrorChatId);
         } catch (DataAccessException exception) {
             // Redis 연결 실패처럼 잠시 후 재시도할 수 있는 장애다.
             throw new MirrorException(MirrorErrorCode.STORE_UNAVAILABLE, exception);
@@ -232,38 +266,82 @@ public class MirrorChatCommandService {
         }
     }
 
-    private MirrorChatCreatedResponse restoreCreatedChat(long userId, long userMessageId) {
-        MirrorGeneration generation = findReplayGeneration(userId, userMessageId);
-        MirrorChatMeta meta = chatRepository
-                .findOwnedBy(generation.mirrorChatId(), userId)
-                .orElseThrow(() -> new MirrorException(MirrorErrorCode.INVALID_STORE_STATE));
-        return new MirrorChatCreatedResponse(
-                meta.mirrorChatId(),
-                meta.title(),
-                userMessageId
-        );
+    /** 접수 결과가 CREATED가 아니면 스트림을 열지 않고 HTTP 오류로 끝낸다. */
+    private void requireAccepted(MirrorGenerationReservation reservation) {
+        switch (reservation.status()) {
+            case CREATED -> {
+            }
+            case REPLAY -> throw new MirrorException(MirrorErrorCode.GENERATION_ALREADY_ACCEPTED);
+            case BUSY -> throw new MirrorException(MirrorErrorCode.GENERATION_IN_PROGRESS);
+        }
     }
 
-    private MirrorMessageAcceptedResponse restoreAcceptedMessage(
+    /**
+     * SSE 연결을 열고 FastAPI 스트림 소비를 전용 스레드에 넘긴다.
+     *
+     * <p>요청 스레드는 여기서 반납된다. 사용자가 화면을 떠나도 넘겨받은 스레드가 done까지
+     * 소비해 답변을 저장한다.</p>
+     */
+    private SseEmitter startStream(
             long userId,
             long mirrorChatId,
-            long userMessageId
+            long userMessageId,
+            Object acceptedPayload,
+            MirrorAiChatRequest aiRequest
     ) {
-        MirrorGeneration generation = findReplayGeneration(userId, userMessageId);
-        if (generation.mirrorChatId() != mirrorChatId) {
-            throw new MirrorException(MirrorErrorCode.IDEMPOTENCY_CONFLICT);
+        SseEmitter emitter = new SseEmitter(aiChatProperties.streamTimeout().toMillis());
+        connectionRegistry.register(userId, mirrorChatId, emitter);
+
+        // 정상 종료·만료·전송 실패를 모두 해제해야 chatActive 판단이 참으로 굳지 않는다.
+        emitter.onCompletion(() -> connectionRegistry.unregister(mirrorChatId, emitter));
+        emitter.onTimeout(() -> connectionRegistry.unregister(mirrorChatId, emitter));
+        emitter.onError(throwable -> connectionRegistry.unregister(mirrorChatId, emitter));
+
+        MirrorChatStreamHandler handler = new MirrorChatStreamHandler(
+                emitter,
+                userId,
+                mirrorChatId,
+                userMessageId,
+                connectionRegistry,
+                generationRepository,
+                chatRepository
+        );
+
+        // 토큰보다 반드시 먼저 나가야 하므로 작업을 넘기기 전에 보낸다.
+        sendAccepted(emitter, acceptedPayload);
+
+        try {
+            mirrorStreamExecutor.execute(() -> consume(handler, aiRequest));
+        } catch (RejectedExecutionException exception) {
+            // 동시 생성 상한을 넘었다. 이미 응답이 시작됐으므로 error 이벤트로 알린다.
+            log.warn("동시 생성 상한을 초과했다. userMessageId={}", userMessageId, exception);
+            handler.fail(BUSY_CODE, "동시 생성 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.");
         }
-        return new MirrorMessageAcceptedResponse(userMessageId);
+        return emitter;
     }
 
-    private MirrorGeneration findReplayGeneration(long userId, long userMessageId) {
-        MirrorGeneration generation = generationRepository
-                .findByUserMessageId(userMessageId)
-                .orElseThrow(() -> new MirrorException(MirrorErrorCode.INVALID_STORE_STATE));
-        if (generation.userId() != userId) {
-            throw new MirrorException(MirrorErrorCode.IDEMPOTENCY_CONFLICT);
+    private void sendAccepted(SseEmitter emitter, Object payload) {
+        try {
+            emitter.send(SseEmitter.event().name(EVENT_ACCEPTED).data(payload));
+        } catch (IOException | IllegalStateException exception) {
+            // 첫 이벤트부터 끊긴 경우다. 생성은 그대로 진행되고 답변은 저장된다.
+            log.debug("accepted 이벤트를 보내지 못했다.", exception);
         }
-        return generation;
+    }
+
+    private void consume(MirrorChatStreamHandler handler, MirrorAiChatRequest aiRequest) {
+        try {
+            aiChatClient.streamAnswer(aiRequest, handler);
+        } catch (MirrorAiStreamException exception) {
+            handler.fail(exception.getErrorCode(), exception.getMessage());
+        } catch (RuntimeException exception) {
+            log.error(
+                    "미러 AI 답변 중계에서 예기치 못한 오류가 발생했다. userMessageId={}",
+                    aiRequest.userMessageId(),
+                    exception
+            );
+            handler.fail(INTERNAL_ERROR_CODE, "답변 생성 중 오류가 발생했습니다.");
+        }
     }
 
     private MirrorChatMessage userMessage(
