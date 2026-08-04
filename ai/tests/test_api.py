@@ -332,12 +332,20 @@ class _SearchRecorder:
         self.searches: list[dict[str, Any]] = []
         self.representative_calls: list[dict[str, Any]] = []
 
-    async def search_chunks(self, query: str, **kwargs: Any) -> list[tuple[str, str]]:
+    async def search_chunks(self, query: str, **kwargs: Any) -> list[Any]:
         if self._error:
             raise self._error
         self.searches.append({"query": query, **kwargs})
-        return [(f"{kwargs['chunk_type']} 결과", "2025-03-01T00:00:00+09:00")]
+        from app.analysis.vector_store import SearchHit
 
+        return [
+            SearchHit(
+                text=f"{kwargs['chunk_type']} 결과",
+                created_at="2025-03-01T00:00:00+09:00",
+                relation_id=2,
+            )
+        ]
+    
     async def fetch_representative_samples(self, **kwargs: Any) -> list[str]:
         if self._error:
             raise self._error

@@ -52,6 +52,13 @@ class Chunk:
     created_at: datetime
     is_representative: bool = False
 
+@dataclass(frozen=True)
+class SearchHit:
+    """검색 결과 한 건."""
+
+    text: str
+    created_at: str
+    relation_id: int
 
 def build_style_chunks(conversation: Conversation) -> list[Chunk]:
     """본인 발화에서 말투 청크를 만든다.
@@ -178,23 +185,29 @@ async def delete_chunks(*, user_id: int, relation_id: int | None = None) -> None
         logger.error("벡터 삭제에 실패했습니다: userId=%s", user_id)
         raise VectorStoreError() from e
 
-
 async def search_chunks(
     query: str,
     *,
     user_id: int,
     embedder: Embedder,
     relation_id: int | None = None,
+    relation_ids: list[int] | None = None,
     chunk_type: str | None = None,
     top_k: int = 5,
-) -> list[tuple[str, str]]:
+) -> list[SearchHit]:
     """질문과 유사한 청크를 찾는다.
 
-    Returns:
-        (본문, ISO 형식 시각) 목록.
+    대표 샘플로만 쓰이는 짧은 발화는 검색 대상에서 제외한다.
     """
     vectors = await embedder.embed([query])
-    conditions = list(owner_filter(user_id=user_id, relation_id=relation_id).must or [])
+    conditions = list(
+        (
+            owner_filter(
+                user_id=user_id, relation_id=relation_id, relation_ids=relation_ids
+            ).must
+        )
+        or []
+    )
 
     if chunk_type is not None:
         conditions.append(
@@ -222,16 +235,20 @@ async def search_chunks(
         raise VectorStoreError() from e
 
     return [
-        (point.payload[FIELD_TEXT], point.payload.get(FIELD_CREATED_AT, ""))
+        SearchHit(
+            text=point.payload[FIELD_TEXT],
+            created_at=point.payload.get(FIELD_CREATED_AT, ""),
+            relation_id=point.payload.get(FIELD_RELATION_ID, 0),
+        )
         for point in response.points
         if point.payload
     ]
-    
 
 async def fetch_representative_samples(
     *,
     user_id: int,
     relation_id: int | None = None,
+    relation_ids: list[int] | None = None,
     limit: int | None = None,
 ) -> list[str]:
     """대표 말투 샘플을 조회한다.
@@ -240,7 +257,12 @@ async def fetch_representative_samples(
     같은 결과가 나온다. 그 사람이 자주 쓰는 짧은 응답을 프롬프트에
     포함시키기 위한 것이다.
     """
-    conditions = list(owner_filter(user_id=user_id, relation_id=relation_id).must or [])
+    conditions = list(
+        owner_filter(
+            user_id=user_id, relation_id=relation_id, relation_ids=relation_ids
+        ).must
+        or []
+    )
     conditions.append(
         models.FieldCondition(
             key=FIELD_IS_REPRESENTATIVE, match=models.MatchValue(value=True)
