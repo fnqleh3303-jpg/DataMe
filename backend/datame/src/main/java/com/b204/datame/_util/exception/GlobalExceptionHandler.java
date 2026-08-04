@@ -4,6 +4,7 @@ import com.b204.datame._util.response.ApiResponse;
 import com.b204.datame._util.storage.Exception.StorageException;
 import com.b204.datame.mirror.exception.MirrorException;
 import com.b204.datame.profile.exception.ProfileException;
+import com.b204.datame.profile.share.exception.ProfileShareException;
 import com.b204.datame.analysis.exception.AnalysisException;
 import com.b204.datame.user.Exception.UserException;
 import lombok.extern.slf4j.Slf4j;
@@ -71,6 +72,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
+
+    @ExceptionHandler(ProfileShareException.class)
+    public ResponseEntity<ApiResponse<Void>> handleProfileShareException(ProfileShareException e) {
+        log.warn("프로필 공유 설정 요청 실패: {}", e.getErrorCode().getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(
+                        e.getErrorCode().getStatus().value(),
+                        e.getErrorCode().getMessage()
+                ));
     }
 
     @ExceptionHandler(MirrorException.class)
