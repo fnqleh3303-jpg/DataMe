@@ -28,7 +28,11 @@ public class WordHabitQueryService {
     private final WordCountRepository wordCountRepository;
 
     public WordHabitsResponseDto getWordHabits(Long userId, Long relationId) {
-        ProfileEntity profile = currentProfileFinder.findByRelationId(userId, relationId);
+        return toWordHabits(currentProfileFinder.findByRelationId(userId, relationId));
+    }
+
+    /** 현재·과거 프로필 모두 저장된 profileId를 기준으로 동일한 말습관 상세를 조회한다. */
+    public WordHabitsResponseDto toWordHabits(ProfileEntity profile) {
         WordAnalysisEntity analysis = wordAnalysisRepository
                 .findByProfile_ProfileId(profile.getProfileId())
                 .orElseThrow(() -> new ProfileException(ProfileErrorCode.PROFILE_DETAIL_NOT_FOUND));

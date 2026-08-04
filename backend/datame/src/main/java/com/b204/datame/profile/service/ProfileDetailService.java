@@ -30,7 +30,11 @@ public class ProfileDetailService {
     private final AttachmentScoreRepository attachmentScoreRepository;
 
     public SpectrumResponseDto getSpectrum(Long userId, Long relationId) {
-        ProfileEntity profile = currentProfileFinder.findByRelationId(userId, relationId);
+        return toSpectrum(currentProfileFinder.findByRelationId(userId, relationId));
+    }
+
+    /** 현재 프로필과 과거 프로필이 같은 스펙트럼 변환 규칙을 사용하도록 엔티티 변환을 분리한다. */
+    public SpectrumResponseDto toSpectrum(ProfileEntity profile) {
         AttachmentScoreEntity attachment = findAttachment(profile);
 
         validateText(profile.getConversationType());
@@ -81,12 +85,18 @@ public class ProfileDetailService {
 
     public RelationTraitComparisonResponseDto getRelationComparison(Long userId, Long relationId) {
         ProfileEntity relationProfile = currentProfileFinder.findByRelationId(userId, relationId);
-        String relationType = relationProfile.getRelation().getRelationType();
-        if (OVERALL_RELATION_TYPE.equals(relationType)) {
-            throw new ProfileException(ProfileErrorCode.INVALID_RELATION_ID);
-        }
-
+        validateRelationComparisonTarget(relationProfile);
         ProfileEntity overallProfile = currentProfileFinder.findOverall(userId);
+        return toRelationComparison(overallProfile, relationProfile);
+    }
+
+    public RelationTraitComparisonResponseDto toRelationComparison(
+            ProfileEntity overallProfile,
+            ProfileEntity relationProfile
+    ) {
+        validateRelationComparisonTarget(relationProfile);
+        String relationType = relationProfile.getRelation().getRelationType();
+
         validateText(relationProfile.getConversationType());
         validateText(relationProfile.getConversationTypeIntro());
 
@@ -149,6 +159,12 @@ public class ProfileDetailService {
                 relationProfile.getConversationTypeIntro(),
                 metrics
         );
+    }
+
+    private void validateRelationComparisonTarget(ProfileEntity relationProfile) {
+        if (OVERALL_RELATION_TYPE.equals(relationProfile.getRelation().getRelationType())) {
+            throw new ProfileException(ProfileErrorCode.INVALID_RELATION_ID);
+        }
     }
 
     private AttachmentScoreEntity findAttachment(ProfileEntity profile) {
