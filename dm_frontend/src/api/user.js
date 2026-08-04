@@ -35,3 +35,15 @@ export function updateMyInfo(nickname, imageFile) {
 export function deleteMe() {
   return api.delete('/users/me')
 }
+
+/**
+ * 사용자 검색 — GET /users/search?keyword=...
+ * 이름 또는 닉네임으로 찾는다. 나 자신은 결과에서 빠진다(서버 처리).
+ *
+ * @param {string} keyword
+ * @returns {Promise<Array<{userId: number, userImageUrl: string, name: string, nickname: string}>>}
+ */
+export async function searchUsers(keyword) {
+  const body = await api.get(`/users/search?keyword=${encodeURIComponent(keyword)}`)
+  return body.data ?? []
+}

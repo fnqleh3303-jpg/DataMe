@@ -32,7 +32,10 @@
        · 8-3: 프레임 1200×1000, Modal 640×579 (가운데 x=280)  — 나머지는 PublicConvoList 주석
      섹션 순서와 간격은 내 구성이다. 한도가 풀리면 107:1616 · 107:2331 을 열어 맞춰야 한다.
 
-  ⚠️ 값은 모두 더미다. 백엔드가 붙으면 friends 객체만 API 응답으로 바꾸면 된다.
+  ⚠️ 공개 프로필 조회 API 가 아직 없어서 화면에 보여줄 데이터가 없다.
+     예전에 넣어둔 세 사람(김민주·김민서·김준형)은 걷어냈다 — 모르는 id 로 들어와도
+     1번을 대신 보여주는 바람에 /friends/31023012 같은 주소에서도 사람이 나왔다.
+     API 가 생기면 friend 에 응답을 담기만 하면 아래 화면은 그대로 동작한다.
 -->
 <script setup>
 import { computed, ref, watch } from 'vue'
@@ -42,363 +45,22 @@ import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import RelationSetupModal from '@/components/friend/RelationSetupModal.vue'
 import MatchModal from '@/components/friend/MatchModal.vue'
-import { toCloudWords } from '@/utils/wordCloud'
 
 const route = useRoute()
 const router = useRouter()
 
 /*
-  ⚠️ 내 축 점수 (더미) — 5-1 내 프로필의 지표에서 같은 이름 세 개를 가져왔다.
-     궁합은 이 값과 친구 값의 차이로 계산한다.
+  ⚠️ 공개 프로필 조회 API 가 아직 없다.
+     예전에는 김민주·김민서·김준형 세 사람을 이 파일에 박아두고, 모르는 id 가
+     들어오면 1번(김민주)으로 대신 보여줬다. 그래서 /friends/31023012 같은
+     주소로도 엉뚱한 사람이 나왔다.
+     지어낸 사람을 보여주느니 비워 두는 편이 맞아 데이터를 걷어냈다.
+     API 가 생기면 여기서 받아 friend 에 담으면 아래 화면은 그대로 동작한다.
 */
-const myAxes = [
-  { label: '공감 반응', score: 81, type: '천사형' },
-  { label: '표현 풍부도', score: 75, type: '풍부형' },
-  { label: '답장 속도', score: 43, type: '거북이형' },
-]
+const friend = ref(null)
 
-const friends = {
-  1: {
-    name: '김민주',
-    nickname: 'juju',
-    // 내가 이 친구를 어떤 관계로 등록했는지 (이름 옆 배지 · 8-5 관계 설정의 기본값)
-    relation: '친구',
-    // 종합 프로필 — 관계 보기는 여기에 필요한 것만 덮어쓴다
-    base: {
-      // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
-      words: toCloudWords([['ㅋㅋ', 820], ['진짜', 610], ['그니까', 430], ['헐', 380], ['맞아', 290], ['오늘', 180], ['근데', 150]]),
-      headline: '유머로 마음을 여는 공감형',
-      traitNote: '가볍게 분위기를 풀고 마지막에는 진심으로 공감해요.',
-      axes: [
-        { label: '공감 반응', score: 84, type: '천사형' },
-        { label: '표현 풍부도', score: 72, type: '풍부형' },
-        { label: '답장 속도', score: 61, type: '토끼형' },
-      ],
-      matchNote: '공감의 결은 비슷하고, 민주가 대화에 유머를 더해줘요.',
-    },
-    views: [
-      { key: 'all', label: '종합' },
-      {
-        key: 'friend',
-        label: '친구',
-        headline: '농담으로 먼저 다가가는 사람',
-        traitNote: '친구에게는 장난이 먼저 나오고, 진지한 말은 뒤에 붙여요.',
-        axes: [
-          { label: '공감 반응', score: 88, type: '천사형' },
-          { label: '표현 풍부도', score: 80, type: '풍부형' },
-          { label: '답장 속도', score: 72, type: '토끼형' },
-        ],
-        matchNote: '친구 사이에서는 서로 편하게 말이 오가요.',
-      },
-      {
-        key: 'coworker',
-        label: '동료',
-        headline: '용건부터 챙기는 사람',
-        traitNote: '일 이야기에서는 농담을 줄이고 결론부터 말해요.',
-        axes: [
-          { label: '공감 반응', score: 70, type: '천사형' },
-          { label: '표현 풍부도', score: 52, type: '풍부형' },
-          { label: '답장 속도', score: 78, type: '토끼형' },
-        ],
-        matchNote: '업무 대화에서는 속도가 잘 맞아요.',
-      },
-    ],
-    // view = 어느 관계로 공개한 대화인지
-    convos: [
-      {
-        id: 1,
-        view: 'friend',
-        icon: '💬',
-        tone: 'mint',
-        kind: '감정',
-        likes: 24,
-        dislikes: 3,
-        title: '감정을 먼저 인정해준 대화',
-        time: '방금',
-        desc: '일이 뜻대로 풀리지 않을 때 민주가 감정을 먼저 인정해 주고, 작은 선택부터 해보자고 제안한 대화예요.',
-        tags: ['감정 인정', '작은 실행', '위로'],
-        messages: [
-          { me: true, text: '오늘 준비한 거 다 어긋났어. 진짜 힘 빠진다.', at: '21:04' },
-          { me: false, text: '아 그거 진심 속상하겠다. 준비 오래 했는데.', at: '21:05' },
-          {
-            me: false,
-            text: '지금은 그냥 속상한 게 당연한 거야. 억지로 괜찮다고 안 해도 돼.',
-            at: '21:05',
-          },
-          { me: true, text: '그렇게 말해주니까 좀 낫다.', at: '21:07' },
-          { me: false, text: '내일은 딱 하나만 해보자. 제일 작은 거 하나.', at: '21:08' },
-        ],
-      },
-      {
-        id: 2,
-        view: 'friend',
-        icon: '📊',
-        tone: 'blue',
-        kind: '관계',
-        likes: 41,
-        dislikes: 2,
-        title: '나를 중심으로 말하기',
-        time: '10분 전',
-        desc: '상대방을 탓하지 않고 내가 느낀 감정을 중심으로 말하는 방법을 함께 정리했어요.',
-        tags: ['대화법', '갈등 완화'],
-        messages: [
-          { me: true, text: '“너 때문에”라고 말하면 꼭 싸움이 돼.', at: '13:20' },
-          {
-            me: false,
-            text: '그럼 주어를 나로 바꿔보자. “나는 그때 서운했어” 이렇게.',
-            at: '13:22',
-          },
-          { me: true, text: '그건 좀 덜 공격적으로 들리네.', at: '13:23' },
-          { me: false, text: '맞아. 사실은 그대로 말하고, 느낌만 내 쪽에 두는 거야.', at: '13:24' },
-        ],
-      },
-      {
-        id: 3,
-        view: 'coworker',
-        icon: '👀',
-        tone: 'violet',
-        kind: '습관',
-        likes: 12,
-        dislikes: 0,
-        title: '선택지를 던지는 방식',
-        time: '1시간 전',
-        desc: '여러 선택지를 가볍게 던지고 상대의 반응을 살피는 민주 특유의 대화 방식이 드러나요.',
-        tags: ['말습관', '선택지 제시'],
-        messages: [
-          {
-            me: false,
-            text: '이번 일정 두 갈래로 잡아봤어. 어느 쪽이 편해?',
-            at: '19:41',
-          },
-          { me: true, text: '두 번째가 나을 것 같아요.', at: '19:44' },
-          { me: false, text: 'ㅇㅋ 그럼 그걸로. 중간에 막히면 바로 말해줘.', at: '19:45' },
-        ],
-      },
-      {
-        id: 4,
-        view: 'friend',
-        icon: '💬',
-        tone: 'warm',
-        kind: '감정',
-        likes: 36,
-        dislikes: 5,
-        title: '오래 참았던 이야기',
-        time: '어제',
-        desc: '서로 미뤄두었던 이야기를 꺼내면서도 끝까지 말을 끊지 않고 들어준 기록이에요.',
-        tags: ['솔직함', '경청'],
-        messages: [
-          { me: true, text: '사실 그때 말 못 한 게 하나 있어.', at: '23:10' },
-          { me: false, text: '천천히 말해. 끊지 않고 들을게.', at: '23:11' },
-          { me: true, text: '고맙다. 생각보다 별거 아닌데 계속 걸렸어.', at: '23:18' },
-        ],
-      },
-    ],
-  },
-  2: {
-    name: '김민서',
-    nickname: 'minseo',
-    relation: '친구',
-    base: {
-      // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
-      words: toCloudWords([['음', 540], ['그렇구나', 470], ['괜찮아', 360], ['천천히', 240], ['고마워', 210], ['응', 160], ['나중에', 120]]),
-      headline: '답장은 진심인 고양이형',
-      traitNote: '신중하게 말을 꺼내지만, 마음을 열면 누구보다 솔직해요.',
-      axes: [
-        { label: '공감 반응', score: 77, type: '천사형' },
-        { label: '표현 풍부도', score: 48, type: '과묵형' },
-        { label: '답장 속도', score: 35, type: '거북이형' },
-      ],
-      matchNote: '공감하는 방식은 닮았지만, 답장 속도는 꽤 달라요.',
-    },
-    views: [
-      { key: 'all', label: '종합' },
-      {
-        key: 'friend',
-        label: '친구',
-        headline: '천천히 마음을 여는 사람',
-        traitNote: '친구에게는 시간이 걸려도 결국 다 털어놓는 편이에요.',
-        axes: [
-          { label: '공감 반응', score: 82, type: '천사형' },
-          { label: '표현 풍부도', score: 55, type: '풍부형' },
-          { label: '답장 속도', score: 44, type: '거북이형' },
-        ],
-        matchNote: '친구 사이에서는 공감의 결이 특히 잘 맞아요.',
-      },
-      {
-        key: 'family',
-        label: '가족',
-        headline: '말수는 적지만 챙기는 사람',
-        traitNote: '가족에게는 표현이 담백해지고 대신 행동으로 챙겨요.',
-        axes: [
-          { label: '공감 반응', score: 68, type: '천사형' },
-          { label: '표현 풍부도', score: 38, type: '과묵형' },
-          { label: '답장 속도', score: 28, type: '거북이형' },
-        ],
-        matchNote: '가족 대화에서는 서로 속도가 느긋해요.',
-      },
-    ],
-    convos: [
-      {
-        id: 1,
-        view: 'friend',
-        icon: '💬',
-        tone: 'mint',
-        kind: '감정',
-        likes: 18,
-        dislikes: 1,
-        title: '오래 걸린 고백',
-        time: '3시간 전',
-        desc: '고민을 꺼내기까지 오래 걸렸지만, 한 번 말한 뒤에는 끝까지 솔직하게 이어간 대화예요.',
-        tags: ['솔직함', '신중함'],
-        messages: [
-          { me: false, text: '이거 말할까 말까 며칠 고민했어.', at: '15:02' },
-          { me: true, text: '고민한 만큼 중요한 얘기겠네. 편하게 말해줘.', at: '15:03' },
-          { me: false, text: '응. 한 번 말하니까 오히려 다 털어놓게 되네.', at: '15:11' },
-        ],
-      },
-      {
-        id: 2,
-        view: 'friend',
-        icon: '📊',
-        tone: 'blue',
-        kind: '관계',
-        likes: 9,
-        dislikes: 4,
-        title: '다른 의견 맞추기',
-        time: '어제',
-        desc: '서로 다른 의견을 조심스럽게 확인하면서 접점을 찾아간 기록이에요.',
-        tags: ['의견 조율'],
-        messages: [
-          { me: true, text: '나는 좀 다르게 생각하는데, 들어봐 줄래?', at: '20:31' },
-          { me: false, text: '응, 어디가 다른지 먼저 말해줘.', at: '20:32' },
-          { me: true, text: '결론은 같은데 순서가 달라. 그거만 맞추면 될 것 같아.', at: '20:35' },
-        ],
-      },
-      {
-        id: 3,
-        view: 'family',
-        icon: '👀',
-        tone: 'warm',
-        kind: '습관',
-        likes: 27,
-        dislikes: 2,
-        title: '말없이 챙긴 흔적',
-        time: '지난주',
-        desc: '별말 없이 준비물을 미리 챙겨두고 나중에야 짧게 알려준 대화예요.',
-        tags: ['챙김', '담백함'],
-        messages: [
-          { me: false, text: '그거 미리 챙겨뒀어.', at: '08:12' },
-          { me: true, text: '어? 말도 없이 언제 했어.', at: '08:20' },
-          { me: false, text: '어차피 필요할 것 같아서.', at: '08:21' },
-        ],
-      },
-    ],
-  },
-  3: {
-    name: '김준형',
-    nickname: 'june',
-    relation: '친구',
-    base: {
-      // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
-      words: toCloudWords([['일단', 700], ['정리하면', 520], ['확인', 410], ['오케이', 330], ['언제', 260], ['그럼', 190], ['먼저', 140]]),
-      headline: '조용한 분위기 메이커',
-      traitNote: '앞장서지는 않지만 대화가 끊기지 않게 자연스럽게 이어줘요.',
-      // ⚠️ 내 점수(myAxes)와 겹치지 않게 둔다 — 똑같으면 궁합이 100점으로 나온다
-      axes: [
-        { label: '공감 반응', score: 78, type: '천사형' },
-        { label: '표현 풍부도', score: 70, type: '풍부형' },
-        { label: '답장 속도', score: 52, type: '토끼형' },
-      ],
-      matchNote: '세 축이 모두 비슷해서 대화 흐름이 잘 맞아요.',
-    },
-    views: [
-      { key: 'all', label: '종합' },
-      {
-        key: 'friend',
-        label: '친구',
-        headline: '말끝을 받아주는 사람',
-        traitNote: '친구 사이에서는 흐린 말끝도 알아서 이어 붙여줘요.',
-        axes: [
-          { label: '공감 반응', score: 83, type: '천사형' },
-          { label: '표현 풍부도', score: 74, type: '풍부형' },
-          { label: '답장 속도', score: 58, type: '토끼형' },
-        ],
-        matchNote: '친구 대화에서는 흐름이 특히 잘 맞아요.',
-      },
-      {
-        key: 'family',
-        label: '가족',
-        headline: '먼저 안부를 묻는 사람',
-        traitNote: '가족에게는 용건 없이도 먼저 연락하는 편이에요.',
-        axes: [
-          { label: '공감 반응', score: 72, type: '천사형' },
-          { label: '표현 풍부도', score: 60, type: '풍부형' },
-          { label: '답장 속도', score: 40, type: '거북이형' },
-        ],
-        matchNote: '가족 대화에서는 서로 담백하게 오가요.',
-      },
-    ],
-    convos: [
-      {
-        id: 1,
-        view: 'family',
-        icon: '👀',
-        tone: 'violet',
-        kind: '습관',
-        likes: 15,
-        dislikes: 0,
-        title: '먼저 건넨 안부',
-        time: '방금',
-        desc: '오래 말이 없던 사이에 먼저 안부를 물으며 다시 대화를 이은 기록이에요.',
-        tags: ['안부', '분위기 조율'],
-        messages: [
-          { me: false, text: '오랜만이다. 요즘 어떻게 지내?', at: '10:12' },
-          { me: true, text: '나야 뭐 비슷해. 너는?', at: '10:20' },
-          { me: false, text: '나도 비슷해. 근데 이렇게 물어보고 싶었어.', at: '10:21' },
-        ],
-      },
-      {
-        id: 2,
-        view: 'friend',
-        icon: '📊',
-        tone: 'warm',
-        kind: '관계',
-        likes: 31,
-        dislikes: 6,
-        title: '서로의 사정 맞추기',
-        time: '2일 전',
-        desc: '서로의 계획을 맞추면서 상대의 사정을 먼저 확인한 대화예요.',
-        tags: ['일정 조율', '배려'],
-        messages: [
-          { me: true, text: '이번 주는 좀 빡세서 주말밖에 안 될 것 같아.', at: '18:02' },
-          { me: false, text: '괜찮아. 너 편한 시간 먼저 말해줘.', at: '18:04' },
-          { me: true, text: '토요일 오후면 될 것 같아.', at: '18:05' },
-        ],
-      },
-      {
-        id: 3,
-        view: 'friend',
-        icon: '💬',
-        tone: 'mint',
-        kind: '감정',
-        likes: 7,
-        dislikes: 1,
-        title: '말끝을 받아준 대화',
-        time: '지난주',
-        desc: '상대가 흐린 말끝을 자연스럽게 받아 다음 이야기로 넘겨준 흐름이 보여요.',
-        tags: ['경청', '이어 말하기'],
-        messages: [
-          { me: true, text: '그게 좀… 뭐라고 해야 하지.', at: '22:40' },
-          { me: false, text: '음, 애매하게 걸리는 느낌이라는 거지?', at: '22:41' },
-          { me: true, text: '어 맞아. 딱 그거야.', at: '22:42' },
-        ],
-      },
-    ],
-  },
-}
-
-// 없는 id 로 들어오면 첫 친구를 보여준다 (백엔드 붙으면 404 처리로 바꾼다)
-const friend = computed(() => friends[route.params.id] ?? friends[1])
+// 궁합 계산에 쓰는 내 축 점수 — 프로필 API 가 붙으면 spectrum 에서 받아온다
+const myAxes = ref([])
 
 /*
   좋아요·싫어요를 사람별로 나누는 이름.
@@ -413,16 +75,18 @@ const activeView = ref('all')
 
 // base(종합) 위에 고른 관계의 값만 덮어쓴다
 const view = computed(() => {
+  if (!friend.value) return null
   const picked = friend.value.views.find((item) => item.key === activeView.value)
   return { ...friend.value.base, ...picked }
 })
 
 // 종합은 전부, 관계 보기는 그 관계로 공개한 대화만
-const visibleConvos = computed(() =>
-  activeView.value === 'all'
-    ? friend.value.convos
-    : friend.value.convos.filter((convo) => convo.view === activeView.value),
-)
+const visibleConvos = computed(() => {
+  const convos = friend.value?.convos ?? []
+  return activeView.value === 'all'
+    ? convos
+    : convos.filter((convo) => convo.view === activeView.value)
+})
 
 /*
   8-4 · 8-5 · 8-7 은 페이지가 아니라 가운데 뜨는 모달이다.
@@ -453,14 +117,20 @@ function startChat(payload) {
   // TODO: 고른 관계(payload.relation)·메모는 대화 시작 API 가 생기면 함께 전달
   void payload
   setupOpen.value = false
-  router.push({ path: '/messages', query: { tab: 'sent', friend: friend.value.name } })
+  router.push({ path: '/messages', query: { tab: 'sent', friend: friend.value?.name } })
 }
 </script>
 
 <template>
   <div class="page">
     <div class="container">
-      <div class="body">
+      <!-- 공개 프로필 조회 API 가 붙기 전까지는 보여줄 게 없다 -->
+      <p v-if="!friend" class="notice">
+        아직 다른 사용자의 공개 프로필을 볼 수 없어요.
+        <span class="notice-sub">공개 프로필 기능이 준비되면 여기에서 확인할 수 있어요.</span>
+      </p>
+
+      <div v-else class="body">
         <!-- ── 왼쪽: 8-2 프로필 박스 (9번 공유 설정 화면과 같은 부품) ── -->
         <FriendProfileCard
           class="profile"
@@ -534,37 +204,56 @@ function startChat(payload) {
     </div>
 
     <!-- 아래 세 개는 모두 페이지를 옮기지 않고 뒤 배경 위에 가운데 뜬다 -->
+    <template v-if="friend">
+      <!-- 8-4. 공개 대화 상세 -->
+      <PublicConvoDetail
+        :convo="picked"
+        :scope="reactionScope"
+        :name="friend.name"
+        :relation="friend.relation"
+        @close="picked = null"
+      />
 
-    <!-- 8-4. 공개 대화 상세 -->
-    <PublicConvoDetail
-      :convo="picked"
-      :scope="reactionScope"
-      :name="friend.name"
-      :relation="friend.relation"
-      @close="picked = null"
-    />
+      <!-- 8-5. 친구와 대화 (관계 설정) -->
+      <RelationSetupModal
+        :open="setupOpen"
+        :name="friend.name"
+        :relation="friend.relation"
+        @close="setupOpen = false"
+        @start="startChat"
+      />
 
-    <!-- 8-5. 친구와 대화 (관계 설정) -->
-    <RelationSetupModal
-      :open="setupOpen"
-      :name="friend.name"
-      :relation="friend.relation"
-      @close="setupOpen = false"
-      @start="startChat"
-    />
-
-    <!-- 8-7. 친구와의 궁합 — 지금 보고 있는 관계의 점수로 계산된다 -->
-    <MatchModal
-      :open="matchOpen"
-      :name="friend.name"
-      :friend-axes="view.axes"
-      :my-axes="myAxes"
-      :summary="view.matchNote"
-      @close="matchOpen = false"
-    />
+      <!-- 8-7. 친구와의 궁합 — 지금 보고 있는 관계의 점수로 계산된다 -->
+      <MatchModal
+        :open="matchOpen"
+        :name="friend.name"
+        :friend-axes="view.axes"
+        :my-axes="myAxes"
+        :summary="view.matchNote"
+        @close="matchOpen = false"
+      />
+    </template>
   </div>
 </template>
 <style scoped>
+/* 공개 프로필 API 준비 전 안내 */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 48px 0;
+  padding: 28px 24px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.04);
+  text-align: center;
+  font-size: 15px;
+  color: #555;
+}
+.notice-sub {
+  font-size: 13px;
+  color: #888;
+}
+
 .page {
   flex: 1;
   display: flex;
