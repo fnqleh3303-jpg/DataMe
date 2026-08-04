@@ -18,6 +18,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { fetchRelations } from '@/api/analysis'
+import { summarizeChat, toScope } from '@/utils/chatPreview'
 import BaseButton from '@/components/common/BaseButton.vue'
 import BasePill from '@/components/common/BasePill.vue'
 import UploadDropzone from '@/components/upload/UploadDropzone.vue'
@@ -106,18 +107,54 @@ function addFiles(selected) {
       raw: file, // 나중에 서버로 보낼 때 쓸 원본
     })
   }
+  refreshScope()
 }
 
 function removeFile(id) {
   files.value = files.value.filter((file) => file.id !== id)
+  refreshScope()
 }
 
-// ── 4. 분석 범위 (임시 더미 값 — 실제 분석 기능이 붙으면 교체)
-const analysisScope = {
-  participants: '홍길동 외 2인',
-  period: '2025.01.01 – 2026.07.20',
-  messageCount: '12,480개',
-  excluded: '없음',
+/*
+  ── 4. 분석 범위 ─────────────────────────────
+  올린 파일을 브라우저에서 바로 훑어 참여자·기간·메시지 수를 센다.
+  서버에 묻지 않으므로 업로드 전에도 즉시 보여줄 수 있고,
+  대화 원문이 밖으로 나가지 않는다.
+*/
+const analysisScope = ref(toScope(null))
+const scopeWarning = ref('')
+// 파일을 여러 번 바꿔도 마지막 결과만 반영되도록 (늦게 끝난 옛 계산 무시)
+let scopeSeq = 0
+
+async function refreshScope() {
+  const seq = ++scopeSeq
+  const picked = files.value.map((file) => file.raw)
+
+  if (!picked.length) {
+    analysisScope.value = toScope(null)
+    scopeWarning.value = ''
+    return
+  }
+
+  try {
+    const texts = await Promise.all(picked.map((file) => file.text()))
+    if (seq !== scopeSeq) return
+
+    const summary = summarizeChat(texts.join('\n'))
+    analysisScope.value = toScope(summary)
+    /*
+      형식을 못 읽으면 서버 분석도 같은 이유로 실패한다.
+      올리기 전에 미리 알려주는 편이 낫다.
+    */
+    scopeWarning.value =
+      summary.messageCount === 0
+        ? '대화를 읽지 못했어요. 카카오톡에서 내보낸 .txt 파일이 맞는지 확인해 주세요.'
+        : ''
+  } catch {
+    if (seq !== scopeSeq) return
+    analysisScope.value = toScope(null)
+    scopeWarning.value = '파일을 읽지 못했어요.'
+  }
 }
 
 function start() {
@@ -172,9 +209,10 @@ function start() {
       <UploadDropzone accept=".txt" @select="addFiles" />
     </div>
 
-    <!-- 분석 범위 확인 -->
+    <!-- 분석 범위 확인 (올린 파일에서 바로 계산한다) -->
     <div class="scope">
       <AnalysisScopeCard :scope="analysisScope" />
+      <p v-if="scopeWarning" class="scope-warning">{{ scopeWarning }}</p>
     </div>
 
     <BaseButton
@@ -214,6 +252,14 @@ function start() {
 .relation-error {
   margin-top: 8px;
   font-size: 13px;
+  color: #d14343;
+}
+
+/* 파일 형식을 못 읽었을 때 — 올리기 전에 알려준다 */
+.scope-warning {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.5;
   color: #d14343;
 }
 
