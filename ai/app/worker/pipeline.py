@@ -22,7 +22,7 @@ from app.analysis.vector_store import (
 )
 from app.core.exceptions import AIServiceError, ChatParseError
 from app.infra.callback_client import send_result, send_status, try_send_status
-from app.infra.mysql_client import AnalyzeJob, fetch_analyze_job
+from app.infra.mysql_client import AnalysisJob, fetch_analysis_job
 from app.providers.base import LLMProvider
 from app.providers.gemini_provider import GeminiProvider
 from app.schemas.analysis import (
@@ -65,13 +65,12 @@ async def _notify_failure(job_id: int, error: AIServiceError, progress: int) -> 
     except AIServiceError:
         logger.error("FAILED 상태 콜백에 실패했습니다: jobId=%s", job_id)
 
-
-def decrypt(job: AnalyzeJob) -> str:
+def decrypt(job: AnalysisJob) -> str:
     """암호문을 평문으로 되돌린다.
 
     평문은 반환값으로만 오가며 파일이나 로그에 남기지 않는다.
     """
-    aes_key = unwrap_aes_key(job.wrapped_aes_key)
+    aes_key = unwrap_aes_key(job.aes_key)
     return decrypt_chat(
         job.crypt_text, aes_key=aes_key, iv=job.iv, job_id=job.job_id
     )
@@ -96,7 +95,7 @@ async def analyze_with_llm(
     return profile, attachment, observation, ai_analysis, facts
 
 def _build_result(
-    job: AnalyzeJob,
+    job: AnalysisJob,
     statistics: ChatStatistics,
     profile: AnalysisProfile,
     attachment: AttachmentType,
@@ -147,7 +146,7 @@ async def run(
         await _notify(job_id, AnalysisStatus.VALIDATING, _PROGRESS_VALIDATING)
         progress = _PROGRESS_VALIDATING
 
-        job = await fetch_analyze_job(job_id)
+        job = await fetch_analysis_job(job_id)
         if job is None:
             logger.warning("분석 작업이 DB 에 없습니다: jobId=%s", job_id)
             raise JobNotFoundError()
