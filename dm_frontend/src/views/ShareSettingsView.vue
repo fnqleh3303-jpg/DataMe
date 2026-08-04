@@ -36,10 +36,11 @@ import { toCloudWords } from '@/utils/wordCloud'
 
 const publicConvoStore = usePublicConvoStore()
 
-// 이름·닉네임은 로그인한 내 정보를 쓴다 (GET /users/me)
+// 이름·닉네임·프로필 사진은 로그인한 내 정보를 쓴다 (GET /users/me)
 const me = ref({
   name: '',
   nickname: '',
+  imageUrl: '',
   base: {
     headline: '답장은 진심인 고양이형',
     traitNote: '먼저 말을 꺼내는 건 조심스럽지만, 대화를 시작하면 오래 들어주는 편이에요.',
@@ -64,7 +65,13 @@ const me = ref({
 onMounted(async () => {
   try {
     const info = await getMyInfo()
-    if (info) me.value = { ...me.value, name: info.name, nickname: info.nickname }
+    if (info)
+      me.value = {
+        ...me.value,
+        name: info.name,
+        nickname: info.nickname,
+        imageUrl: info.userImageUrl || '',
+      }
   } catch {
     // 이름을 못 받아와도 아래 공개 설정은 그대로 쓸 수 있다
   }
@@ -341,6 +348,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
           <FriendProfileCard
             class="profile"
             :name="me.name"
+            :image-url="me.imageUrl"
             :nickname="me.nickname"
             :badge="activeView === 'all' ? '' : view.label"
             :view="view"

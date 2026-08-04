@@ -20,6 +20,8 @@ defineProps({
   name: { type: String, required: true },
   // 이름 아래에 붙는 닉네임 (GET /users/me 의 nickname)
   nickname: { type: String, default: '' },
+  // 프로필 사진 URL (GET /users/me 의 userImageUrl) — 없으면 기본 이미지
+  imageUrl: { type: String, default: '' },
   // 대화 수 · 업데이트 날짜 (빈 문자열이면 줄 자체를 그리지 않는다)
   meta: { type: String, default: '' },
   // AI 가 붙여준 유형 이름
@@ -33,7 +35,7 @@ defineProps({
   <section class="card">
     <!-- ── 위: 이름 ─────────────────────────────── -->
     <header class="ident">
-      <img :src="avatarDefault" alt="" class="avatar" />
+      <img :src="imageUrl || avatarDefault" alt="" class="avatar" />
 
       <div class="info">
         <p class="label">{{ label }}</p>
@@ -103,6 +105,9 @@ defineProps({
   flex-shrink: 0;
   width: 72px;
   height: 72px;
+  /* 실제 사진이 들어와도 기본 이미지처럼 원형으로 */
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .info {

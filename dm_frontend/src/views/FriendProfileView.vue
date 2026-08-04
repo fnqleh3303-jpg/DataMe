@@ -135,6 +135,7 @@ function startChat(payload) {
         <FriendProfileCard
           class="profile"
           :name="friend.name"
+          :image-url="friend.imageUrl"
           :nickname="friend.nickname"
           :badge="friend.relation"
           :view="view"

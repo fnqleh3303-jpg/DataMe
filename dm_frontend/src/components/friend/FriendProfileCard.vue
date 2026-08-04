@@ -23,6 +23,8 @@ import WordCloudField from '@/components/word/WordCloudField.vue'
 
 defineProps({
   name: { type: String, required: true },
+  // 프로필 사진 URL — 없으면 기본 이미지
+  imageUrl: { type: String, default: '' },
   // 이름 아래 닉네임 (@juju). 비우면 줄을 그리지 않는다
   nickname: { type: String, default: '' },
   // 이름 옆 배지. 비우면 배지가 없다
@@ -42,7 +44,7 @@ defineEmits(['update:activeView'])
 <template>
   <section class="profile">
     <header class="ident">
-      <img :src="avatarDefault" alt="" class="avatar" />
+      <img :src="imageUrl || avatarDefault" alt="" class="avatar" />
       <div class="who">
         <p class="name-row">
           <span class="name">{{ name }}</span>
@@ -137,6 +139,9 @@ defineEmits(['update:activeView'])
   flex-shrink: 0;
   width: 72px;
   height: 72px;
+  /* 실제 사진이 들어와도 기본 이미지처럼 원형으로 */
+  border-radius: 50%;
+  object-fit: cover;
 }
 .who {
   flex: 1;

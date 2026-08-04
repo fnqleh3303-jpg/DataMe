@@ -116,7 +116,7 @@ function send() {
     <div class="column">
       <!-- 요청 대상 (245:976) — 종이비행기가 내 아바타에서 상대에게 날아간다 -->
       <div class="request-to">
-        <ProfileAvatar :size="44" :initial="userName[0]" />
+        <ProfileAvatar :size="44" />
         <span class="plane" aria-hidden="true">
           <svg
             width="20"
@@ -145,7 +145,7 @@ function send() {
             />
           </svg>
         </span>
-        <ProfileAvatar :size="44" :initial="friendName[0]" />
+        <ProfileAvatar :size="44" />
         <div class="req-info">
           <p class="req-title">{{ friendName }}님에게 요청을 보내요</p>
           <p class="req-sub">이 대화를 공개해도 되는지 상대방의 동의를 먼저 구해요.</p>
