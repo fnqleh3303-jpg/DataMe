@@ -26,31 +26,49 @@
   ⚠️ 값은 모두 더미다. base(종합)에 관계별 덮어쓰기를 얹는 방식은 8-2 와 같다.
 -->
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
+import { getMyInfo } from '@/api/user'
+import { toCloudWords } from '@/utils/wordCloud'
 
 const publicConvoStore = usePublicConvoStore()
 
-const me = {
-  name: '홍길동',
-  completion: 68,
-  messages: '12,480',
+// 이름·닉네임은 로그인한 내 정보를 쓴다 (GET /users/me)
+const me = ref({
+  name: '',
+  nickname: '',
   base: {
     headline: '답장은 진심인 고양이형',
     traitNote: '먼저 말을 꺼내는 건 조심스럽지만, 대화를 시작하면 오래 들어주는 편이에요.',
-    traits: ['경청', '차분함', '진심'],
     axes: [
-      { label: '공감 반응', score: 81 },
-      { label: '표현 풍부도', score: 75 },
-      { label: '답장 속도', score: 43 },
+      { label: '공감 반응', score: 81, type: '천사형' },
+      { label: '표현 풍부도', score: 75, type: '풍부형' },
+      { label: '답장 속도', score: 43, type: '거북이형' },
     ],
-    role: '조용한 분위기 메이커',
-    roleNote: '대화를 주도하기보다 상대의 감정을 살피고 자연스럽게 분위기를 이어가요.',
+    // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
+    words: toCloudWords([
+      ['근데', 1240],
+      ['진짜', 986],
+      ['약간', 754],
+      ['아니', 621],
+      ['ㅋㅋ', 543],
+      ['오늘', 305],
+      ['그냥', 280],
+    ]),
   },
-}
+})
+
+onMounted(async () => {
+  try {
+    const info = await getMyInfo()
+    if (info) me.value = { ...me.value, name: info.name, nickname: info.nickname }
+  } catch {
+    // 이름을 못 받아와도 아래 공개 설정은 그대로 쓸 수 있다
+  }
+})
 
 // 공개할 수 있는 관계 (5-1 내 프로필의 관계 탭과 같은 여섯 가지)
 const views = [
@@ -60,70 +78,55 @@ const views = [
     label: '친구',
     headline: '조용한 분위기 메이커',
     traitNote: '친구와 있을 때는 농담이 늘고 답장도 빨라져요.',
-    traits: ['유머', '맞장구', '빠른 답장'],
     axes: [
-      { label: '공감 반응', score: 84 },
-      { label: '표현 풍부도', score: 80 },
-      { label: '답장 속도', score: 58 },
+      { label: '공감 반응', score: 84, type: '천사형' },
+      { label: '표현 풍부도', score: 80, type: '풍부형' },
+      { label: '답장 속도', score: 58, type: '토끼형' },
     ],
-    role: '먼저 농담을 던지는 사람',
-    roleNote: '무거워진 분위기를 장난으로 한 번 풀고 넘어가요.',
   },
   {
     key: 'lover',
     label: '연인',
     headline: '표현이 풍부해지는 사람',
     traitNote: '연인과의 대화에서는 감정을 그대로 말하는 편이에요.',
-    traits: ['표현', '다정함', '자주 연락'],
     axes: [
-      { label: '공감 반응', score: 88 },
-      { label: '표현 풍부도', score: 90 },
-      { label: '답장 속도', score: 66 },
+      { label: '공감 반응', score: 88, type: '천사형' },
+      { label: '표현 풍부도', score: 90, type: '풍부형' },
+      { label: '답장 속도', score: 66, type: '토끼형' },
     ],
-    role: '마음을 먼저 말하는 사람',
-    roleNote: '돌려 말하지 않고 느낀 그대로 전하는 편이에요.',
   },
   {
     key: 'family',
     label: '가족',
     headline: '느긋하게 챙기는 사람',
     traitNote: '답장은 느긋하지만 필요한 이야기는 꼭 짚어요.',
-    traits: ['담백함', '챙김', '느긋함'],
     axes: [
-      { label: '공감 반응', score: 70 },
-      { label: '표현 풍부도', score: 58 },
-      { label: '답장 속도', score: 31 },
+      { label: '공감 반응', score: 70, type: '천사형' },
+      { label: '표현 풍부도', score: 58, type: '풍부형' },
+      { label: '답장 속도', score: 31, type: '거북이형' },
     ],
-    role: '뒤에서 챙기는 사람',
-    roleNote: '말로 표현하기보다 필요한 걸 미리 준비해 둬요.',
   },
   {
     key: 'coworker',
     label: '동료',
     headline: '말이 간결해지는 사람',
     traitNote: '일 이야기에서는 결론부터 짧게 말해요.',
-    traits: ['간결함', '정확함', '빠른 확인'],
     axes: [
-      { label: '공감 반응', score: 62 },
-      { label: '표현 풍부도', score: 45 },
-      { label: '답장 속도', score: 72 },
+      { label: '공감 반응', score: 62, type: '천사형' },
+      { label: '표현 풍부도', score: 45, type: '과묵형' },
+      { label: '답장 속도', score: 72, type: '토끼형' },
     ],
-    role: '진행을 챙기는 사람',
-    roleNote: '빠뜨린 게 없는지 마지막에 한 번 더 확인해요.',
   },
   {
     key: 'etc',
     label: '기타',
     headline: '상황에 맞추는 사람',
     traitNote: '관계에 따라 말투가 조금씩 달라져요.',
-    traits: ['적응', '관찰', '조율'],
     axes: [
-      { label: '공감 반응', score: 72 },
-      { label: '표현 풍부도', score: 64 },
-      { label: '답장 속도', score: 50 },
+      { label: '공감 반응', score: 72, type: '천사형' },
+      { label: '표현 풍부도', score: 64, type: '풍부형' },
+      { label: '답장 속도', score: 50, type: '토끼형' },
     ],
-    role: '분위기를 살피는 사람',
-    roleNote: '상대의 속도에 맞춰 말의 양을 조절해요.',
   },
 ]
 
@@ -137,7 +140,7 @@ const activeView = ref('all')
 // base(종합) 위에 고른 관계의 값만 덮어쓴다 (8-2 와 같은 방식)
 const view = computed(() => {
   const picked = views.find((item) => item.key === activeView.value)
-  return { ...me.base, ...picked }
+  return { ...me.value.base, ...picked }
 })
 
 // 종합은 전부, 관계 보기는 그 관계로 공개한 대화만
@@ -338,9 +341,8 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
           <FriendProfileCard
             class="profile"
             :name="me.name"
+            :nickname="me.nickname"
             :badge="activeView === 'all' ? '' : view.label"
-            :completion="me.completion"
-            :messages="me.messages"
             :view="view"
           />
 

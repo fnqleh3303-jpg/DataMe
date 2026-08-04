@@ -18,8 +18,10 @@ defineProps({
   // 완성도 등 상단 작은 문구
   label: { type: String, required: true },
   name: { type: String, required: true },
-  // 대화 수 · 업데이트 날짜
-  meta: { type: String, required: true },
+  // 이름 아래에 붙는 닉네임 (GET /users/me 의 nickname)
+  nickname: { type: String, default: '' },
+  // 대화 수 · 업데이트 날짜 (빈 문자열이면 줄 자체를 그리지 않는다)
+  meta: { type: String, default: '' },
   // AI 가 붙여준 유형 이름
   commentTitle: { type: String, required: true },
   // 설명 한 문장
@@ -36,7 +38,9 @@ defineProps({
       <div class="info">
         <p class="label">{{ label }}</p>
         <p class="name">{{ name }}</p>
-        <p class="meta">{{ meta }}</p>
+        <!-- @ 는 화면에서만 붙인다 (서버가 주는 nickname 에는 없다) -->
+        <p v-if="nickname" class="nickname">@{{ nickname }}</p>
+        <p v-if="meta" class="meta">{{ meta }}</p>
       </div>
 
       <div class="actions">
@@ -120,6 +124,14 @@ defineProps({
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
 }
+/* 이름 바로 아래 — 이름보다 작고 옅게 (@닉네임 형태) */
+.nickname {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-body, var(--dm-text-muted));
+}
+
 .meta {
   font-size: 13px;
   line-height: var(--dm-lh-tight);

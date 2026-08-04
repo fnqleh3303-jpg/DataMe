@@ -74,7 +74,7 @@ function onAccountItem(item) {
   // TODO: 나머지 항목 페이지가 생기면 연결 (개인정보 처리방침, 이용약관)
 }
 
-// ── 회원 탈퇴 (DELETE /user/me) — 되돌릴 수 없어 확인 모달을 한 번 거친다
+// ── 회원 탈퇴 (DELETE /users/me) — 되돌릴 수 없어 확인 모달을 한 번 거친다
 const withdrawOpen = ref(false)
 const withdrawing = ref(false)
 

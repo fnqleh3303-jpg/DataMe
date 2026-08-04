@@ -6,8 +6,8 @@
   설정 모달(계정과 개인정보 > 개인정보 수정)에서 들어온다.
 
   백엔드 연결 (user-controller)
-    · GET   /user/me — 프로필 사진·이름·닉네임 불러오기
-    · PATCH /user/me — 닉네임·프로필 사진 저장 (이름은 API 가 안 받아 읽기 전용)
+    · GET   /users/me — 프로필 사진·이름·닉네임 불러오기
+    · PATCH /users/me — 닉네임·프로필 사진 저장 (이름은 API 가 안 받아 읽기 전용)
   시안의 "비밀번호 변경" 구역은 PATCH /auth/password-resets 로 연결했다.
   (API 가 현재 비밀번호를 요구해서 시안에 없던 현재 비밀번호 칸을 추가했다)
 -->
@@ -24,7 +24,7 @@ import avatarDefault from '@/assets/icons/avatar-default.svg'
 const router = useRouter()
 const toast = useToastStore()
 
-// ── 내 정보 불러오기 (GET /user/me)
+// ── 내 정보 불러오기 (GET /users/me)
 const loading = ref(true)
 const me = ref({ userImageUrl: '', name: '', nickname: '' })
 
@@ -106,7 +106,7 @@ watch(
   },
 )
 
-// ── 저장 (PATCH /user/me + 비밀번호를 채웠으면 PATCH /auth/password-resets)
+// ── 저장 (PATCH /users/me + 비밀번호를 채웠으면 PATCH /auth/password-resets)
 const saving = ref(false)
 
 async function save() {
