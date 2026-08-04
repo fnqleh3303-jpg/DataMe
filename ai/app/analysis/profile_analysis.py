@@ -8,6 +8,7 @@
 """
 
 import logging
+from datetime import datetime
 from typing import Final
 
 from pydantic import Field
@@ -31,6 +32,9 @@ _FACT_MAX_COUNT: Final = 8
 _FACT_MAX_LENGTH: Final = 80
 # 종합 후 최종 지식 문장 상한
 _FACT_TOTAL_MAX: Final = 30
+# 지식 문장의 시점 표기 형식. 일 단위까지 쓰면 프롬프트가 길어지고
+# "언제쯤" 이상의 정밀도가 필요하지 않다
+_FACT_PERIOD_FORMAT: Final = "%Y-%m"
 
 class SegmentObservation(StrictModel):
     """구간 하나에서 관찰한 내용.
@@ -253,11 +257,11 @@ async def analyze(
     statistics: ChatStatistics,
     *,
     provider: LLMProvider,
-) -> tuple[ProfileAnalysis, list[str]]:
-    """구간별로 관찰한 뒤 통합과 함께 종합한다.
+) -> tuple[ProfileAnalysis, list[tuple[str, datetime]]]:
+    """구간별로 관찰한 뒤 통계와 함께 종합한다.
 
     Returns:
-        (종합 분석 결과, 중복이 제거된 지식 문장 목록)
+        (종합 분석 결과, (지식 문장, 언급 시점) 목록)
     """
     segments = split_segments(conversation)
 
@@ -275,10 +279,12 @@ async def analyze(
             output_model=SegmentObservation,
             temperature=temperature,
         )
-        # 지시를 초과해 반환하는 경우가 있다. 종합 단계에서 어차피 정리되므로
-        # 실패시키지 않고 앞부분만 사용한다
         observation.facts = observation.facts[:_FACT_MAX_COUNT]
         observations.append(observation)
+
+    starts = [segment[0].sent_at for segment in segments]
+    periods = _collect_fact_periods(observations, starts)
+    fallback = conversation.messages[-1].sent_at
 
     user_content = "\n\n".join(
         [
@@ -297,19 +303,75 @@ async def analyze(
         temperature=temperature,
     )
 
-    return analysis, _clean_facts(analysis)
+    return analysis, clean_facts(analysis, periods, fallback)
 
-def _clean_facts(analysis: ProfileAnalysis) -> list[str]:
-    """종합 단계에서 정리된 지식 문장을 마스킹한다."""
-    cleaned = []
+def _fact_key(text: str) -> str:
+    """문장 매칭용 키. 공백과 문장부호 차이를 무시한다."""
+    return "".join(text.split()).rstrip(".!?")
+
+
+def _collect_fact_periods(
+    observations: list[SegmentObservation], starts: list[datetime]
+) -> dict[str, datetime]:
+    """구간별 지식 문장에 그 구간의 시작 시각을 붙인다.
+
+    같은 사실이 여러 구간에서 언급되면 최신 시각을 남긴다. 지금도 유효한
+    정보라는 뜻이기 때문이다.
+    """
+    periods: dict[str, datetime] = {}
+
+    for observation, started_at in zip(observations, starts, strict=True):
+        for fact in observation.facts:
+            key = _fact_key(fact)
+
+            if not key:
+                continue
+
+            if key not in periods or started_at > periods[key]:
+                periods[key] = started_at
+
+    return periods
+
+
+def _resolve_period(
+    text: str, periods: dict[str, datetime], fallback: datetime
+) -> datetime:
+    """통합된 문장의 시점을 원본에서 되찾는다.
+
+    Reduce 단계가 표현을 다듬어 원문과 어긋날 수 있으므로 완전 일치 →
+    부분 포함 순으로 찾고, 실패하면 가장 최근 시각을 쓴다. 시점이 없는
+    문장을 만들지 않기 위해서다.
+    """
+    key = _fact_key(text)
+
+    if key in periods:
+        return periods[key]
+
+    for origin_key, period in periods.items():
+        if origin_key in key or key in origin_key:
+            return period
+
+    return fallback
+
+
+def clean_facts(
+    analysis: ProfileAnalysis, periods: dict[str, datetime], fallback: datetime
+) -> list[tuple[str, datetime]]:
+    """종합된 지식 문장을 마스킹하고 시점을 붙인다."""
+    cleaned: list[tuple[str, datetime]] = []
 
     for fact in analysis.facts[:_FACT_TOTAL_MAX]:
         text = fact.strip()
 
         if text and len(text) <= _FACT_MAX_LENGTH:
-            cleaned.append(mask(text))
+            cleaned.append((mask(text), _resolve_period(text, periods, fallback)))
 
     return cleaned
+
+
+def format_period(moment: datetime) -> str:
+    """프롬프트에 표시할 시점 문자열."""
+    return moment.strftime(_FACT_PERIOD_FORMAT)
 
 def _truncate(text: str, limit: int) -> str:
     """길이 제약을 초과하면 잘라낸다."""

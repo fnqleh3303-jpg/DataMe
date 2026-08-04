@@ -95,7 +95,7 @@ def build_style_chunks(conversation: Conversation) -> list[Chunk]:
 
 
 def build_knowledge_chunks(
-    facts: list[str], *, created_at: datetime
+    facts: list[tuple[str, datetime]],
 ) -> list[Chunk]:
     """지식 문장을 청크로 만든다.
 
@@ -103,8 +103,8 @@ def build_knowledge_chunks(
     검색 대상이어야 하기 때문이다.
     """
     return [
-        Chunk(text=text, chunk_type=TYPE_KNOWLEDGE, created_at=created_at)
-        for fact in facts
+        Chunk(text=text, chunk_type=TYPE_KNOWLEDGE, created_at=period)
+        for fact, period in facts
         if (text := fact.strip())
     ]
 
@@ -187,10 +187,11 @@ async def search_chunks(
     relation_id: int | None = None,
     chunk_type: str | None = None,
     top_k: int = 5,
-) -> list[str]:
+) -> list[tuple[str, str]]:
     """질문과 유사한 청크를 찾는다.
 
-    대표 샘플로만 쓰이는 짧은 발화는 검색 대상에서 제외한다.
+    Returns:
+        (본문, ISO 형식 시각) 목록.
     """
     vectors = await embedder.embed([query])
     conditions = list(owner_filter(user_id=user_id, relation_id=relation_id).must or [])
@@ -220,8 +221,12 @@ async def search_chunks(
         logger.error("벡터 검색에 실패했습니다: userId=%s", user_id)
         raise VectorStoreError() from e
 
-    return [point.payload[FIELD_TEXT] for point in response.points if point.payload]
-
+    return [
+        (point.payload[FIELD_TEXT], point.payload.get(FIELD_CREATED_AT, ""))
+        for point in response.points
+        if point.payload
+    ]
+    
 
 async def fetch_representative_samples(
     *,

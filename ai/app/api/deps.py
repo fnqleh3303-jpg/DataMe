@@ -9,7 +9,8 @@ import secrets
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Header
+from fastapi import Depends
+from fastapi.security import APIKeyHeader
 
 from app.analysis.embedding import Embedder, OpenAIEmbedder
 from app.core.config import get_settings
@@ -34,8 +35,17 @@ def get_provider() -> LLMProvider:
     """라우터에 주입할 provider 를 반환한다."""
     return _provider()
 
+# Swagger UI 에 인증 입력란을 노출한다. auto_error 를 끄고 직접 검증해
+# 헤더 누락과 값 불일치를 같은 응답으로 처리한다
+_api_key_header = APIKeyHeader(
+    name="X-Internal-Api-Key",
+    auto_error=False,
+    description="BE-AI 내부 통신 인증 키",
+)
+
+
 def verify_internal_api_key(
-    x_internal_api_key: Annotated[str | None, Header()] = None,
+    api_key: Annotated[str | None, Depends(_api_key_header)] = None,
 ) -> None:
     """BE-AI 내부 통신을 고정 키로 인증한다.
 
@@ -48,13 +58,13 @@ def verify_internal_api_key(
         logger.error("INTERNAL_API_KEY 미설정으로 요청을 거부했습니다")
         raise UnauthorizedError()
 
-    if x_internal_api_key is None:
+    if api_key is None:
         logger.warning("내부 인증 실패")
         raise UnauthorizedError()
 
     # 상수 시간 비교로 타이밍 공격을 막는다
     if not secrets.compare_digest(
-        x_internal_api_key.encode("utf-8"), expected.get_secret_value().encode("utf-8")
+        api_key.encode("utf-8"), expected.get_secret_value().encode("utf-8")
     ):
         logger.warning("내부 인증 실패")
         raise UnauthorizedError()

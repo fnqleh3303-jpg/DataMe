@@ -341,7 +341,6 @@ async def test_구간_관찰이_종합_단계로_전달된다() -> None:
 
     assert "사용자는 젤리를 좋아한다" in reduce_content
 
-
 @pytest.mark.anyio
 async def test_종합_결과의_지식_문장을_반환한다() -> None:
     provider = _StubProvider()
@@ -349,7 +348,12 @@ async def test_종합_결과의_지식_문장을_반환한다() -> None:
 
     _, facts = await analyze(conversation, collect(conversation), provider=provider)
 
-    assert facts == ["사용자는 젤리를 좋아한다", "사용자는 대전에 산다"]
+    assert [text for text, _ in facts] == [
+        "사용자는 젤리를 좋아한다",
+        "사용자는 대전에 산다",
+    ]
+    assert all(isinstance(period, datetime) for _, period in facts)
+
 
 
 @pytest.mark.anyio
@@ -375,62 +379,93 @@ async def test_구간이_facts_를_초과해도_실패하지_않는다(
 
 
 def test_지식_문장에_pii_가_남지_않는다() -> None:
-    from app.analysis.profile_analysis import _clean_facts
+    from app.analysis.profile_analysis import clean_facts
 
     analysis = ProfileAnalysis.model_validate(
         {**ANALYSIS, "facts": ["사용자의 번호는 010-1234-5678 이다"]}
     )
 
-    facts = _clean_facts(analysis)
+    facts = clean_facts(analysis, {}, BASE)
 
-    assert "010-1234-5678" not in facts[0]
-    assert "[전화번호]" in facts[0]
+    assert "010-1234-5678" not in facts[0][0]
+    assert "[전화번호]" in facts[0][0]
 
 
 def test_지식_문장_길이_제한() -> None:
-    from app.analysis.profile_analysis import _FACT_MAX_LENGTH, _clean_facts
+    from app.analysis.profile_analysis import _FACT_MAX_LENGTH, clean_facts
 
     analysis = ProfileAnalysis.model_validate(
         {**ANALYSIS, "facts": ["가" * (_FACT_MAX_LENGTH + 1), "사용자는 젤리를 좋아한다"]}
     )
 
-    assert _clean_facts(analysis) == ["사용자는 젤리를 좋아한다"]
+    assert [text for text, _ in clean_facts(analysis, {}, BASE)] == [
+        "사용자는 젤리를 좋아한다"
+    ]
 
 
 def test_빈_문장은_제외된다() -> None:
-    from app.analysis.profile_analysis import _clean_facts
+    from app.analysis.profile_analysis import clean_facts
 
     analysis = ProfileAnalysis.model_validate(
         {**ANALYSIS, "facts": ["  ", "사용자는 젤리를 좋아한다", ""]}
     )
 
-    assert _clean_facts(analysis) == ["사용자는 젤리를 좋아한다"]
+    assert [text for text, _ in clean_facts(analysis, {}, BASE)] == [
+        "사용자는 젤리를 좋아한다"
+    ]
 
 
 # --- 지식 청크 ---
 
 
 def test_지식_청크_구성() -> None:
-    from datetime import datetime
-
     from app.analysis.vector_store import TYPE_KNOWLEDGE, build_knowledge_chunks
 
     chunks = build_knowledge_chunks(
-        ["사용자는 대전에 산다", "  ", "사용자는 젤리를 좋아한다"],
-        created_at=BASE,
+        [
+            ("사용자는 대전에 산다", BASE),
+            ("  ", BASE),
+            ("사용자는 젤리를 좋아한다", BASE + timedelta(days=400)),
+        ]
     )
 
     assert len(chunks) == 2
     assert all(chunk.chunk_type == TYPE_KNOWLEDGE for chunk in chunks)
     assert all(not chunk.is_representative for chunk in chunks)
-    assert isinstance(chunks[0].created_at, datetime)
+    assert chunks[0].created_at != chunks[1].created_at
 
 
 def test_지식_청크는_짧아도_검색_대상이다() -> None:
-    """말투 청크와 달리 길이로 거르지 않는다."""
     from app.analysis.vector_store import build_knowledge_chunks
 
-    chunks = build_knowledge_chunks(["짧다"], created_at=BASE)
+    chunks = build_knowledge_chunks([("짧다", BASE)])
 
     assert len(chunks) == 1
     assert not chunks[0].is_representative
+
+def test_시점이_최신_우선으로_남는다() -> None:
+    from app.analysis.profile_analysis import _collect_fact_periods
+
+    old = SegmentObservation.model_validate(
+        {**OBSERVATION, "facts": ["사용자는 대전에 산다"]}
+    )
+    new = SegmentObservation.model_validate(
+        {**OBSERVATION, "facts": ["사용자는 대전에 산다"]}
+    )
+    later = BASE + timedelta(days=400)
+
+    periods = _collect_fact_periods([old, new], [BASE, later])
+
+    assert list(periods.values()) == [later]
+
+
+def test_표현이_달라도_시점을_되찾는다() -> None:
+    """Reduce 단계가 문장을 다듬어도 원본 시점을 잃지 않는다."""
+    from app.analysis.profile_analysis import _resolve_period
+
+    periods = {"사용자는카페에서공부하는것을선호한다": BASE}
+    later = BASE + timedelta(days=400)
+
+    found = _resolve_period("사용자는 카페에서 공부하는 것을 선호한다.", periods, later)
+
+    assert found == BASE

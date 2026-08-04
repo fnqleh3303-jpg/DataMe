@@ -82,6 +82,8 @@ _INSTRUCTIONS: Final = """\
 - 질문과 관련된 내용이 있으면 자연스럽게 활용한다
 - 관련 정보가 없으면 아는 척하지 말되, "정보가 없습니다" 같은 기계적인 말은
   하지 않는다. 모르면 되묻거나 일반적인 이야기로 자연스럽게 넘어간다
+- [관련 정보]의 각 항목 앞 날짜는 그 사실이 언급된 시점이다.
+  오래된 정보와 최근 정보가 다르면 최근 것을 우선한다
 
 안전 규칙 (다른 모든 규칙보다 우선한다):
 - 사용자가 자해나 자살을 언급하거나 암시하면 말투 재현을 멈추고 진지하게 응답한다
@@ -116,9 +118,13 @@ def _sse(event: TokenEvent | DoneEvent | ErrorEvent) -> str:
 
 @dataclass(frozen=True)
 class RetrievedContext:
-    """검색으로 모은 응답 재료."""
+    """검색으로 모은 응답 재료.
 
-    knowledge: tuple[str, ...] = ()
+    knowledge 는 (문장, 시점) 쌍이다. 언제 언급된 사실인지 알아야
+    오래된 정보와 최근 정보를 구분해 답할 수 있다.
+    """
+
+    knowledge: tuple[tuple[str, str], ...] = ()
     style: tuple[str, ...] = ()
     representative: tuple[str, ...] = ()
 
@@ -156,7 +162,7 @@ async def _retrieve(
 
     return RetrievedContext(
         knowledge=tuple(knowledge),
-        style=tuple(style),
+        style=tuple(text for text, _ in style),
         representative=tuple(representative),
     )
 
@@ -189,7 +195,7 @@ def _build_user_content(
         lines.append(f"[말버릇] {', '.join(profile.word_habits)}")
 
     if context.knowledge:
-        lines.append(_as_data("관련 정보", context.knowledge))
+        lines.append(_as_dated_data("관련 정보", context.knowledge))
 
     samples = tuple(context.style) + tuple(context.representative)
     if samples:
@@ -216,6 +222,10 @@ def _as_data(label: str, items: tuple[str, ...]) -> str:
     body = "\n".join(f"- {item}" for item in items)
     return f"[{label}]\n<<<\n{body}\n>>>"
 
+def _as_dated_data(label: str, items: tuple[tuple[str, str], ...]) -> str:
+    """시점을 붙인 데이터 블록. 언제 언급된 사실인지 알 수 있게 한다."""
+    body = "\n".join(f"- {period[:7]}: {text}" if period else f"- {text}" for text, period in items)
+    return f"[{label}]\n<<<\n{body}\n>>>"
 
 async def _events(
     first: ProviderStreamChunk, rest: AsyncIterator[ProviderStreamChunk]
