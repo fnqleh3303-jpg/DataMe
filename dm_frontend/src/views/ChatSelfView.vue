@@ -6,118 +6,43 @@
   - 메시지가 있으면: 카카오톡처럼 상대(AI) 프사·이름·보낸 시간이 붙는 채팅 목록
   - 사이드바: 대화 목록(스크롤) + 하단 고정 "새 대화하기"
 
-  이전 대화 목록과 대화 내용은 아직 백엔드가 없어서 더미 데이터다.
+  백엔드 연결 (api/mirrorChat.js — 나와의 AI 채팅)
+    · 목록/열기/삭제 — GET·DELETE /mirror-chats
+    · 질문 전송 — SSE 스트리밍. 답변 조각(token)이 올 때마다
+      말풍선 글자가 자라난다. (첫 조각 전까지는 입력중… 점 3개)
 -->
 <script setup>
-import { ref, watch, nextTick, onUnmounted } from 'vue'
+import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
+import * as chatApi from '@/api/mirrorChat'
+import { getMyInfo } from '@/api/user'
 import { useToastStore } from '@/stores/toast'
 
 const toast = useToastStore()
 
-// ── 사용자 정보 (로그인/프로필 기능이 붙으면 교체)
-const userName = '민주'
-const aiName = `${userName}의 AI`
+// ── 사용자 정보 — 아바타 글자와 "OO의 AI" 이름에 쓴다
+const userName = ref('나')
+const aiName = ref('나의 AI')
 
-// 이전 대화 더미 (Figma 238:1207 — API 연결 시 교체)
-const histories = ref([
-  {
-    id: 1,
-    title: '친구 사이에서 내 역할',
-    date: '7월 20일',
-    summary: '친구 관계에서 분위기를 살피고 대화를 이어가는 역할을 분석했어요.',
-    messages: [
-      {
-        id: 11,
-        role: 'user',
-        text: '친구들 관계에서 나는 주로 어떤 포지션이야?',
-        time: '오후 9:12',
-        date: '7월 20일 (월)',
-      },
-      {
-        id: 12,
-        role: 'ai',
-        text: '나는 친구들 사이에서 조용한 분위기 메이커인 편 ㅋㅋ',
-        time: '오후 9:12',
-        date: '7월 20일 (월)',
-        feedback: null,
-      },
-      {
-        id: 13,
-        role: 'user',
-        text: '왜 그렇게 생각했자?',
-        time: '오후 9:13',
-        date: '7월 20일 (월)',
-      },
-      {
-        id: 14,
-        role: 'ai',
-        text: '대화량 자체는 적은데 내가 말하고 나면 친구들 대화가 더 활발해지는 경향이 있어 ㅋㅋ',
-        time: '오후 9:13',
-        date: '7월 20일 (월)',
-        feedback: null,
-      },
-    ],
-  },
-  {
-    id: 2,
-    title: '최근 달라진 말투',
-    date: '7월 18일',
-    summary: '최근 질문이 늘어난 이유와 관계별 말투 변화를 살펴봤어요.',
-    messages: [
-      {
-        id: 21,
-        role: 'user',
-        text: '최근 내 말투가 달라졌을까?',
-        time: '오후 3:41',
-        date: '7월 18일 (토)',
-      },
-      {
-        id: 22,
-        role: 'ai',
-        text: '요즘 질문형 문장이 늘었어. 상대 이야기를 더 끌어내려는 쪽으로 변한 것 같아!',
-        time: '오후 3:41',
-        date: '7월 18일 (토)',
-        feedback: null,
-      },
-    ],
-  },
-  {
-    id: 3,
-    title: '설명이 길어지는 관계',
-    date: '7월 12일',
-    summary: '특정 상대에게 설명이 길어지는 대화 패턴을 확인했어요.',
-    messages: [
-      {
-        id: 31,
-        role: 'user',
-        text: '나는 왜 이 사람에게만 설명이 길어질까?',
-        time: '오전 11:05',
-        date: '7월 12일 (일)',
-      },
-      {
-        id: 32,
-        role: 'ai',
-        text: '그 상대와 대화할 땐 오해를 줄이려고 배경 설명을 먼저 하는 패턴이 있어.',
-        time: '오전 11:06',
-        date: '7월 12일 (일)',
-        feedback: null,
-      },
-    ],
-  },
-])
+// ── 이전 대화 목록 (사이드바)
+const histories = ref([])
 
 // ── 현재 대화
 const messages = ref([])
-const selectedId = ref(null) // 사이드바에서 열어둔 대화 id
+const selectedId = ref(null) // 사이드바에서 열어둔 대화 id (서버 mirrorChatId)
 const draft = ref('')
-let nextId = 100
+let nextLocalId = 1 // 서버 id 가 아직 없는 화면용 메시지 id
 
-// AI 가 답을 준비하는 중인지 (카톡의 "입력중..." 표시)
+// AI 가 답을 준비하는 중인지 (첫 답변 조각이 오기 전까지의 "입력중...")
 const aiTyping = ref(false)
-let replyTimer = null
+// 스트리밍(질문 전송~답변 완료) 중인지 — 겹쳐 보내지 않게 잠근다
+const streaming = ref(false)
+
+// 화면을 떠나면 진행 중이던 스트림을 끊는다
+let aborter = null
+onUnmounted(() => aborter?.abort())
 
 // 채팅 영역 자동 스크롤 (새 메시지/입력중 표시가 생기면 맨 아래로)
 const bodyEl = ref(null)
@@ -126,19 +51,19 @@ watch([() => messages.value.length, aiTyping], async () => {
   bodyEl.value?.scrollTo({ top: bodyEl.value.scrollHeight, behavior: 'smooth' })
 })
 
-function cancelPendingReply() {
-  clearTimeout(replyTimer)
-  replyTimer = null
-  aiTyping.value = false
-}
-onUnmounted(cancelPendingReply)
-
 // 추천 질문 (Figma 238:948)
 const suggestions = [
   '나는 왜 이 사람에게만 설명이 길어질까?',
   '친구와 있을 때 나는 어떤 역할을 할까?',
   '최근 내 말투가 달라졌을까?',
 ]
+
+// ── 시간 표기 ────────────────────────────────
+// 서버 createdAt 은 epoch 숫자 — ms 인지 s 인지 몰라도 안전하게 Date 로 만든다
+function toDate(epoch) {
+  if (!epoch) return new Date()
+  return new Date(epoch < 1e12 ? epoch * 1000 : epoch)
+}
 
 // '오후 2:07' 형태 (카카오톡식)
 function formatTime(date = new Date()) {
@@ -153,45 +78,145 @@ function formatDate(date = new Date()) {
   return `${date.getMonth() + 1}월 ${date.getDate()}일 (${day})`
 }
 
-function send() {
+// 사이드바용 '7월 20일'
+function formatListDate(date) {
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`
+}
+
+// ── 서버 응답 → 화면 모양 ────────────────────
+function toHistory(summary) {
+  return {
+    id: summary.mirrorChatId,
+    title: summary.title || '새 대화',
+    date: formatListDate(toDate(summary.lastMessageAt)),
+    summary: summary.preview || '',
+  }
+}
+
+function toMessage(dto) {
+  const date = toDate(dto.createdAt)
+  return {
+    id: dto.messageId,
+    // 서버 role 이 'USER'/'ASSISTANT' 어느 표기로 와도 동작하게
+    role: String(dto.role).toLowerCase() === 'user' ? 'user' : 'ai',
+    text: dto.content,
+    time: formatTime(date),
+    date: formatDate(date),
+    feedback: null,
+  }
+}
+
+// ── 목록/대화 불러오기 ───────────────────────
+async function loadHistories() {
+  try {
+    const list = await chatApi.getChats()
+    histories.value = list.map(toHistory)
+  } catch (error) {
+    if (error.status !== 401) toast.show(error.message)
+  }
+}
+
+onMounted(() => {
+  loadHistories()
+  // 아바타·이름은 늦게 채워져도 된다 (실패하면 기본값 '나')
+  getMyInfo()
+    .then((me) => {
+      const name = me.nickname || me.name
+      if (name) {
+        userName.value = name
+        aiName.value = `${name}의 AI`
+      }
+    })
+    .catch(() => {})
+})
+
+async function openHistory(history) {
+  if (streaming.value) return // 답변을 받는 중에는 대화를 갈아끼우지 않는다
+  try {
+    const detail = await chatApi.getChat(history.id)
+    messages.value = (detail.messages ?? []).map(toMessage)
+    selectedId.value = history.id
+  } catch (error) {
+    toast.show(error.message)
+  }
+}
+
+function startNewChat() {
+  if (streaming.value) aborter?.abort()
+  streaming.value = false
+  aiTyping.value = false
+  messages.value = []
+  selectedId.value = null
+}
+
+// ── 질문 전송 (SSE 스트리밍) ─────────────────
+async function send() {
   const text = draft.value.trim()
-  if (!text) return
-  messages.value.push({ id: nextId++, role: 'user', text, time: formatTime(), date: formatDate() })
+  if (!text || streaming.value) return
   draft.value = ''
 
-  // 답변 준비중 표시 → 잠시 후 임시 응답
-  // TODO: 백엔드 AI 응답 API 연결 (api/chat.js) — 응답이 오면 aiTyping 을 끄고 push
-  cancelPendingReply()
+  messages.value.push({
+    id: `local-${nextLocalId++}`,
+    role: 'user',
+    text,
+    time: formatTime(),
+    date: formatDate(),
+  })
+
+  streaming.value = true
   aiTyping.value = true
-  replyTimer = setTimeout(() => {
-    messages.value.push({
-      id: nextId++,
-      role: 'ai',
-      text: '아직 진짜 답변을 배우는 중이야. 백엔드가 연결되면 내 말투로 대답해줄게 ㅎㅎ',
-      time: formatTime(),
-      date: formatDate(),
-      feedback: null,
+  aborter = new AbortController()
+
+  // 답변 조각이 오기 시작하면 이 말풍선의 글자가 자라난다
+  let aiMessage = null
+
+  try {
+    await chatApi.streamQuestion({
+      mirrorChatId: selectedId.value ?? undefined,
+      question: text,
+      signal: aborter.signal,
+      onAccepted(data) {
+        // 새 대화면 서버가 준 대화 id 를 기억해 둔다 (이어지는 질문에 쓰인다)
+        const id = typeof data === 'object' ? (data?.mirrorChatId ?? data?.id) : Number(data)
+        if (!selectedId.value && id) selectedId.value = id
+      },
+      onToken(token) {
+        if (!token) return
+        if (!aiMessage) {
+          aiTyping.value = false
+          messages.value.push({
+            id: `local-${nextLocalId++}`,
+            role: 'ai',
+            text: '',
+            time: formatTime(),
+            date: formatDate(),
+            feedback: null,
+          })
+          // push 한 원본이 아니라 배열이 감싼 반응형 프록시를 잡아야 글자가 실시간으로 그려진다
+          aiMessage = messages.value[messages.value.length - 1]
+        }
+        aiMessage.text += token
+        // 글자가 자라는 동안에도 맨 아래를 따라간다
+        bodyEl.value?.scrollTo({ top: bodyEl.value.scrollHeight })
+      },
     })
+    // 새 대화였다면 사이드바에 방금 대화가 생겼으니 목록을 새로 맞춘다
+    loadHistories()
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      toast.show(error.status === 401 ? '로그인이 필요해요' : error.message)
+      // 답변이 시작되지 못했으면 입력한 질문을 돌려준다 (다시 보내기 쉽게)
+      if (!aiMessage) draft.value = text
+    }
+  } finally {
+    streaming.value = false
     aiTyping.value = false
-  }, 2200)
+  }
 }
 
 function askSuggestion(question) {
   draft.value = question
   send()
-}
-
-function startNewChat() {
-  cancelPendingReply() // 준비중이던 임시 응답이 새 대화에 끼어들지 않게
-  messages.value = []
-  selectedId.value = null
-}
-
-function openHistory(history) {
-  cancelPendingReply()
-  // 복사해서 열기 (화면에서 지워도 원본 목록은 유지)
-  messages.value = history.messages.map((m) => ({ ...m }))
-  selectedId.value = history.id
 }
 
 /*
@@ -205,22 +230,27 @@ function askDelete(id) {
   pendingDelete.value = histories.value.find((h) => h.id === id) ?? null
 }
 
-function confirmDelete() {
+async function confirmDelete() {
   const target = pendingDelete.value
   pendingDelete.value = null
   if (!target) return
 
+  try {
+    await chatApi.deleteChat(target.id)
+  } catch (error) {
+    toast.show(error.message)
+    return
+  }
   histories.value = histories.value.filter((h) => h.id !== target.id)
   // 열려 있던 대화를 지우면 새 대화 상태로 돌아간다
   if (selectedId.value === target.id) startNewChat()
-  // TODO: 백엔드 삭제 API 연결
   toast.show(`“${target.title}” 대화를 삭제했어요.`)
 }
 
 function setFeedback(message, value) {
   // 같은 버튼을 다시 누르면 취소
   message.feedback = message.feedback === value ? null : value
-  // TODO: 백엔드 피드백 API 연결
+  // TODO: 백엔드 피드백 API 가 생기면 연결
 }
 </script>
 

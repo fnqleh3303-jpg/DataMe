@@ -23,6 +23,14 @@ export function setAccessToken(token) {
   accessToken = token
 }
 
+/*
+  SSE(스트리밍) 요청처럼 이 파일의 request 를 못 쓰는 곳에서
+  Authorization 헤더를 직접 만들 때만 쓴다. (일반 API 는 api.* 를 쓸 것)
+*/
+export function authHeader() {
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+}
+
 /**
  * 서버가 실패 응답을 줬을 때 던지는 에러.
  * status(HTTP 코드)와 서버가 보낸 message 를 그대로 들고 있어서
