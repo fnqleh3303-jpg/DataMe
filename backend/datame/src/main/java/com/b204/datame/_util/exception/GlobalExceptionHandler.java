@@ -3,6 +3,7 @@ package com.b204.datame._util.exception;
 import com.b204.datame._util.response.ApiResponse;
 import com.b204.datame._util.storage.Exception.StorageException;
 import com.b204.datame.mirror.exception.MirrorException;
+import com.b204.datame.persona.exception.PersonaException;
 import com.b204.datame.profile.exception.ProfileException;
 import com.b204.datame.profile.share.exception.ProfileShareException;
 import com.b204.datame.analysis.exception.AnalysisException;
@@ -88,6 +89,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MirrorException.class)
     public ResponseEntity<ApiResponse<Void>> handleMirrorException(MirrorException e) {
         log.warn("나와의 AI 채팅 요청 실패: {}", e.getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
+
+    @ExceptionHandler(PersonaException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePersonaException(PersonaException e) {
+        log.warn("친구 AI 대화 요청 실패: {}", e.getMessage());
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
