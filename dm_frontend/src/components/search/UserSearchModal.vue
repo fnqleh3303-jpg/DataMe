@@ -17,15 +17,15 @@
      생김새는 시안 대신 이 서비스의 규칙(카드 · 배지 · 초록 팔로우 버튼 ·
      호버 확대)으로 다시 만들었다.
 
-  ⚠️ 검색 대상은 더미다. 실제로는 서버에 질의한다.
-     최근 검색도 화면 안에서만 기억한다 (새로 고치면 사라진다).
+  검색은 GET /users/search 로 서버에 묻는다 (디바운스 300ms).
+  최근 검색은 이 화면 안에서만 기억한다 — 검색한 말이 쌓이고, 새로 고치면 사라진다.
 -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import BaseModal from '@/components/common/BaseModal.vue'
-import RelationBadge from '@/components/friend/RelationBadge.vue'
 import avatarDefault from '@/assets/icons/avatar-default.svg'
 import { withParticle } from '@/utils/korean'
+import { searchUsers } from '@/api/user'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -33,51 +33,61 @@ const props = defineProps({
 
 const emit = defineEmits(['close'])
 
-// ⚠️ 더미 — 8-1 팔로우 목록과 같은 세 사람 (프로필 주소가 실제로 있는 사람만 둔다)
-const people = [
-  {
-    id: 1,
-    name: '김민주',
-    handle: 'juju',
-    badge: '맞팔',
-    summary: '유쾌한 공감형 · 프로필 완성도 76%',
-    following: true,
-  },
-  {
-    id: 2,
-    name: '김민서',
-    handle: 'minseo',
-    badge: '맞팔',
-    summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
-    following: true,
-  },
-  {
-    id: 3,
-    name: '김준형',
-    handle: 'june',
-    badge: '',
-    summary: '조용한 분위기 메이커 · 프로필 완성도 80%',
-    following: false,
-  },
-]
-
-// 팔로우 상태는 화면 안에서만 바뀐다 (백엔드 연결 전)
-const followState = ref(Object.fromEntries(people.map((p) => [p.id, p.following])))
+// 팔로우 상태는 화면 안에서만 바뀐다 (팔로우 API 연결 전)
+const followState = ref({})
 
 const keyword = ref('')
-const trimmed = computed(() => keyword.value.trim().toLowerCase())
+const trimmed = computed(() => keyword.value.trim())
 
-const results = computed(() => {
-  if (!trimmed.value) return []
-  return people.filter(
-    (person) =>
-      person.name.toLowerCase().includes(trimmed.value) ||
-      person.handle.toLowerCase().includes(trimmed.value),
-  )
+const results = ref([])
+const loading = ref(false)
+const error = ref('')
+
+/*
+  글자를 칠 때마다 서버에 묻지 않도록 조금 기다렸다가 한 번만 보낸다.
+  또 늦게 도착한 옛 응답이 새 결과를 덮어쓰지 않도록 요청마다 번호를 매긴다.
+  (빨리 치면 "김" 응답이 "김민주" 응답보다 늦게 올 수 있다)
+*/
+const DEBOUNCE_MS = 300
+let timer = null
+let latest = 0
+
+async function runSearch(word) {
+  const seq = ++latest
+  loading.value = true
+  error.value = ''
+
+  try {
+    const found = await searchUsers(word)
+    if (seq !== latest) return // 더 새 요청이 있으면 이 응답은 버린다
+    results.value = found
+  } catch (e) {
+    if (seq !== latest) return
+    results.value = []
+    error.value = e?.message ?? '검색에 실패했어요.'
+  } finally {
+    if (seq === latest) loading.value = false
+  }
+}
+
+watch(trimmed, (word) => {
+  clearTimeout(timer)
+
+  if (!word) {
+    latest += 1 // 진행 중이던 요청 결과를 무시한다
+    results.value = []
+    loading.value = false
+    error.value = ''
+    return
+  }
+
+  timer = setTimeout(() => runSearch(word), DEBOUNCE_MS)
 })
 
+onBeforeUnmount(() => clearTimeout(timer))
+
 // 최근 검색 — 최대 6개, 같은 말은 위로 올린다
-const recent = ref(['김민주', 'june'])
+const recent = ref([])
 
 function remember(word) {
   const value = word.trim()
@@ -189,38 +199,43 @@ watch(
     <!-- ── 8-8. 검색어가 있을 때 : 결과 ────────── -->
     <template v-else>
       <header class="sec-head">
-        <h3 class="sec-title">결과 {{ results.length }}명</h3>
+        <h3 class="sec-title">
+          {{ loading ? '검색 중…' : `결과 ${results.length}명` }}
+        </h3>
       </header>
 
       <ul v-if="results.length" class="results">
-        <li v-for="person in results" :key="person.id" class="row">
-          <RouterLink :to="`/friends/${person.id}`" class="row-main" @click="goProfile">
-            <img :src="avatarDefault" alt="" class="avatar" />
+        <li v-for="person in results" :key="person.userId" class="row">
+          <RouterLink :to="`/friends/${person.userId}`" class="row-main" @click="goProfile">
+            <img :src="person.userImageUrl || avatarDefault" alt="" class="avatar" />
             <span class="info">
               <span class="name-row">
                 <span class="name">{{ person.name }}</span>
-                <RelationBadge v-if="person.badge" :relation="person.badge" />
               </span>
-              <span class="handle">@{{ person.handle }}</span>
-              <span class="summary">{{ person.summary }}</span>
+              <span class="handle">@{{ person.nickname }}</span>
             </span>
           </RouterLink>
 
           <!-- 시안 Add — #eef7f0 바탕 + #53a66f 보더 (8-2 팔로우 버튼과 같은 색) -->
+          <!-- TODO: 팔로우 API 가 붙으면 서버 상태를 받아 쓴다 (지금은 화면 안에서만 바뀐다) -->
           <button
             type="button"
             class="follow"
-            :class="{ done: followState[person.id] }"
-            :aria-pressed="followState[person.id]"
-            @click="followState[person.id] = !followState[person.id]"
+            :class="{ done: followState[person.userId] }"
+            :aria-pressed="Boolean(followState[person.userId])"
+            @click="followState[person.userId] = !followState[person.userId]"
           >
-            {{ followState[person.id] ? '팔로잉' : '팔로우' }}
+            {{ followState[person.userId] ? '팔로잉' : '팔로우' }}
           </button>
         </li>
       </ul>
-      <p v-else class="empty">
+      <p v-else-if="error" class="empty">
+        <span class="empty-icon" aria-hidden="true">⚠️</span>
+        {{ error }}
+      </p>
+      <p v-else-if="!loading" class="empty">
         <span class="empty-icon" aria-hidden="true">🙂</span>
-        “{{ keyword.trim() }}”{{ withParticle(keyword.trim()) }} 맞는 사람이 없어요.
+        “{{ trimmed }}”{{ withParticle(trimmed) }} 맞는 사람이 없어요.
         <span class="empty-sub">닉네임으로도 찾을 수 있어요.</span>
       </p>
     </template>
