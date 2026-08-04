@@ -161,8 +161,8 @@ async def _retrieve(
         return RetrievedContext()
 
     return RetrievedContext(
-        knowledge=tuple(knowledge),
-        style=tuple(text for text, _ in style),
+        knowledge=tuple((hit.text, hit.created_at) for hit in knowledge),
+        style=tuple(hit.text for hit in style),
         representative=tuple(representative),
     )
 

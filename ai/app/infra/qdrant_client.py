@@ -73,8 +73,17 @@ async def ensure_collection() -> None:
         raise VectorStoreError() from e
 
 
-def owner_filter(*, user_id: int, relation_id: int | None = None) -> models.Filter:
-    """사용자 격리 필터. userId 는 생략할 수 없다."""
+def owner_filter(
+    *,
+    user_id: int,
+    relation_id: int | None = None,
+    relation_ids: list[int] | None = None,
+) -> models.Filter:
+    """사용자 격리 필터. user_id 는 생략할 수 없다.
+
+    relation_ids 는 여러 관계를 OR 로 묶는다. 친구 AI 가 공개된 관계
+    목록으로 접근 범위를 제한할 때 쓴다.
+    """
     conditions: list[models.Condition] = [
         models.FieldCondition(
             key=FIELD_USER_ID, match=models.MatchValue(value=user_id)
@@ -85,6 +94,12 @@ def owner_filter(*, user_id: int, relation_id: int | None = None) -> models.Filt
         conditions.append(
             models.FieldCondition(
                 key=FIELD_RELATION_ID, match=models.MatchValue(value=relation_id)
+            )
+        )
+    elif relation_ids:
+        conditions.append(
+            models.FieldCondition(
+                key=FIELD_RELATION_ID, match=models.MatchAny(any=relation_ids)
             )
         )
 
