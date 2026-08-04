@@ -2,7 +2,7 @@
   "userMessageId": 9101,
   "chatId": 501,
   "ownerId": 77,
-  "relationIds": [2, 3],
+  "relationIds": [2, 4],
   "question": "너 매운 거 좋아했었나?",
   "relation": {
     "relationName": "대학 동기",
