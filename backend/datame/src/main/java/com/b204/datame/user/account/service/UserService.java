@@ -149,6 +149,26 @@ public class UserService {
                 .build());
     }
 
+    @Transactional
+    public void unfollow(Long userId, Long targetUserId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        if(userId.equals(targetUserId))
+            throw new UserException(UserErrorCode.CANNOT_UNFOLLOW_SELF);
+        if(!userRepository.existsById(targetUserId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+
+        long deletedCount =
+                followRepository.deleteBySource_UserIdAndTarget_UserId(
+                        userId,
+                        targetUserId
+                );
+
+        if (deletedCount == 0) {
+            throw new UserException(UserErrorCode.ALREADY_UNFOLLOWING);
+        }
+    }
+
     //////////////////////////////////////////////////////
 
     // 파일 확장자 검사

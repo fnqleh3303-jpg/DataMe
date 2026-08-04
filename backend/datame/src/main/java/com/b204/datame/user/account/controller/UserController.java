@@ -89,4 +89,15 @@ public class UserController {
         userService.follow(principal.getUserId(), targetUserId);
         return ResponseEntity.ok(ApiResponse.success("팔로우에 성공했습니다."));
     }
+
+    // 사용자 언팔로우 요청
+    @DeleteMapping("{userId}/follow")
+    public ResponseEntity<ApiResponse<Void>> unfollowRequest(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable(name="userId") Long targetUserId
+    ) {
+        userService.unfollow(principal.getUserId(), targetUserId);
+
+        return ResponseEntity.ok(ApiResponse.success("언팔로우에 성공했습니다."));
+    }
 }

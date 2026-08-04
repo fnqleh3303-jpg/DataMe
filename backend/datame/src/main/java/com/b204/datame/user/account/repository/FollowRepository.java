@@ -12,6 +12,8 @@ public interface FollowRepository extends JpaRepository<FollowEntity, Long> {
     List<FollowEntity> findBySource_UserId(Long userId);
     List<FollowEntity> findByTarget_UserId(Long userId);
 
+    long deleteBySource_UserIdAndTarget_UserId(Long sourceId, Long targetId);
+
     boolean existsBySource_UserIdAndTarget_UserId(Long sourceId, Long targetId);
 
 
