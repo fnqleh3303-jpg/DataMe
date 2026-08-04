@@ -47,3 +47,32 @@ export async function searchUsers(keyword) {
   const body = await api.get(`/users/search?keyword=${encodeURIComponent(keyword)}`)
   return body.data ?? []
 }
+
+/*
+  ── 팔로우 ──────────────────────────────────
+  목록 두 개는 모두 검색과 같은 모양({ userId, userImageUrl, name, nickname })이라
+  화면에서 같은 카드 부품을 그대로 쓸 수 있다.
+  응답에 "맞팔인지" 는 없으므로, 두 목록을 받아 화면에서 겹치는 사람을 찾는다.
+*/
+
+/** 내가 팔로우하는 사람 — GET /users/me/following */
+export async function getFollowing() {
+  const body = await api.get('/users/me/following')
+  return body.data ?? []
+}
+
+/** 나를 팔로우하는 사람 — GET /users/me/followers */
+export async function getFollowers() {
+  const body = await api.get('/users/me/followers')
+  return body.data ?? []
+}
+
+/** 팔로우 — POST /users/{userId}/follow */
+export function followUser(userId) {
+  return api.post(`/users/${userId}/follow`)
+}
+
+/** 언팔로우 — DELETE /users/{userId}/follow */
+export function unfollowUser(userId) {
+  return api.delete(`/users/${userId}/follow`)
+}

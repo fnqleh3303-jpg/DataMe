@@ -28,8 +28,10 @@ defineProps({
   handle: { type: String, default: '' },
   // 이름 옆 배지. 비우면 배지가 없다 (시안은 세 장 모두 "친구" 였다)
   badge: { type: String, default: '' },
-  // "유쾌한 공감형 · 프로필 완성도 76%"
-  summary: { type: String, required: true },
+  // "유쾌한 공감형 · 프로필 완성도 76%" — 없으면 줄을 그리지 않는다
+  summary: { type: String, default: '' },
+  // X 버튼을 보여줄지. 팔로워 목록에는 지울 수단이 없어 감춘다
+  cancellable: { type: Boolean, default: true },
   // 8-2. 공개 프로필 경로 (예: '/friends/1')
   to: { type: String, required: true },
   // X 버튼 설명 — 목록에 따라 "팔로우 취소" / "팔로워 삭제" 로 달라진다
@@ -51,12 +53,13 @@ defineEmits(['cancel'])
         </p>
         <!-- 닉네임은 이름 바로 아래에 (내 프로필 화면과 같은 배치) -->
         <p v-if="handle" class="handle">@{{ handle }}</p>
-        <p class="summary">{{ summary }}</p>
+        <p v-if="summary" class="summary">{{ summary }}</p>
       </div>
     </RouterLink>
 
     <!-- TODO: 팔로우 / 팔로워 취소 요청 (지금은 클릭만 위로 알린다) -->
     <button
+      v-if="cancellable"
       type="button"
       class="cancel"
       :aria-label="`${name} ${cancelLabel}`"

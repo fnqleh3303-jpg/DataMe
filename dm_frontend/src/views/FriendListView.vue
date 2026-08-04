@@ -14,75 +14,80 @@
   ⚠️ 기능이 친구 → 팔로우 로 바뀌면서 시안 문구를 갈아치웠다.
      · 제목 "내 친구" → "내 팔로우", 설명도 팔로우 기준으로 다시 썼다
      · 이름 옆 "친구" 배지 자리에는 서로 팔로우일 때만 "맞팔" 을 붙인다
-     · 카드를 누르면 공개 프로필(8-2)로 가고, 오른쪽 X 는 팔로우/팔로워 취소 자리다
-       (취소 동작은 백엔드 연결 후 — 지금은 클릭만 받는다)
+     · 카드를 누르면 공개 프로필(8-2)로 간다
 
-  ⚠️ 값은 모두 더미다. 사람은 시안에 적힌 세 명 그대로다.
-     팔로잉 3명 / 팔로워 2명 — 김준형만 맞팔이 아니라 팔로잉에만 있다.
+  목록은 GET /users/me/following · /users/me/followers 로 받는다.
+  오른쪽 X(팔로우 취소)는 DELETE /users/{userId}/follow 를 보낸다.
+  "팔로워 삭제"는 백엔드에 API 가 없어 팔로잉 탭에서만 버튼을 보여준다.
 -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import FriendCard from '@/components/friend/FriendCard.vue'
 import { withParticle } from '@/utils/korean'
+import { getFollowers, getFollowing, unfollowUser } from '@/api/user'
+import { useToastStore } from '@/stores/toast'
 
-// 내가 팔로우하는 사람
-const following = [
-  {
-    id: 1,
-    name: '김민주',
-    handle: 'juju',
-    mutual: true,
-    summary: '유쾌한 공감형 · 프로필 완성도 76%',
-  },
-  {
-    id: 2,
-    name: '김민서',
-    handle: 'minseo',
-    mutual: true,
-    summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
-  },
-  {
-    id: 3,
-    name: '김준형',
-    handle: 'june',
-    mutual: false,
-    summary: '조용한 분위기 메이커 · 프로필 완성도 80%',
-  },
-]
+const toast = useToastStore()
 
-// 나를 팔로우하는 사람
-const followers = [
-  {
-    id: 1,
-    name: '김민주',
-    handle: 'juju',
-    mutual: true,
-    summary: '유쾌한 공감형 · 프로필 완성도 76%',
-  },
-  {
-    id: 2,
-    name: '김민서',
-    handle: 'minseo',
-    mutual: true,
-    summary: '답장은 진심인 고양이형 · 프로필 완성도 54%',
-  },
-]
+/*
+  ── 목록 불러오기 ────────────────────────────
+  두 목록을 함께 받는다. 응답에 "맞팔인지" 가 없어서,
+  양쪽에 다 있는 사람을 맞팔로 본다.
+*/
+const following = ref([])
+const followers = ref([])
+const loading = ref(false)
+const loadError = ref('')
+
+async function load() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const [mine, theirs] = await Promise.all([getFollowing(), getFollowers()])
+    following.value = mine
+    followers.value = theirs
+  } catch (error) {
+    loadError.value = error?.message ?? '팔로우 목록을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+
+// 나를 팔로우한 사람의 id 모음 — 맞팔 배지를 붙일 때 쓴다
+const followerIds = computed(() => new Set(followers.value.map((person) => person.userId)))
+const followingIds = computed(() => new Set(following.value.map((person) => person.userId)))
 
 const tabs = computed(() => [
-  { key: 'following', label: '팔로잉', count: following.length, hint: '내가 팔로우하는 사람' },
-  { key: 'followers', label: '팔로워', count: followers.length, hint: '나를 팔로우하는 사람' },
+  {
+    key: 'following',
+    label: '팔로잉',
+    count: following.value.length,
+    hint: '내가 팔로우하는 사람',
+  },
+  {
+    key: 'followers',
+    label: '팔로워',
+    count: followers.value.length,
+    hint: '나를 팔로우하는 사람',
+  },
 ])
 
 const activeTab = ref('following')
 const current = computed(() => tabs.value.find((tab) => tab.key === activeTab.value))
 
-// 지금 탭의 전체 목록
-const source = computed(() => (activeTab.value === 'following' ? following : followers))
+// 지금 탭의 전체 목록 (맞팔 여부를 붙여서 내려준다)
+const source = computed(() => {
+  const list = activeTab.value === 'following' ? following.value : followers.value
+  const others = activeTab.value === 'following' ? followerIds.value : followingIds.value
+  return list.map((person) => ({ ...person, mutual: others.has(person.userId) }))
+})
 
 /*
   ── 목록 안에서 찾기 ─────────────────────────
   이름과 닉네임(@juju) 둘 다 본다 — 헤더의 사용자 검색과 같은 기준이다.
-  닉네임으로 찾을 수 있다고 안내하므로 카드에도 @닉네임을 보여준다.
+  (여기는 이미 받아온 목록 안에서만 거른다. 서버에 다시 묻지 않는다)
 */
 const keyword = ref('')
 const trimmed = computed(() => keyword.value.trim().toLowerCase())
@@ -93,7 +98,7 @@ const people = computed(() =>
     ? source.value.filter(
         (person) =>
           person.name.toLowerCase().includes(trimmed.value) ||
-          person.handle.toLowerCase().includes(trimmed.value),
+          person.nickname.toLowerCase().includes(trimmed.value),
       )
     : source.value,
 )
@@ -106,9 +111,22 @@ watch(activeTab, () => {
   keyword.value = ''
 })
 
-function cancelFollow(person) {
-  // TODO: 팔로잉이면 팔로우 취소, 팔로워면 삭제 요청을 보낸다 (백엔드 연결 후)
-  void person
+/*
+  팔로우 취소. 목록에서 먼저 지우고 요청을 보내며, 실패하면 되돌린다.
+  (버튼을 눌렀는데 아무 반응이 없으면 먹지 않은 것처럼 보이기 때문)
+  ⚠️ "팔로워 삭제" 는 백엔드에 해당 API 가 없어 팔로잉 탭에서만 버튼을 보여준다.
+*/
+async function cancelFollow(person) {
+  const before = following.value
+  following.value = following.value.filter((item) => item.userId !== person.userId)
+
+  try {
+    await unfollowUser(person.userId)
+    toast.show(`${person.name} 팔로우를 취소했어요.`)
+  } catch (error) {
+    following.value = before
+    toast.show(error?.message ?? '팔로우 취소에 실패했어요.')
+  }
 }
 </script>
 
@@ -181,17 +199,20 @@ function cancelFollow(person) {
         }}
       </p>
 
-      <ul v-if="people.length" class="friends">
+      <p v-if="loadError" class="empty">{{ loadError }}</p>
+      <p v-else-if="loading" class="empty">불러오는 중이에요…</p>
+
+      <ul v-else-if="people.length" class="friends">
         <FriendCard
           v-for="person in people"
-          :key="person.id"
+          :key="person.userId"
           :name="person.name"
-          :image-url="person.imageUrl"
-          :handle="person.handle"
+          :image-url="person.userImageUrl"
+          :handle="person.nickname"
           :badge="person.mutual ? '맞팔' : ''"
-          :summary="person.summary"
-          :to="`/friends/${person.id}`"
-          :cancel-label="activeTab === 'following' ? '팔로우 취소' : '팔로워 삭제'"
+          :to="`/friends/${person.userId}`"
+          cancel-label="팔로우 취소"
+          :cancellable="activeTab === 'following'"
           @cancel="cancelFollow(person)"
         />
       </ul>
