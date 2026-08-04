@@ -9,9 +9,14 @@
 -->
 <script setup>
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notifications'
 
+const router = useRouter()
 const store = useNotificationStore()
+
+// 들어올 때 서버에서 최신 목록을 가져온다
+store.fetch()
 
 // 전체 / 읽지 않음 탭 (284:1292)
 const activeTab = ref('all') // 'all' | 'unread'
@@ -21,6 +26,12 @@ const filtered = computed(() =>
 )
 const todayItems = computed(() => filtered.value.filter((n) => n.group === 'today'))
 const earlierItems = computed(() => filtered.value.filter((n) => n.group === 'earlier'))
+
+function onCardClick(item) {
+  // 안 읽은 알림일 때만 읽음 API 가 나간다 (스토어에서 걸러줌)
+  store.markRead(item.id)
+  if (item.to) router.push(item.to)
+}
 </script>
 
 <template>
@@ -31,7 +42,7 @@ const earlierItems = computed(() => filtered.value.filter((n) => n.group === 'ea
       <h1 class="title">모든 알림</h1>
       <p class="subtitle">받은 알림을 한눈에 확인하고 관리하세요.</p>
 
-      <!-- Tabs (284:1292) -->
+      <!-- Tabs (284:1292) + 전체 읽기 -->
       <div class="tabs">
         <button
           type="button"
@@ -49,50 +60,57 @@ const earlierItems = computed(() => filtered.value.filter((n) => n.group === 'ea
         >
           읽지 않음
         </button>
+
+        <button
+          type="button"
+          class="read-all"
+          :disabled="store.unreadCount === 0"
+          @click="store.markAllRead()"
+        >
+          전체 읽기
+        </button>
       </div>
 
       <!-- 오늘 (284:1298) -->
       <template v-if="todayItems.length">
         <p class="group-label">오늘</p>
-        <button
-          v-for="n in todayItems"
-          :key="n.id"
-          type="button"
-          class="card"
-          :class="{ unread: n.unread }"
-          @click="store.markRead(n.id)"
-        >
-          <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
-          <span class="text-col">
-            <span class="card-title">{{ n.title }}</span>
-            <span class="card-time">{{ n.time }}</span>
-          </span>
-          <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
-        </button>
+        <div v-for="n in todayItems" :key="n.id" class="card" :class="{ unread: n.unread }">
+          <button type="button" class="card-main" @click="onCardClick(n)">
+            <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
+            <span class="text-col">
+              <span class="card-title">{{ n.title }}</span>
+              <span class="card-time">{{ n.time }}</span>
+            </span>
+            <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
+          </button>
+          <button type="button" class="card-x" aria-label="알림 삭제" @click="store.remove(n.id)">
+            ×
+          </button>
+        </div>
       </template>
 
       <!-- 이전 (284:1324) -->
       <template v-if="earlierItems.length">
         <p class="group-label earlier">이전</p>
-        <button
-          v-for="n in earlierItems"
-          :key="n.id"
-          type="button"
-          class="card"
-          :class="{ unread: n.unread }"
-          @click="store.markRead(n.id)"
-        >
-          <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
-          <span class="text-col">
-            <span class="card-title">{{ n.title }}</span>
-            <span class="card-time">{{ n.time }}</span>
-          </span>
-          <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
-        </button>
+        <div v-for="n in earlierItems" :key="n.id" class="card" :class="{ unread: n.unread }">
+          <button type="button" class="card-main" @click="onCardClick(n)">
+            <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
+            <span class="text-col">
+              <span class="card-title">{{ n.title }}</span>
+              <span class="card-time">{{ n.time }}</span>
+            </span>
+            <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
+          </button>
+          <button type="button" class="card-x" aria-label="알림 삭제" @click="store.remove(n.id)">
+            ×
+          </button>
+        </div>
       </template>
 
       <p v-if="filtered.length === 0" class="empty">
-        {{ activeTab === 'unread' ? '읽지 않은 알림이 없어요' : '알림이 없어요' }}
+        {{
+          store.error ?? (activeTab === 'unread' ? '읽지 않은 알림이 없어요' : '알림이 없어요')
+        }}
       </p>
     </div>
   </div>
@@ -161,6 +179,29 @@ const earlierItems = computed(() => filtered.value.filter((n) => n.group === 'ea
   color: #fff;
 }
 
+/* 전체 읽기 — 탭 줄 오른쪽 끝 (안 읽은 게 없으면 흐려진다) */
+.read-all {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-brand-purple);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.read-all:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.read-all:disabled {
+  color: var(--dm-text-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* 시간 그룹 라벨 (284:1298) */
 .group-label {
   margin: 24px 0 12px;
@@ -173,19 +214,16 @@ const earlierItems = computed(() => filtered.value.filter((n) => n.group === 'ea
   margin-top: 32px;
 }
 
-/* 알림 카드 (284:1300 — radius 22.4→16, px 28→20, py 25.2→18) */
+/* 알림 카드 (284:1300 — radius 22.4→16, px 28→20, py 25.2→18)
+   본문 버튼과 삭제 버튼이 나란히 놓인다 */
 .card {
   display: flex;
   align-items: center;
-  gap: 16px;
   width: 100%;
-  padding: 18px 20px;
+  padding-right: 14px;
   border: 1px solid var(--dm-border-violet-45);
   border-radius: 16px;
   background: var(--dm-surface-white-65);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
   transition: background 0.2s;
 }
 .card + .card {
@@ -197,6 +235,41 @@ const earlierItems = computed(() => filtered.value.filter((n) => n.group === 'ea
 }
 .card:hover {
   background: var(--dm-white-75);
+}
+.card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 8px 18px 20px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* 알림 삭제 x */
+.card-x {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--dm-text-muted);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.card-x:hover {
+  background: var(--dm-surface-violet-18);
+  color: var(--dm-text-heading);
 }
 
 /* 아이콘 원 (61.6 → 44) */

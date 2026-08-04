@@ -2,33 +2,31 @@
   NotificationDropdown = 헤더 벨 아이콘을 누르면 뜨는 알림 패널
   Figma: 289:1274 (11-1a. 알림 드롭다운)
 
-  "읽지 않은 것만" 스위치를 켜면 안 읽은 알림만 남는다.
   알림을 누르면 읽음 처리, "모든 알림 보기"를 누르면 알림 페이지로 간다.
+  (읽지 않은 것만 필터는 여기 두면 답답해 보여서 뺐다 — 알림 페이지의 탭에 있다)
   위치(top/left)는 AppHeader 가 벨 버튼 기준으로 계산해서 내려준다.
 
   대화 분석이 돌고 있으면 맨 위에 고정 줄이 하나 붙는다.
   (진행률 게이지바 + 오른쪽에 도는 아이콘 — 읽음 처리 대상이 아니고 스위치와 무관하게 항상 보인다)
 -->
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notifications'
-import BaseToggle from '@/components/common/BaseToggle.vue'
 
 const emit = defineEmits(['close'])
 const router = useRouter()
 const store = useNotificationStore()
 
-// 읽지 않은 것만 보기 스위치 (Figma 289:1279)
-const unreadOnly = ref(false)
+// 열릴 때마다 서버에서 최신 목록을 가져온다
+store.fetch()
 
-// 드롭다운은 최근 4개까지만 보여준다 (전체는 알림 페이지에서)
-const visible = computed(() => {
-  const list = unreadOnly.value ? store.items.filter((n) => n.unread) : store.items
-  return list.slice(0, 4)
-})
+// 드롭다운은 최근 4개까지만 보여준다
+// (전체 목록과 읽지 않음 필터는 알림 페이지에서)
+const visible = computed(() => store.items.slice(0, 4))
 
 function onRowClick(item) {
+  // 안 읽은 알림일 때만 읽음 API 가 나간다 (스토어에서 걸러줌)
   store.markRead(item.id)
   // 갈 곳이 정해진 알림이면 그 화면으로 옮긴다 (예: 분석 완료 → 결과 화면)
   if (item.to) {
@@ -61,10 +59,15 @@ onBeforeUnmount(() => {
     <!-- PanelHeader (289:1275) -->
     <div class="head">
       <p class="head-title">알림</p>
-      <label class="unread-toggle">
-        <span class="toggle-label">읽지 않은 것만</span>
-        <BaseToggle v-model="unreadOnly" />
-      </label>
+      <!-- 안 읽은 게 있을 때만 살아나는 전체 읽기 -->
+      <button
+        type="button"
+        class="read-all"
+        :disabled="store.unreadCount === 0"
+        @click="store.markAllRead()"
+      >
+        전체 읽기
+      </button>
     </div>
 
     <div class="divider" />
@@ -101,24 +104,24 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- NotificationRow (289:1283) -->
-    <button
-      v-for="n in visible"
-      :key="n.id"
-      type="button"
-      class="row"
-      :class="{ unread: n.unread }"
-      @click="onRowClick(n)"
-    >
-      <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
-      <span class="text-col">
-        <span class="row-title">{{ n.title }}</span>
-        <span class="row-time">{{ n.time }}</span>
-      </span>
-      <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
-    </button>
+    <!-- NotificationRow (289:1283) — 본문 버튼 + 삭제 버튼을 나란히 -->
+    <div v-for="n in visible" :key="n.id" class="row" :class="{ unread: n.unread }">
+      <button type="button" class="row-main" @click="onRowClick(n)">
+        <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
+        <span class="text-col">
+          <span class="row-title">{{ n.title }}</span>
+          <span class="row-time">{{ n.time }}</span>
+        </span>
+        <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
+      </button>
+      <button type="button" class="row-x" aria-label="알림 삭제" @click="store.remove(n.id)">
+        ×
+      </button>
+    </div>
 
-    <p v-if="visible.length === 0" class="empty">새 알림이 없어요</p>
+    <p v-if="visible.length === 0" class="empty">
+      {{ store.error ?? '새 알림이 없어요' }}
+    </p>
 
     <div class="divider" />
 
@@ -243,38 +246,40 @@ onBeforeUnmount(() => {
   color: var(--dm-text-heading);
 }
 
-/* 읽지 않은 것만 스위치 (289:1277 — 토글은 BaseToggle 공용 부품) */
-.unread-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.toggle-label {
-  font-size: 13px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-  white-space: nowrap;
-}
-
 .divider {
   height: 1px;
   width: 100%;
   background: var(--dm-surface-violet-12);
 }
 
-/* 알림 행 (289:1283) */
+/* 전체 읽기 (안 읽은 게 없으면 흐려진다) */
+.read-all {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-brand-purple);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.read-all:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.read-all:disabled {
+  color: var(--dm-text-muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 알림 행 (289:1283) — 본문 버튼과 삭제 버튼이 나란히 놓인다 */
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
   width: 100%;
-  padding: 12px 20px;
-  border: none;
-  background: transparent;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
+  padding-right: 8px;
   transition: background 0.15s;
 }
 .row:hover {
@@ -286,6 +291,41 @@ onBeforeUnmount(() => {
 }
 .row.unread:hover {
   background: var(--dm-surface-violet-18);
+}
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px 12px 20px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* 알림 삭제 x */
+.row-x {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--dm-text-muted);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.row-x:hover {
+  background: var(--dm-surface-violet-18);
+  color: var(--dm-text-heading);
 }
 
 .icon-circle {
