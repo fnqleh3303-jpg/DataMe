@@ -3,9 +3,10 @@
   기준: prism_design 수정본.html
   헤더/푸터/배경 블롭은 LandingLayout 이 담당한다.
 
-  한 페이지에 두 구역이 있다.
+  한 페이지에 세 구역이 있다.
     1. 히어로 — 카피 + CTA
-    2. 대화 분석 (#analyze) — 스크롤을 내리면 나온다
+    2. 서비스 흐름 (ServiceFlowSection) — 업로드부터 대화까지 4단계 안내
+    3. 대화 분석 (#analyze) — 스크롤을 내리면 나온다
        채팅 업로드는 이 한 곳에서만 한다.
        (예전에는 /upload 전용 페이지가 따로 있었는데 없앴다)
 
@@ -22,6 +23,7 @@
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import ChatUploadSection from '@/components/upload/ChatUploadSection.vue'
+import ServiceFlowSection from '@/components/landing/ServiceFlowSection.vue'
 import { readChatFiles, requestAnalysis } from '@/api/analysis'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
@@ -181,7 +183,10 @@ async function startAnalysis(payload) {
       </div>
     </div>
 
-    <!-- ── 아래로 내려가라는 표시 ─────────────────── -->
+    <!-- ── 서비스 흐름 (이렇게 진행돼요) ──────────── -->
+    <ServiceFlowSection />
+
+    <!-- ── 아래로 내려가라는 표시 (흐름 설명 아래) ── -->
     <button type="button" class="scroll-hint" aria-label="대화 분석으로 이동" @click="goAnalyze">
       <span class="scroll-hint-text">대화를 올리고 시작하기</span>
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -568,6 +573,8 @@ async function startAnalysis(payload) {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  /* 서비스 흐름 설명과 충분히 떨어뜨린다 */
+  margin-top: 72px;
   margin-bottom: 24px;
   padding: 8px 16px;
   border: none;
