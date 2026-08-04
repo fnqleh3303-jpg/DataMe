@@ -1,6 +1,7 @@
 package com.b204.datame.user.auth.oauth;
 
 import com.b204.datame._util.config.RefreshTokenProperties;
+import com.b204.datame._util.config.SocialLoginProperties;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,11 +27,8 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class RedisOAuth2AuthorizationRequestRepository
         implements AuthorizationRequestRepository<OAuth2AuthorizationRequest> {
-
-    private static final String COOKIE_NAME = "oauth2_request";
+    private final SocialLoginProperties socialLoginProperties;
     private static final String KEY_PREFIX = "oauth2-authorization-request:";
-    private static final String COOKIE_PATH = "/auth/oauth";
-    private static final Duration EXPIRES = Duration.ofMinutes(5);
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Pattern REQUEST_ID_PATTERN =
             Pattern.compile("^[A-Za-z0-9_-]{43}$");
@@ -65,9 +63,9 @@ public class RedisOAuth2AuthorizationRequestRepository
         redisTemplate.opsForValue().set(
                 createKey(requestId),
                 serialize(authorizationRequest),
-                EXPIRES
+                socialLoginProperties.expires()
         );
-        response.addHeader(HttpHeaders.SET_COOKIE, requestCookie(requestId, EXPIRES).toString());
+        response.addHeader(HttpHeaders.SET_COOKIE, requestCookie(requestId, socialLoginProperties.expires()).toString());
     }
 
     @Override
@@ -98,7 +96,7 @@ public class RedisOAuth2AuthorizationRequestRepository
         }
 
         for (Cookie cookie : cookies) {
-            if (COOKIE_NAME.equals(cookie.getName())) {
+            if (socialLoginProperties.cookieName().equals(cookie.getName())) {
                 String value = cookie.getValue();
                 return REQUEST_ID_PATTERN.matcher(value).matches() ? value : null;
             }
@@ -107,11 +105,11 @@ public class RedisOAuth2AuthorizationRequestRepository
     }
 
     private ResponseCookie requestCookie(String value, Duration maxAge) {
-        return ResponseCookie.from(COOKIE_NAME, value)
+        return ResponseCookie.from(socialLoginProperties.cookieName(), value)
                 .httpOnly(true)
                 .secure(refreshTokenProperties.secure())
                 .sameSite("Lax")
-                .path(COOKIE_PATH)
+                .path(socialLoginProperties.requestCookiePath())
                 .maxAge(maxAge)
                 .build();
     }
