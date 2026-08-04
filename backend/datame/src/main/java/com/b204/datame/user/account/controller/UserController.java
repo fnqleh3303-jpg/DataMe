@@ -70,13 +70,58 @@ public class UserController {
         );
     }
 
-    // 팔로우 사용자 검색 API
+    // 닉네임 및 사용자 검색 API
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> searchUsers(
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
             @RequestParam String keyword
     ) {
         List<UserSearchResponseDto> res = userService.searchUsers(principal.getUserId(), keyword);
+        return ResponseEntity.ok(ApiResponse.success(res));
+    }
+
+    // 사용자 팔로우 요청
+    @PostMapping("{userId}/follow")
+    public ResponseEntity<ApiResponse<Void>> followRequest(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable(name="userId") Long targetUserId
+    ) {
+        userService.follow(principal.getUserId(), targetUserId);
+        return ResponseEntity.ok(ApiResponse.success("팔로우에 성공했습니다."));
+    }
+
+    // 사용자 언팔로우 요청
+    @DeleteMapping("{userId}/follow")
+    public ResponseEntity<ApiResponse<Void>> unfollowRequest(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable(name="userId") Long targetUserId
+    ) {
+        userService.unfollow(principal.getUserId(), targetUserId);
+
+        return ResponseEntity.ok(ApiResponse.success("언팔로우에 성공했습니다."));
+    }
+
+    // 내가 팔로우하는 사용자 목록
+    @GetMapping("/me/following")
+    public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> myFollowing(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+
+        List<UserSearchResponseDto> res =
+                userService.myFollowing(principal.getUserId());
+
+        return ResponseEntity.ok(ApiResponse.success(res));
+    }
+
+    // 나를  팔로우한 사용자 목록
+    @GetMapping("/me/followers")
+    public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> myFollowers(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+    ) {
+
+        List<UserSearchResponseDto> res =
+                userService.myFollowers(principal.getUserId());
+
         return ResponseEntity.ok(ApiResponse.success(res));
     }
 }

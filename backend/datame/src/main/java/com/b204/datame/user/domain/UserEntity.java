@@ -4,6 +4,7 @@ import com.b204.datame.analysis.domain.AnalysisJobEntity;
 import com.b204.datame.notification.domain.NotificationEntity;
 import com.b204.datame.profile.domain.ProfileEntity;
 import com.b204.datame.settings.domain.SettingsEntity;
+import com.b204.datame.user.account.domain.FollowEntity;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
@@ -105,6 +106,20 @@ public class UserEntity {
             orphanRemoval = true
     )
     private List<NotificationEntity> notifications = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "source",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<FollowEntity> following = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "target",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<FollowEntity> followers = new ArrayList<>();
 
     @OneToOne(
             mappedBy = "user",

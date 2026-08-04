@@ -7,14 +7,18 @@ import com.b204.datame._util.storage.service.StorageFileService;
 import com.b204.datame._util.storage.service.StorageService;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserException;
+import com.b204.datame.user.account.domain.FollowEntity;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
 import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
+import com.b204.datame.user.account.repository.FollowRepository;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserImageEntity;
 import com.b204.datame.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,11 +38,12 @@ public class UserService {
     private final UserRepository userRepository;
     private final StorageService storageService;
     private final StorageFileService storageFileService;
+    private final FollowRepository followRepository;
 
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         UserImageEntity userImageEntity = userEntity.getUserImageEntity();
         return UserInfoResponseDto.builder()
@@ -51,7 +56,7 @@ public class UserService {
     @Transactional
     public void updateUser(Long userId, NicknameRequestDto request, MultipartFile image) {
         UserEntity userEntity = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         String newNickname = request != null ? request.getNickname() : null;
         // 닉네임을 먼저 확인
@@ -89,7 +94,7 @@ public class UserService {
     @Transactional
     public void deleteUser(Long userId) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
         UserImageEntity userImage = user.getUserImageEntity();
         if (userImage != null) {
@@ -102,7 +107,7 @@ public class UserService {
     @Transactional
     public void deleteUserImage(Long userId) {
         UserEntity user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_EMAIL));
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
         UserImageEntity userImageEntity = user.getUserImageEntity();
 
         // 이전 file 안전하게 삭제
@@ -120,15 +125,68 @@ public class UserService {
         return userRepository.findByNicknameContainsIgnoreCaseOrNameContainingIgnoreCaseOrderByNicknameAsc(keyword, keyword)
                 .stream()
                 .filter(userEntity -> !userEntity.getUserId().equals(userId))
-                .map((userEntity) -> UserSearchResponseDto.builder()
-                        .userId(userEntity.getUserId())
-                        .name(userEntity.getName())
-                        .nickname(userEntity.getNickname())
-                        .userImageUrl(userEntity.getUserImageEntity() != null ?
-                                userEntity.getUserImageEntity().getImagePath() : null)
-                        .build()).toList();
+                .map(UserSearchResponseDto::from).toList();
     }
 
+    @Transactional
+    public void follow(Long userId, Long targetUserId) {
+        UserEntity source = userRepository.findById(userId)
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
+        if(userId.equals(targetUserId))
+            throw new UserException(UserErrorCode.CANNOT_FOLLOW_SELF);
+        UserEntity target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
+        if(followRepository.existsBySource_UserIdAndTarget_UserId(userId, targetUserId))
+            throw new UserException(UserErrorCode.ALREADY_FOLLOWING);
+
+        try {
+            followRepository.saveAndFlush(
+                    FollowEntity.builder()
+                            .source(source)
+                            .target(target)
+                            .build()
+            );
+        } catch (DataIntegrityViolationException e) {
+            if (isFollowUniqueConstraintViolation(e)) {
+                throw new UserException(UserErrorCode.ALREADY_FOLLOWING);
+            }
+            throw e;
+        }
+
+    }
+
+    @Transactional
+    public void unfollow(Long userId, Long targetUserId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        if(userId.equals(targetUserId))
+            throw new UserException(UserErrorCode.CANNOT_UNFOLLOW_SELF);
+        if(!userRepository.existsById(targetUserId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+
+        long deletedCount =
+                followRepository.deleteBySource_UserIdAndTarget_UserId(userId, targetUserId);
+
+        if (deletedCount == 0) {
+            throw new UserException(UserErrorCode.ALREADY_UNFOLLOWING);
+        }
+    }
+    @Transactional(readOnly = true)
+    public List<UserSearchResponseDto> myFollowing(Long userId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        return followRepository.findBySource_UserId(userId)
+                .stream().map(followEntity ->UserSearchResponseDto.from(followEntity.getTarget()))
+                .toList();
+    }
+    @Transactional(readOnly = true)
+    public List<UserSearchResponseDto> myFollowers(Long userId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        return followRepository.findByTarget_UserId(userId)
+                .stream().map(followEntity ->UserSearchResponseDto.from(followEntity.getSource()))
+                .toList();
+    }
 
     //////////////////////////////////////////////////////
 
@@ -190,5 +248,19 @@ public class UserService {
         } catch (RuntimeException e) {
             log.error("{} 실패. fileKey={}", operation, fileKey, e);
         }
+    }
+
+    // 예외 처리 확인 메서드
+    private boolean isFollowUniqueConstraintViolation(Throwable throwable) {
+        while (throwable != null) {
+            if (throwable instanceof ConstraintViolationException exception) {
+                return "uk_follow_source_target"
+                        .equalsIgnoreCase(exception.getConstraintName());
+            }
+
+            throwable = throwable.getCause();
+        }
+
+        return false;
     }
 }
