@@ -21,6 +21,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { fetchRelations } from '@/api/analysis'
 import { fetchProfileBundle } from '@/api/profile'
+import { getMyInfo } from '@/api/user'
 import ProfileIdentityCard from '@/components/profile/ProfileIdentityCard.vue'
 import RelationTabs from '@/components/profile/RelationTabs.vue'
 import SpectrumCard from '@/components/review/SpectrumCard.vue'
@@ -173,7 +174,19 @@ async function loadTab(key) {
   }
 }
 
+/*
+  로그인한 사람의 이름·닉네임 (GET /users/me).
+  프로필 화면 곳곳에서 "내 이름"으로 쓰이므로 여기서 한 번만 받아 내려준다.
+*/
+const me = ref({ name: '', nickname: '', userImageUrl: '' })
+
 onMounted(async () => {
+  try {
+    me.value = (await getMyInfo()) ?? me.value
+  } catch {
+    // 이름을 못 받아와도 아래 프로필 데이터는 그대로 보여준다
+  }
+
   try {
     const list = await fetchRelations()
     tabs.value = (list ?? [])
@@ -213,12 +226,6 @@ watch(activeTab, (key) => {
   if (key !== 'all') lastRelation.value = key
 })
 const slotRelation = computed(() => profiles.value[lastRelation.value] ?? EMPTY_VIEW)
-
-// 마지막 분석 시각은 프로필 생성 시각(createdAt)을 쓴다
-const profileMeta = computed(() => {
-  if (!current.value.hasProfile) return '아직 분석 결과가 없어요'
-  return `${isAll.value ? '전체' : current.value.name} 대화 · ${current.value.name} 프로필`
-})
 
 // 지금 보고 있는 관계의 값
 const shownData = computed(() => current.value)
@@ -360,8 +367,8 @@ watch(activeTab, () => {
         <!-- 이름 + AI 한마디를 한 박스에 (스펙트럼 카드와 같은 모양, 그라데이션 없음) -->
         <ProfileIdentityCard
           :label="`${shownData.name} 관계 프로필`"
-          name="홍길동"
-          :meta="profileMeta"
+          :name="me.name"
+          :nickname="me.nickname"
           :comment-title="shownData.comment.title || '아직 분석 결과가 없어요'"
           :comment-description="
             shownData.comment.description ||
@@ -417,7 +424,7 @@ watch(activeTab, () => {
         -->
         <PublicConvoList
           scope="me"
-          name="홍길동"
+          :name="me.name"
           :convos="visibleConvos"
           :view-label="isAll ? '' : current.name"
           @open="pickedConvo = $event"
@@ -429,7 +436,7 @@ watch(activeTab, () => {
     <PublicConvoDetail
       :convo="pickedConvo"
       scope="me"
-      name="홍길동"
+      :name="me.name"
       :relation="isAll ? '종합' : current.name"
       @close="pickedConvo = null"
     />

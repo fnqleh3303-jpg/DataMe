@@ -8,16 +8,16 @@
 import { api } from './client'
 
 /**
- * 내 정보 조회 — GET /user/me
+ * 내 정보 조회 — GET /users/me
  * @returns {Promise<{userImageUrl: string, name: string, nickname: string}>}
  */
 export async function getMyInfo() {
-  const body = await api.get('/user/me')
+  const body = await api.get('/users/me')
   return body.data
 }
 
 /**
- * 내 정보 수정 — PATCH /user/me (multipart)
+ * 내 정보 수정 — PATCH /users/me (multipart)
  *   · user  — { nickname } JSON 파트
  *   · image — 프로필 사진 파일 (선택, 안 바꾸면 안 보낸다)
  * @param {string} nickname
@@ -28,10 +28,10 @@ export function updateMyInfo(nickname, imageFile) {
   // Spring 의 @RequestPart 가 JSON 으로 읽도록 타입을 명시한 Blob 으로 싣는다
   form.append('user', new Blob([JSON.stringify({ nickname })], { type: 'application/json' }))
   if (imageFile) form.append('image', imageFile)
-  return api.patchForm('/user/me', form)
+  return api.patchForm('/users/me', form)
 }
 
-/** 회원 탈퇴 — DELETE /user/me */
+/** 회원 탈퇴 — DELETE /users/me */
 export function deleteMe() {
-  return api.delete('/user/me')
+  return api.delete('/users/me')
 }

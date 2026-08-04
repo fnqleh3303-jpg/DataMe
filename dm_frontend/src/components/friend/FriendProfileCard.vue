@@ -19,14 +19,15 @@
 <script setup>
 import avatarDefault from '@/assets/icons/avatar-default.svg'
 import RelationBadge from '@/components/friend/RelationBadge.vue'
+import WordCloudField from '@/components/word/WordCloudField.vue'
 
 defineProps({
   name: { type: String, required: true },
+  // 이름 아래 닉네임 (@juju). 비우면 줄을 그리지 않는다
+  nickname: { type: String, default: '' },
   // 이름 옆 배지. 비우면 배지가 없다
   badge: { type: String, default: '' },
-  completion: { type: Number, required: true },
-  messages: { type: String, required: true },
-  // { headline, traitNote, traits, axes, role, roleNote }
+  // { headline, traitNote, axes: [{ label, score, type }], words }
   view: { type: Object, required: true },
   // 박스 안 관계 버튼 [{ key, label }] — 비우면 버튼을 그리지 않는다
   views: { type: Array, default: () => [] },
@@ -50,7 +51,8 @@ defineEmits(['update:activeView'])
             <slot name="actions" />
           </span>
         </p>
-        <p class="meta">프로필 완성도 {{ completion }}% · 분석 대화 {{ messages }}개</p>
+        <!-- @ 는 화면에서만 붙인다 (서버가 주는 nickname 에는 없다) -->
+        <p v-if="nickname" class="handle">@{{ nickname }}</p>
       </div>
     </header>
 
@@ -78,9 +80,6 @@ defineEmits(['update:activeView'])
 
     <p class="section-title">● 대표 성향</p>
     <div class="traits">
-      <ul class="chips">
-        <li v-for="trait in view.traits" :key="trait" class="chip">{{ trait }}</li>
-      </ul>
       <ul class="axes">
         <li v-for="axis in view.axes" :key="axis.label" class="axis">
           <span class="axis-label">{{ axis.label }}</span>
@@ -90,12 +89,21 @@ defineEmits(['update:activeView'])
           <span class="axis-score">{{ axis.score }}</span>
         </li>
       </ul>
+      <!--
+        칩은 위 축과 짝이다. 축마다 서버가 고른 대화 유형(dominantTag)을 보여준다.
+        · 공감 반응   → 천사형 / 악마형
+        · 표현 풍부도 → 풍부형 / 과묵형
+        · 답장 속도   → 토끼형 / 거북이형
+      -->
+      <ul class="chips">
+        <li v-for="axis in view.axes" :key="axis.label" class="chip">{{ axis.type }}</li>
+      </ul>
     </div>
 
-    <p class="section-title">◎ 대화 속 역할</p>
-    <div class="role-box">
-      <p class="role">{{ view.role }}</p>
-      <p class="role-note">{{ view.roleNote }}</p>
+    <!-- 내 프로필 화면과 같은 단어 구름 (글자가 천천히 떠다닌다) -->
+    <p class="section-title">◎ 자주 쓰는 단어</p>
+    <div class="word-box">
+      <WordCloudField :words="view.words ?? []" :width="null" :height="150" :count-size="8" />
     </div>
 
     <slot name="footer" />
@@ -154,10 +162,11 @@ defineEmits(['update:activeView'])
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.meta {
+/* 이름 아래 닉네임 — 이름보다 작고 옅게 */
+.handle {
   font-size: 12px;
   line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
+  color: var(--dm-text-placeholder);
 }
 .name-actions {
   margin-left: auto;
@@ -238,14 +247,19 @@ defineEmits(['update:activeView'])
 
 /* ── 대표 성향 ─────────────────────────────── */
 .traits,
-.role-box {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+/* 단어 구름 — 대표 성향 박스와 같은 모양 */
+.word-box {
   padding: 16px;
   box-shadow: inset 0 0 0 1px var(--dm-border-violet-35);
   border-radius: 12px;
   background: var(--dm-surface-white-50);
+}
+
+/* 축 막대 아래에 유형 칩이 오도록 세로로 쌓는다 */
+.traits {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .chips {
@@ -313,18 +327,6 @@ defineEmits(['update:activeView'])
   text-align: right;
 }
 
-/* ── 대화 속 역할 ──────────────────────────── */
-.role {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-}
-.role-note {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--dm-text-muted);
-}
 
 .disclaimer {
   font-size: 12px;

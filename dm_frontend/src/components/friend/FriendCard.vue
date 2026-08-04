@@ -45,10 +45,10 @@ defineEmits(['cancel'])
       <div class="info">
         <p class="name-row">
           <span class="name">{{ name }}</span>
-          <!-- 닉네임으로도 검색되니 어떤 값인지 보이게 둔다 -->
-          <span v-if="handle" class="handle">@{{ handle }}</span>
           <RelationBadge v-if="badge" :relation="badge" />
         </p>
+        <!-- 닉네임은 이름 바로 아래에 (내 프로필 화면과 같은 배치) -->
+        <p v-if="handle" class="handle">@{{ handle }}</p>
         <p class="summary">{{ summary }}</p>
       </div>
     </RouterLink>
@@ -137,11 +137,14 @@ defineEmits(['cancel'])
   transition: color 0.28s ease;
 }
 /* 이름보다 작고 연하게 — 헤더 사용자 검색의 @닉네임과 같은 결 */
+/* 이름 아래 한 줄 — 이름보다 작고 옅게 (내 프로필 카드와 같은 위계) */
 .handle {
-  flex-shrink: 0;
   font-size: 12px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-placeholder);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .card:hover .name {
   color: var(--dm-brand-purple);

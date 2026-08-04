@@ -42,6 +42,7 @@ import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import RelationSetupModal from '@/components/friend/RelationSetupModal.vue'
 import MatchModal from '@/components/friend/MatchModal.vue'
+import { toCloudWords } from '@/utils/wordCloud'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,30 +52,28 @@ const router = useRouter()
      궁합은 이 값과 친구 값의 차이로 계산한다.
 */
 const myAxes = [
-  { label: '공감 반응', score: 81 },
-  { label: '표현 풍부도', score: 75 },
-  { label: '답장 속도', score: 43 },
+  { label: '공감 반응', score: 81, type: '천사형' },
+  { label: '표현 풍부도', score: 75, type: '풍부형' },
+  { label: '답장 속도', score: 43, type: '거북이형' },
 ]
 
 const friends = {
   1: {
     name: '김민주',
+    nickname: 'juju',
     // 내가 이 친구를 어떤 관계로 등록했는지 (이름 옆 배지 · 8-5 관계 설정의 기본값)
     relation: '친구',
-    completion: 76,
-    messages: '4,210',
     // 종합 프로필 — 관계 보기는 여기에 필요한 것만 덮어쓴다
     base: {
+      // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
+      words: toCloudWords([['ㅋㅋ', 820], ['진짜', 610], ['그니까', 430], ['헐', 380], ['맞아', 290], ['오늘', 180], ['근데', 150]]),
       headline: '유머로 마음을 여는 공감형',
       traitNote: '가볍게 분위기를 풀고 마지막에는 진심으로 공감해요.',
-      traits: ['유머러스', '잘 웃어줌', '먼저 안부를 물음'],
       axes: [
-        { label: '공감 반응', score: 84 },
-        { label: '표현 풍부도', score: 72 },
-        { label: '답장 속도', score: 61 },
+        { label: '공감 반응', score: 84, type: '천사형' },
+        { label: '표현 풍부도', score: 72, type: '풍부형' },
+        { label: '답장 속도', score: 61, type: '토끼형' },
       ],
-      role: '대화의 분위기를 띄우는 사람',
-      roleNote: '무거워진 대화를 농담으로 한 번 풀고, 마무리는 진지하게 맞춰줘요.',
       matchNote: '공감의 결은 비슷하고, 민주가 대화에 유머를 더해줘요.',
     },
     views: [
@@ -84,14 +83,11 @@ const friends = {
         label: '친구',
         headline: '농담으로 먼저 다가가는 사람',
         traitNote: '친구에게는 장난이 먼저 나오고, 진지한 말은 뒤에 붙여요.',
-        traits: ['장난', '빠른 답장', '맞장구'],
         axes: [
-          { label: '공감 반응', score: 88 },
-          { label: '표현 풍부도', score: 80 },
-          { label: '답장 속도', score: 72 },
+          { label: '공감 반응', score: 88, type: '천사형' },
+          { label: '표현 풍부도', score: 80, type: '풍부형' },
+          { label: '답장 속도', score: 72, type: '토끼형' },
         ],
-        role: '먼저 말 붙이는 사람',
-        roleNote: '조용해지면 아무 말이나 던져서 대화를 다시 굴려요.',
         matchNote: '친구 사이에서는 서로 편하게 말이 오가요.',
       },
       {
@@ -99,14 +95,11 @@ const friends = {
         label: '동료',
         headline: '용건부터 챙기는 사람',
         traitNote: '일 이야기에서는 농담을 줄이고 결론부터 말해요.',
-        traits: ['간결함', '확인 잘함'],
         axes: [
-          { label: '공감 반응', score: 70 },
-          { label: '표현 풍부도', score: 52 },
-          { label: '답장 속도', score: 78 },
+          { label: '공감 반응', score: 70, type: '천사형' },
+          { label: '표현 풍부도', score: 52, type: '풍부형' },
+          { label: '답장 속도', score: 78, type: '토끼형' },
         ],
-        role: '진행을 챙기는 사람',
-        roleNote: '빠뜨린 게 없는지 마지막에 한 번 더 물어봐요.',
         matchNote: '업무 대화에서는 속도가 잘 맞아요.',
       },
     ],
@@ -203,20 +196,18 @@ const friends = {
   },
   2: {
     name: '김민서',
+    nickname: 'minseo',
     relation: '친구',
-    completion: 54,
-    messages: '2,980',
     base: {
+      // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
+      words: toCloudWords([['음', 540], ['그렇구나', 470], ['괜찮아', 360], ['천천히', 240], ['고마워', 210], ['응', 160], ['나중에', 120]]),
       headline: '답장은 진심인 고양이형',
       traitNote: '신중하게 말을 꺼내지만, 마음을 열면 누구보다 솔직해요.',
-      traits: ['신중함', '솔직함', '오래 들어줌'],
       axes: [
-        { label: '공감 반응', score: 77 },
-        { label: '표현 풍부도', score: 48 },
-        { label: '답장 속도', score: 35 },
+        { label: '공감 반응', score: 77, type: '천사형' },
+        { label: '표현 풍부도', score: 48, type: '과묵형' },
+        { label: '답장 속도', score: 35, type: '거북이형' },
       ],
-      role: '조용히 곁을 지키는 사람',
-      roleNote: '말수는 적지만 중요한 순간에는 가장 먼저 답장해요.',
       matchNote: '공감하는 방식은 닮았지만, 답장 속도는 꽤 달라요.',
     },
     views: [
@@ -226,14 +217,11 @@ const friends = {
         label: '친구',
         headline: '천천히 마음을 여는 사람',
         traitNote: '친구에게는 시간이 걸려도 결국 다 털어놓는 편이에요.',
-        traits: ['솔직함', '오래 들어줌'],
         axes: [
-          { label: '공감 반응', score: 82 },
-          { label: '표현 풍부도', score: 55 },
-          { label: '답장 속도', score: 44 },
+          { label: '공감 반응', score: 82, type: '천사형' },
+          { label: '표현 풍부도', score: 55, type: '풍부형' },
+          { label: '답장 속도', score: 44, type: '거북이형' },
         ],
-        role: '끝까지 들어주는 사람',
-        roleNote: '중간에 끊지 않고 상대 말이 끝날 때까지 기다려요.',
         matchNote: '친구 사이에서는 공감의 결이 특히 잘 맞아요.',
       },
       {
@@ -241,14 +229,11 @@ const friends = {
         label: '가족',
         headline: '말수는 적지만 챙기는 사람',
         traitNote: '가족에게는 표현이 담백해지고 대신 행동으로 챙겨요.',
-        traits: ['담백함', '챙김'],
         axes: [
-          { label: '공감 반응', score: 68 },
-          { label: '표현 풍부도', score: 38 },
-          { label: '답장 속도', score: 28 },
+          { label: '공감 반응', score: 68, type: '천사형' },
+          { label: '표현 풍부도', score: 38, type: '과묵형' },
+          { label: '답장 속도', score: 28, type: '거북이형' },
         ],
-        role: '뒤에서 챙기는 사람',
-        roleNote: '먼저 말은 안 꺼내도 필요한 건 미리 준비해 둬요.',
         matchNote: '가족 대화에서는 서로 속도가 느긋해요.',
       },
     ],
@@ -311,21 +296,19 @@ const friends = {
   },
   3: {
     name: '김준형',
+    nickname: 'june',
     relation: '친구',
-    completion: 80,
-    messages: '6,540',
     base: {
+      // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
+      words: toCloudWords([['일단', 700], ['정리하면', 520], ['확인', 410], ['오케이', 330], ['언제', 260], ['그럼', 190], ['먼저', 140]]),
       headline: '조용한 분위기 메이커',
       traitNote: '앞장서지는 않지만 대화가 끊기지 않게 자연스럽게 이어줘요.',
-      traits: ['경청', '차분함', '분위기 조율'],
       // ⚠️ 내 점수(myAxes)와 겹치지 않게 둔다 — 똑같으면 궁합이 100점으로 나온다
       axes: [
-        { label: '공감 반응', score: 78 },
-        { label: '표현 풍부도', score: 70 },
-        { label: '답장 속도', score: 52 },
+        { label: '공감 반응', score: 78, type: '천사형' },
+        { label: '표현 풍부도', score: 70, type: '풍부형' },
+        { label: '답장 속도', score: 52, type: '토끼형' },
       ],
-      role: '대화를 이어 붙이는 사람',
-      roleNote: '상대의 말끝을 받아 다음 이야기로 넘겨주는 역할을 자주 맡아요.',
       matchNote: '세 축이 모두 비슷해서 대화 흐름이 잘 맞아요.',
     },
     views: [
@@ -335,14 +318,11 @@ const friends = {
         label: '친구',
         headline: '말끝을 받아주는 사람',
         traitNote: '친구 사이에서는 흐린 말끝도 알아서 이어 붙여줘요.',
-        traits: ['경청', '이어 말하기'],
         axes: [
-          { label: '공감 반응', score: 83 },
-          { label: '표현 풍부도', score: 74 },
-          { label: '답장 속도', score: 58 },
+          { label: '공감 반응', score: 83, type: '천사형' },
+          { label: '표현 풍부도', score: 74, type: '풍부형' },
+          { label: '답장 속도', score: 58, type: '토끼형' },
         ],
-        role: '대화를 이어 붙이는 사람',
-        roleNote: '누가 말을 흐리면 자연스럽게 다음 이야기로 넘겨줘요.',
         matchNote: '친구 대화에서는 흐름이 특히 잘 맞아요.',
       },
       {
@@ -350,14 +330,11 @@ const friends = {
         label: '가족',
         headline: '먼저 안부를 묻는 사람',
         traitNote: '가족에게는 용건 없이도 먼저 연락하는 편이에요.',
-        traits: ['안부', '느긋함'],
         axes: [
-          { label: '공감 반응', score: 72 },
-          { label: '표현 풍부도', score: 60 },
-          { label: '답장 속도', score: 40 },
+          { label: '공감 반응', score: 72, type: '천사형' },
+          { label: '표현 풍부도', score: 60, type: '풍부형' },
+          { label: '답장 속도', score: 40, type: '거북이형' },
         ],
-        role: '먼저 연락하는 사람',
-        roleNote: '오래 조용해지면 별일 없어도 한 번 물어봐요.',
         matchNote: '가족 대화에서는 서로 담백하게 오가요.',
       },
     ],
@@ -488,9 +465,8 @@ function startChat(payload) {
         <FriendProfileCard
           class="profile"
           :name="friend.name"
+          :nickname="friend.nickname"
           :badge="friend.relation"
-          :completion="friend.completion"
-          :messages="friend.messages"
           :view="view"
           :views="friend.views"
           v-model:active-view="activeView"
