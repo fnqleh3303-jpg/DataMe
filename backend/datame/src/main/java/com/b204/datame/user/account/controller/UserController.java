@@ -4,18 +4,20 @@ import com.b204.datame._util.response.ApiResponse;
 import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
+import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
 import com.b204.datame.user.account.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.parameters.P;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @RestController
-@RequestMapping("/user")
+@RequestMapping("/users")
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
@@ -66,5 +68,15 @@ public class UserController {
         return ResponseEntity.ok(
                 ApiResponse.success("프로필 이미지 삭제에 성공했습니다.")
         );
+    }
+
+    // 팔로우 사용자 검색 API
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<List<UserSearchResponseDto>>> searchUsers(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @RequestParam String keyword
+    ) {
+        List<UserSearchResponseDto> res = userService.searchUsers(principal.getUserId(), keyword);
+        return ResponseEntity.ok(ApiResponse.success(res));
     }
 }
