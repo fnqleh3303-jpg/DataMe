@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 _SELECT_JOB = """
     SELECT job_id, user_id, relation_id, crypt_text, iv, wrapped_aes_key
-    FROM analyze_job
+    FROM analysis_job
     WHERE job_id = %s
 """
 
