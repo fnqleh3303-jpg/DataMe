@@ -147,3 +147,52 @@ def test_mirror_request_제약_위반_거부(override: dict) -> None:
     assert MirrorChatMessageRequest.model_validate(MIRROR_REQUEST)
     with pytest.raises(ValidationError):
         MirrorChatMessageRequest.model_validate({**MIRROR_REQUEST, **override})
+
+from app.schemas.persona import PersonaChatMessageRequest, relation_name
+
+PERSONA_REQUEST = {
+    "userMessageId": 9101,
+    "chatId": 501,
+    "ownerId": 77,
+    "relationIds": [2, 3],
+    "question": "너 매운 거 좋아했었나?",
+    "relation": {"relationName": "대학 동기", "isCustom": True},
+    "visitor": {"isAnonymous": True, "displayName": None},
+    "persona": {
+        "conversationType": "공감 폭주 골든 리트리버형",
+        "spectrum": {
+            "stableRelationship": 68,
+            "preferenceEnergy": 55,
+            "reaction": 81,
+            "replySpeed": 72,
+            "participationRate": 64,
+            "expression": 45,
+        },
+        "wordHabits": ["ㄹㅇ"],
+    },
+    "history": [{"role": "user", "content": "안녕"}],
+}
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"relationIds": []},
+        {"question": ""},
+        {"history": [{"role": "user", "content": "x"}] * 11},
+        {"visitor": {"isAnonymous": False, "displayName": "가" * 41}},
+    ],
+)
+def test_persona_request_제약_위반_거부(override: dict) -> None:
+    with pytest.raises(ValidationError):
+        PersonaChatMessageRequest.model_validate({**PERSONA_REQUEST, **override})
+
+
+def test_관계명_매핑() -> None:
+    assert relation_name(2) == "친구"
+    assert relation_name(3) == "가족"
+
+
+def test_모르는_관계_id는_그대로_표기한다() -> None:
+    """relation_type 값이 추가돼도 예외 없이 동작해야 한다."""
+    assert relation_name(99) == "관계99"        

@@ -20,6 +20,7 @@ from app.schemas.analysis import (
     AnalysisStatusCallback,
 )
 from app.schemas.mirror import MirrorChatMessageRequest, stream_event_adapter
+from app.schemas.persona import PersonaChatMessageRequest
 
 _AI_ROOT = Path(__file__).resolve().parent.parent
 CONTRACTS_DIR = _AI_ROOT / "contracts" / "ai-schemas"
@@ -31,6 +32,7 @@ VALIDATORS: dict[str, Callable[[Any], object]] = {
     "analysis-result-callback": AnalysisResultCallback.model_validate,
     "mirror-chat-message.request": MirrorChatMessageRequest.model_validate,
     "mirror-chat-message.stream-event": stream_event_adapter.validate_python,
+    "persona-chat-message.request": PersonaChatMessageRequest.model_validate,
 }
 
 CONTRACTS = sorted(VALIDATORS)

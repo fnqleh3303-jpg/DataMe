@@ -1,0 +1,28 @@
+{
+  "userMessageId": 9101,
+  "chatId": 501,
+  "ownerId": 77,
+  "relationIds": [],
+  "question": "너 매운 거 좋아했었나?",
+  "relation": {
+    "relationName": "대학 동기",
+    "isCustom": true
+  },
+  "visitor": {
+    "isAnonymous": true,
+    "displayName": null
+  },
+  "persona": {
+    "conversationType": "공감 폭주 골든 리트리버형",
+    "spectrum": {
+      "stableRelationship": 68,
+      "preferenceEnergy": 55,
+      "reaction": 81,
+      "replySpeed": 72,
+      "participationRate": 64,
+      "expression": 45
+    },
+    "wordHabits": []
+  },
+  "history": []
+}

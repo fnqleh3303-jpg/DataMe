@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dataMe.internal/contracts/ai-schemas/persona-chat-message.request.schema.json",
+  "title": "PersonaChatMessageRequest",
+  "description": "BE → AI 친구 AI 대화 요청. 응답은 mirror-chat-message.stream-event 와 동일한 형식을 사용한다.",
+  "type": "object",
+  "required": [
+    "userMessageId", "chatId", "ownerId", "relationIds", "question",
+    "relation", "visitor", "persona", "history"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "userMessageId": { "type": "integer" },
+    "chatId": { "type": "integer" },
+    "ownerId": {
+      "type": "integer",
+      "description": "페르소나 주인의 userId. 방문자와 다르다."
+    },
+    "relationIds": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer" },
+      "description": "주인이 공개한 관계 ID 목록. 지식·말투 검색의 접근 범위이며 이 범위 밖 데이터는 사용하지 않는다. 비공개 계정은 페르소나 채팅이 불가하므로 빈 배열은 오지 않는다."
+    },
+    "question": { "type": "string", "minLength": 1 },
+    "relation": {
+      "type": "object",
+      "required": ["relationName", "isCustom"],
+      "additionalProperties": false,
+      "properties": {
+        "relationName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "방문자가 입력한 관계 설명. 응답의 톤과 태도를 정하는 데 쓰인다. 자연어이므로 프롬프트에서 데이터로 격리한다."
+        },
+        "isCustom": {
+          "type": "boolean",
+          "description": "프리셋 관계가 아닌 자연어 입력인지"
+        }
+      }
+    },
+    "visitor": {
+      "type": "object",
+      "required": ["isAnonymous"],
+      "additionalProperties": false,
+      "properties": {
+        "isAnonymous": { "type": "boolean" },
+        "displayName": { "type": ["string", "null"], "maxLength": 40 }
+      }
+    },
+    "persona": {
+      "type": "object",
+      "required": ["conversationType", "spectrum", "wordHabits"],
+      "additionalProperties": false,
+      "properties": {
+        "conversationType": { "type": "string", "maxLength": 30 },
+        "spectrum": {
+          "type": "object",
+          "required": [
+            "stableRelationship", "preferenceEnergy", "reaction",
+            "replySpeed", "participationRate", "expression"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stableRelationship": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "preferenceEnergy": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "reaction": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "replySpeed": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "participationRate": { "type": "integer", "minimum": 0, "maximum": 100 },
+            "expression": { "type": "integer", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "wordHabits": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 10 }
+        }
+      }
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["role", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "role": { "type": "string", "enum": ["user", "ai"] },
+          "content": { "type": "string" }
+        }
+      }
+    }
+  }
+}
