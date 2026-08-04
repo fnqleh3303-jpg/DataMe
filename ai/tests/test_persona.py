@@ -301,6 +301,10 @@ def _router_env(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(_env_file=None, internal_api_key=TEST_API_KEY)
     monkeypatch.setattr("app.api.deps.get_settings", lambda: settings)
 
+    async def _noop() -> None: ...
+
+    monkeypatch.setattr("app.main.ensure_collection", _noop)
+
     async def _empty(*args: Any, **kwargs: Any) -> PersonaContext:
         return PersonaContext()
 
@@ -392,3 +396,36 @@ def test_프롬프트에_페르소나가_전달된다() -> None:
     assert payload["persona"]["conversationType"] in content
     assert payload["relation"]["relationName"] in content
     assert payload["question"] in content
+
+@pytest.mark.anyio
+async def test_overall만_공개하면_검색_결과가_없다(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """overall 은 평균 프로필이라 대응하는 벡터가 없다."""
+
+    class _EmptyRecorder(_Recorder):
+        async def search_chunks(self, query: str, **kwargs: Any) -> list[SearchHit]:
+            self.searches.append({"query": query, **kwargs})
+            return []
+
+    rec = _EmptyRecorder()
+    monkeypatch.setattr(persona, "search_chunks", rec.search_chunks)
+    monkeypatch.setattr(
+        persona, "fetch_representative_samples", rec.fetch_representative_samples
+    )
+
+    payload = _payload()
+    payload["relationIds"] = [1]
+    request = PersonaChatMessageRequest.model_validate(payload)
+
+    context = await retrieve(request, FakeEmbedder())
+
+    assert context.knowledge == ()
+    assert context.style == ()
+    assert rec.searches[0]["relation_ids"] == [1]
+
+
+def test_종합_관계명() -> None:
+    from app.schemas.persona import relation_name
+
+    assert relation_name(1) == "종합"        

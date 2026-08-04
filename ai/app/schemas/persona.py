@@ -16,13 +16,18 @@ from app.schemas.base import Score, StrictModel
 from app.schemas.mirror import HistoryItem
 
 # relation_type 테이블의 ID 대응. 검색 결과에 관계명을 붙여 LLM 이 톤을
-# 판단하게 한다. 실제 배정값이 확인되면 갱신한다
+# 판단하게 한다.
+#
+# overall(1) 은 모든 관계의 평균 프로필을 뜻하며 대응하는 벡터가 존재하지
+# 않는다. relationIds 에 포함돼도 매칭되는 청크가 없어 무시되는 것과 같다.
+# overall 만 공개한 사용자는 성향만으로 대화하게 된다
 RELATION_NAMES: Final[dict[int, str]] = {
-    1: "연인",
+    1: "종합",
     2: "친구",
-    3: "가족",
-    4: "동료",
-    5: "기타",
+    3: "연인",
+    4: "가족",
+    5: "동료",
+    6: "기타",
 }
 
 
@@ -70,3 +75,4 @@ class PersonaChatMessageRequest(StrictModel):
     visitor: VisitorContext
     persona: Persona
     history: list[HistoryItem] = Field(max_length=10)
+

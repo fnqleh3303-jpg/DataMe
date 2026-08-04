@@ -189,10 +189,17 @@ def test_persona_request_제약_위반_거부(override: dict) -> None:
 
 
 def test_관계명_매핑() -> None:
+    """relation_type 테이블 값에 대응한다."""
+
+    assert relation_name(1) == "종합"
     assert relation_name(2) == "친구"
-    assert relation_name(3) == "가족"
+    assert relation_name(3) == "연인"
+    assert relation_name(4) == "가족"
+    assert relation_name(5) == "동료"
+    assert relation_name(6) == "기타"
 
 
 def test_모르는_관계_id는_그대로_표기한다() -> None:
     """relation_type 값이 추가돼도 예외 없이 동작해야 한다."""
-    assert relation_name(99) == "관계99"        
+
+    assert relation_name(99) == "관계99"     
