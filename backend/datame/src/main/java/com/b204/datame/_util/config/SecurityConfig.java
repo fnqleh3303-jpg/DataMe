@@ -73,6 +73,8 @@ public class SecurityConfig {
                                 "/v3/api-docs.yaml"
                         ).permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/password-resets").permitAll()
+                        // 공유 링크 방문자는 로그인하지 않아도 공개된 프로필을 조회할 수 있다.
+                        .requestMatchers(HttpMethod.GET, "/users/*/public-profile").permitAll()
 
                         .requestMatchers("/admin/**").hasRole(UserRoleType.ADMIN.name())
                         .anyRequest().authenticated()
