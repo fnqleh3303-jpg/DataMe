@@ -7,11 +7,13 @@ ownerId 로 검색하고 relationIds 로 접근 범위를 제한한다.
 않는다. 필터를 풀면 비공개 관계에서 나온 지식이 제3자에게 노출되어
 주인의 공개 설정이 무력화되기 때문이다.
 """
-
 import logging
 import re
 from dataclasses import dataclass
-from typing import Final
+from typing import Annotated, Final
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 
 from app.analysis.embedding import Embedder
 from app.analysis.vector_store import (
@@ -20,8 +22,16 @@ from app.analysis.vector_store import (
     fetch_representative_samples,
     search_chunks,
 )
-from app.api.mirror import _RISK_HINT, _RISK_PATTERN
+from app.api.deps import get_embedder, get_provider
+from app.api.streaming import (
+    RISK_HINT,
+    RISK_PATTERN,
+    SSE_HEADERS,
+    as_data_block,
+    stream_events,
+)
 from app.core.exceptions import AIServiceError
+from app.providers.base import LLMProvider
 from app.schemas.mirror import MessageRole
 from app.schemas.persona import PersonaChatMessageRequest, relation_name
 
@@ -220,7 +230,7 @@ def build_user_content(
             f"참여도 {spectrum.participation_rate}, "
             f"표현력 {spectrum.expression}"
         ),
-        _as_data("관계", (f"상대는 자신을 이렇게 밝혔다: {request.relation.relation_name}",)),
+        as_data_block("관계", (f"상대는 자신을 이렇게 밝혔다: {request.relation.relation_name}",)),
     ]
 
     if persona.word_habits:
@@ -228,7 +238,7 @@ def build_user_content(
 
     if context.knowledge:
         lines.append(
-            _as_data(
+            as_data_block(
                 "관련 정보",
                 tuple(
                     f"{item.period} ({item.relation}) {item.text}"
@@ -241,7 +251,7 @@ def build_user_content(
     samples += tuple(f"(짧은 응답) {text}" for text in context.representative)
 
     if samples:
-        lines.append(_as_data("말투 예시", samples))
+        lines.append(as_data_block("말투 예시", samples))
 
     if request.history:
         turns = "\n".join(
@@ -252,15 +262,36 @@ def build_user_content(
 
     lines.append(f"[질문] {request.question}")
 
-    if _RISK_PATTERN.search(request.question):
+    if RISK_PATTERN.search(request.question):
         logger.info("위험 신호가 감지되어 안전 지침을 강조합니다")
-        lines.append(_RISK_HINT)
+        lines.append(RISK_HINT)
 
     return "\n\n".join(lines)
 
+router = APIRouter(prefix="/internal", tags=["persona"])
 
-def _as_data(label: str, items: tuple[str, ...]) -> str:
-    """지시와 구분되는 데이터 블록으로 감싼다."""
-    body = "\n".join(f"- {item}" for item in items)
-    return f"[{label}]\n<<<\n{body}\n>>>"
+
+@router.post("/persona-chats/messages")
+async def create_persona_chat_message(
+    request: PersonaChatMessageRequest,
+    provider: Annotated[LLMProvider, Depends(get_provider)],
+    embedder: Annotated[Embedder, Depends(get_embedder)],
+) -> StreamingResponse:
+    """친구 AI 응답을 SSE 로 스트리밍한다."""
+    context = await retrieve(request, embedder)
+
+    stream = provider.stream_text(
+        instructions=_INSTRUCTIONS,
+        user_content=build_user_content(request, context),
+    )
+
+    # 첫 조각을 미리 당겨 개시 실패를 HTTP 오류로 처리한다.
+    # StreamingResponse 를 반환하면 200 헤더가 나가 상태코드를 바꿀 수 없다
+    first = await anext(stream)
+
+    return StreamingResponse(
+        stream_events(first, stream),
+        media_type="text/event-stream",
+        headers=SSE_HEADERS,
+    )
 

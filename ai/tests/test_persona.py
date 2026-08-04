@@ -276,3 +276,119 @@ def test_위험_신호에_안전_지침을_강조한다() -> None:
     request = PersonaChatMessageRequest.model_validate(payload)
 
     assert "[주의]" in build_user_content(request, PersonaContext())
+
+# --- 라우터 ---
+
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from fastapi.testclient import TestClient
+
+from app.api.deps import get_embedder, get_provider
+from app.core.config import Settings
+from app.main import app
+from app.providers.base import LLMProvider
+from app.providers.fake import FakeLLMProvider
+
+ENDPOINT = "/internal/persona-chats/messages"
+TEST_API_KEY = "test-internal-key"
+
+
+@pytest.fixture(autouse=True)
+def _router_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """인증 키를 고정하고 검색을 차단한다."""
+    settings = Settings(_env_file=None, internal_api_key=TEST_API_KEY)
+    monkeypatch.setattr("app.api.deps.get_settings", lambda: settings)
+
+    async def _empty(*args: Any, **kwargs: Any) -> PersonaContext:
+        return PersonaContext()
+
+    monkeypatch.setattr(persona, "retrieve", _empty)
+
+
+@contextmanager
+def _client(
+    provider: LLMProvider, *, api_key: str | None = TEST_API_KEY
+) -> Iterator[TestClient]:
+    app.dependency_overrides[get_provider] = lambda: provider
+    app.dependency_overrides[get_embedder] = lambda: FakeEmbedder()
+    try:
+        with TestClient(app) as client:
+            if api_key is not None:
+                client.headers["X-Internal-Api-Key"] = api_key
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _events(body: str) -> list[dict[str, Any]]:
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in body.splitlines()
+        if line.startswith("data: ")
+    ]
+
+
+def _payload(kind: str = "valid") -> Any:
+    path = FIXTURES_DIR / f"persona-chat-message.request.{kind}.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_정상_요청은_스트리밍_성공() -> None:
+    provider = FakeLLMProvider(stream_deltas=["아", " 나"])
+
+    with _client(provider) as client:
+        response = client.post(ENDPOINT, json=_payload())
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+
+    events = _events(response.text)
+
+    assert [e["type"] for e in events] == ["token", "token", "done"]
+    assert events[-1]["content"] == "아 나"
+
+
+def test_실패_fixture는_422() -> None:
+    provider = FakeLLMProvider(stream_deltas=["응"])
+
+    with _client(provider) as client:
+        response = client.post(ENDPOINT, json=_payload("invalid"))
+
+    assert response.status_code == 422
+    assert provider.calls == []
+
+
+@pytest.mark.parametrize("api_key", [None, "wrong-key"])
+def test_키_누락_또는_불일치는_401(api_key: str | None) -> None:
+    provider = FakeLLMProvider(stream_deltas=["응"])
+
+    with _client(provider, api_key=api_key) as client:
+        response = client.post(ENDPOINT, json=_payload())
+
+    assert response.status_code == 401
+    assert provider.calls == []
+
+
+def test_개시_실패는_지정_상태코드() -> None:
+    from app.core.exceptions import ProviderTimeoutError
+
+    with _client(FakeLLMProvider(error=ProviderTimeoutError())) as client:
+        response = client.post(ENDPOINT, json=_payload())
+
+    assert response.status_code == 503
+
+
+def test_프롬프트에_페르소나가_전달된다() -> None:
+    provider = FakeLLMProvider(stream_deltas=["응"])
+    payload = _payload()
+
+    with _client(provider) as client:
+        client.post(ENDPOINT, json=payload)
+
+    content = provider.calls[0].user_content
+
+    assert payload["persona"]["conversationType"] in content
+    assert payload["relation"]["relationName"] in content
+    assert payload["question"] in content
