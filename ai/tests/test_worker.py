@@ -17,7 +17,7 @@ from app.core.exceptions import (
     DecryptionError,
     InfraError,
 )
-from app.infra.mysql_client import AnalyzeJob
+from app.infra.mysql_client import AnalysisJob
 from app.schemas.analysis import (
     AnalysisErrorCode,
     AnalysisProfile,
@@ -36,13 +36,13 @@ MESSAGE = AnalysisQueueMessage(
 RAW_MESSAGE = json.dumps(
     {"jobId": 1024, "userId": 77, "relationId": 3, "ownerName": OWNER}
 )
-JOB = AnalyzeJob(
+JOB = AnalysisJob(
     job_id=1024,
     user_id=77,
     relation_id=3,
     crypt_text=b"cipher",
     iv=b"iv",
-    wrapped_aes_key=b"key",
+    aes_key=b"key",
 )
 PROFILE = AnalysisProfile(
     conversation_type="고양이형",
@@ -112,10 +112,10 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> _Recorder:
 def happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """조회·복호화·LLM stub 을 성공 경로로 채운다."""
 
-    async def _fetch(job_id: int) -> AnalyzeJob:
+    async def _fetch(job_id: int) -> AnalysisJob:
         return JOB
 
-    def _decrypt(job: AnalyzeJob) -> str:
+    def _decrypt(job: AnalysisJob) -> str:
         return "복호화된 원문"
 
     async def _analyze(
@@ -127,7 +127,7 @@ def happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
     async def _replace(*args: Any, **kwargs: Any) -> int:
         return 0
 
-    monkeypatch.setattr(pipeline, "fetch_analyze_job", _fetch)
+    monkeypatch.setattr(pipeline, "fetch_analysis_job", _fetch)
     monkeypatch.setattr(pipeline, "decrypt", _decrypt)
     monkeypatch.setattr(pipeline, "analyze_with_llm", _analyze)
     monkeypatch.setattr(pipeline, "replace_chunks", _replace)
@@ -203,7 +203,7 @@ async def test_작업이_없으면_실패(
     async def _fetch(job_id: int) -> None:
         return None
 
-    monkeypatch.setattr(pipeline, "fetch_analyze_job", _fetch)
+    monkeypatch.setattr(pipeline, "fetch_analysis_job", _fetch)
 
     with pytest.raises(AIServiceError):
         await pipeline.run(MESSAGE, parser=_parser(), embedder=FakeEmbedder())
@@ -227,7 +227,7 @@ async def test_단계_실패가_errorcode_로_매핑된다(
     error: AIServiceError,
     expected_code: AnalysisErrorCode,
 ) -> None:
-    def _decrypt(job: AnalyzeJob) -> str:
+    def _decrypt(job: AnalysisJob) -> str:
         raise error
 
     monkeypatch.setattr(pipeline, "decrypt", _decrypt)
@@ -276,7 +276,7 @@ async def test_실패시_진행률이_보존된다(
 async def test_예기치_못한_오류도_failed_로_알린다(
     monkeypatch: pytest.MonkeyPatch, recorder: _Recorder, happy_path: None
 ) -> None:
-    def _decrypt(job: AnalyzeJob) -> str:
+    def _decrypt(job: AnalysisJob) -> str:
         raise RuntimeError("알 수 없는 오류")
 
     monkeypatch.setattr(pipeline, "decrypt", _decrypt)

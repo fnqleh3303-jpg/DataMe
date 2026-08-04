@@ -85,7 +85,7 @@ def test_aes_키_래핑_왕복(aes_key: bytes) -> None:
 
 
 def test_래핑된_키는_384바이트(aes_key: bytes) -> None:
-    """3072 비트 RSA 이므로 wrapped_aes_key VARBINARY(512) 에 들어간다."""
+    """3072 비트 RSA 이므로 aes_key VARBINARY(512) 에 들어간다."""
     assert len(wrap_aes_key_for_test(aes_key)) == 384
 
 
