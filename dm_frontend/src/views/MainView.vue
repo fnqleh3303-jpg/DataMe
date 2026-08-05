@@ -68,7 +68,8 @@ function goAnalyze() {
 async function startAnalysis(payload) {
   if (!auth.isLoggedIn) {
     // 로그인 후 다시 이 화면으로 돌아올 수 있게 어디서 왔는지 남긴다
-    router.push({ path: '/login', query: { redirect: '/#analyze' } })
+    // 로그인 후에는 홈의 업로드 구역으로 이어준다 (인트로는 더 볼 일이 없다)
+    router.push({ path: '/login', query: { redirect: '/home#analyze' } })
     return
   }
 

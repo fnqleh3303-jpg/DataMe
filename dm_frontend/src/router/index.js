@@ -24,10 +24,21 @@ const router = createRouter({
 
   routes: [
     {
+      /*
+        인트로(랜딩) — 서비스를 처음 보는 사람 몫이다.
+        로그인한 사람은 아래 beforeEach 가 /home 으로 보낸다.
+      */
       path: '/',
       name: 'main',
       component: MainView,
       meta: { layout: 'landing', public: true },
+    },
+    {
+      path: '/home',
+      name: 'home',
+      // 로그인한 사람이 보는 메인 화면 (인트로 대신 여기가 기준)
+      component: () => import('@/views/HomeView.vue'),
+      meta: { layout: 'app' },
     },
     {
       path: '/login',
@@ -209,9 +220,18 @@ const router = createRouter({
   (쿠키로 토큰을 되살리는 restore() 는 뒤에서 돌고, 실패하면 로그아웃된다)
 */
 router.beforeEach((to) => {
-  if (to.meta.public) return true
-
   const auth = useAuthStore()
+
+  /*
+    로그인한 사람에게 인트로는 볼 일이 없다 → 메인 화면으로 보낸다.
+    인트로에서 분석 구역으로 가려던 경우(#analyze)는 홈에도 같은 구역이
+    맨 아래에 있으므로 그 자리로 이어준다.
+  */
+  if (to.path === '/' && auth.isLoggedIn) {
+    return { path: '/home', hash: to.hash || '' }
+  }
+
+  if (to.meta.public) return true
   if (auth.isLoggedIn) return true
 
   // 로그인 후 원래 가려던 곳으로 돌려보낸다

@@ -101,12 +101,20 @@ const picked = ref(null)
 const setupOpen = ref(false)
 const matchOpen = ref(false)
 
-// 친구가 바뀌면(주소 이동) 보기와 열려 있던 모달을 되돌린다
+/*
+  친구가 바뀌면(주소 이동) 보기와 열려 있던 모달을 되돌린다.
+  단, 홈의 "친구의 공유 대화"에서 특정 대화를 눌러 들어온 경우(?convo=3)는
+  그 대화를 바로 열어 준다.
+*/
 watch(friend, () => {
   activeView.value = 'all'
-  picked.value = null
   setupOpen.value = false
   matchOpen.value = false
+
+  const wanted = Number(route.query.convo)
+  picked.value = wanted
+    ? (friend.value?.convos ?? []).find((convo) => convo.id === wanted) ?? null
+    : null
 })
 
 // 관계를 바꾸면 그 관계에 없는 대화가 열려 있을 수 있으니 상세를 닫는다

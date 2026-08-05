@@ -131,6 +131,21 @@ export async function fetchProfileBundleAt(
 }
 
 /**
+ * 다른 사람의 공개 프로필 — GET /users/{userId}/public-profile
+ * 상대가 공개하지 않았거나 분석 전이면 null 로 돌려준다.
+ * (홈의 궁합 계산과 친구 공개 프로필 화면이 쓴다)
+ */
+export async function fetchPublicProfile(userId) {
+  try {
+    return unwrap(await api.get(`/users/${userId}/public-profile`))
+  } catch (error) {
+    // 404 없음 / 403 비공개 — 둘 다 "볼 게 없음" 으로 본다
+    if (error?.status === 404 || error?.status === 403) return null
+    throw error
+  }
+}
+
+/**
  * 한 관계 화면에 필요한 것을 한 번에 모아온다.
  * 하나가 404여도 나머지는 보여줄 수 있게 따로따로 받는다.
  *

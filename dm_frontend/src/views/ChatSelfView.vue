@@ -13,6 +13,7 @@
 -->
 <script setup>
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import ChatSidebar from '@/components/chat/ChatSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
@@ -20,6 +21,7 @@ import * as chatApi from '@/api/mirrorChat'
 import { getMyInfo } from '@/api/user'
 import { useToastStore } from '@/stores/toast'
 
+const route = useRoute()
 const toast = useToastStore()
 
 // ── 사용자 정보 — 아바타 사진과 "OO의 AI" 이름에 쓴다
@@ -131,6 +133,16 @@ onMounted(() => {
       userImage.value = me.userImageUrl || ''
     })
     .catch(() => {})
+
+  /*
+    홈의 "오늘의 질문"에서 들어온 경우 (?q=질문) 바로 물어본다.
+    사용자가 다시 입력하지 않아도 되게, 새 대화로 시작한다.
+  */
+  const asked = typeof route.query.q === 'string' ? route.query.q.trim() : ''
+  if (asked) {
+    draft.value = asked
+    send()
+  }
 })
 
 async function openHistory(history) {

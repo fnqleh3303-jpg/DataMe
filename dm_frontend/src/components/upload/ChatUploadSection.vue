@@ -16,7 +16,7 @@
   아직 분석 로직은 없고, 화면 동작(탭 선택 / 파일 목록 추가·삭제)까지만 구현되어 있다.
 -->
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { fetchRelations } from '@/api/analysis'
 import { summarizeChat, toScope } from '@/utils/chatPreview'
 import BaseButton from '@/components/common/BaseButton.vue'
@@ -25,11 +25,17 @@ import UploadDropzone from '@/components/upload/UploadDropzone.vue'
 import UploadedFileList from '@/components/upload/UploadedFileList.vue'
 import AnalysisScopeCard from '@/components/upload/AnalysisScopeCard.vue'
 
-defineProps({
+const props = defineProps({
   // 버튼 아래에 덧붙일 안내 (예: 로그인해야 시작할 수 있다는 알림)
   note: { type: String, default: '' },
   // 파일이 없어도 버튼을 누를 수 있게 할지 (로그인 안내를 먼저 보여주고 싶을 때)
   alwaysEnabled: { type: Boolean, default: false },
+  /*
+    미리 골라둘 관계 (예: 'romantic').
+    홈의 "연인 대화 올리기" 처럼 어떤 관계를 채우러 오는 경우에 쓴다.
+    목록을 받아온 뒤 이 값에 해당하는 관계가 선택된 상태로 시작한다.
+  */
+  presetRelationType: { type: String, default: '' },
 })
 
 const emit = defineEmits(['start'])
@@ -42,7 +48,7 @@ const sources = [
     label: '카카오톡',
     guide: [
       '카카오톡 대화 내보내기 후 .txt 파일을 업로드하세요',
-      '설정 → 개인정보 → 대화 내보내기',
+      '설정 → 대화 내역 → 대화 내보내기',
     ],
   },
   {
@@ -65,8 +71,12 @@ const selectedSource = ref(sources[0])
 //    분석 요청에는 서버가 정한 relationId 를 그대로 실어 보내야 한다.
 //    그래서 목록을 화면에 박아두지 않고 GET /relation 으로 받아온다.
 //    (relationType 은 friend / romantic 같은 영문 코드라 라벨만 우리말로 바꾼다)
+/*
+  ⚠️ '전체'(overall)는 고를 수 없다.
+     종합 프로필은 관계별 분석 결과를 합쳐 서버가 만드는 값이라,
+     사용자가 "전체"로 대화를 올릴 일이 없다. 목록에서 빼둔다.
+*/
 const RELATION_LABELS = {
-  overall: '전체',
   friend: '친구',
   romantic: '연인',
   family: '가족',
@@ -81,17 +91,39 @@ const relationError = ref('')
 onMounted(async () => {
   try {
     const list = await fetchRelations()
-    relations.value = list.map((item) => ({
-      relationId: item.relationId,
-      label: RELATION_LABELS[item.relationType] ?? item.relationType,
-    }))
-    selectedRelation.value = relations.value[0] ?? null
+    relations.value = list
+      // 라벨이 있는 관계만 남긴다 (= overall 제외)
+      .filter((item) => RELATION_LABELS[item.relationType])
+      .map((item) => ({
+        relationId: item.relationId,
+        relationType: item.relationType,
+        label: RELATION_LABELS[item.relationType],
+      }))
+
+    // 미리 고르라고 넘어온 관계가 있으면 그것부터 (없으면 첫 번째)
+    const preset = props.presetRelationType
+      ? relations.value.find((item) => item.relationType === props.presetRelationType)
+      : null
+    selectedRelation.value = preset ?? relations.value[0] ?? null
   } catch {
     // 로그인 전이면 401 이 난다. 임의의 id 를 지어내면 엉뚱한 관계로 저장되므로
     // 목록을 비워두고 안내만 띄운다.
     relationError.value = '관계 목록을 불러오지 못했어요. 로그인 후 다시 시도해 주세요.'
   }
 })
+
+/*
+  쓰는 쪽에서 관계를 바꿔 넘기면 (예: 홈에서 "가족 대화 올리기" 를 눌렀다가
+  다시 "연인 대화 올리기" 를 누르는 경우) 그 관계로 다시 골라준다.
+*/
+watch(
+  () => props.presetRelationType,
+  (type) => {
+    if (!type) return
+    const found = relations.value.find((item) => item.relationType === type)
+    if (found) selectedRelation.value = found
+  },
+)
 
 // ── 3. 올린 파일 목록
 //    File 객체를 그대로 두면 화면에서 다루기 번거로워, 필요한 값만 뽑아 담는다.
