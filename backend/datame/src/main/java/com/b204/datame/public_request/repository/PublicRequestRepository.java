@@ -21,6 +21,7 @@ public interface PublicRequestRepository extends JpaRepository<PublicRequestEnti
             select publicRequest
             from PublicRequestEntity publicRequest
             join fetch publicRequest.personaChat
+            left join fetch publicRequest.publicChat
             join fetch publicRequest.requester
             join fetch publicRequest.approver
             where publicRequest.publicRequestId = :requestId

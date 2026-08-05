@@ -1,6 +1,7 @@
 package com.b204.datame.public_request.domain;
 
 import com.b204.datame.persona.domain.PersonaChat;
+import com.b204.datame.public_chat.domain.PublicChatEntity;
 import com.b204.datame.public_request.Exception.PublicRequestErrorCode;
 import com.b204.datame.public_request.Exception.PublicRequestException;
 import com.b204.datame.user.domain.UserEntity;
@@ -15,6 +16,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -55,6 +57,14 @@ public class PublicRequestEntity {
     @JoinColumn(name = "persona_chat_id", nullable = false)
     private PersonaChat personaChat;
 
+    /**
+     * 요청자가 공개하려는 메시지 스냅샷이다.
+     * 요청 삭제가 승인된 공개 대화까지 전파되지 않도록 REMOVE cascade를 두지 않는다.
+     */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "public_chat_id", unique = true)
+    private PublicChatEntity publicChat;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "requester_id", nullable = false)
     private UserEntity requester;
@@ -93,6 +103,7 @@ public class PublicRequestEntity {
 
     private PublicRequestEntity(
             PersonaChat personaChat,
+            PublicChatEntity publicChat,
             UserEntity requester,
             UserEntity approver,
             PublicRequestScopeType scopeType,
@@ -101,6 +112,7 @@ public class PublicRequestEntity {
             Long endMessageId
     ) {
         this.personaChat = Objects.requireNonNull(personaChat, "personaChat은 필수입니다.");
+        this.publicChat = Objects.requireNonNull(publicChat, "publicChat은 필수입니다.");
         this.requester = Objects.requireNonNull(requester, "requester는 필수입니다.");
         this.approver = Objects.requireNonNull(approver, "approver는 필수입니다.");
         this.scopeType = Objects.requireNonNull(scopeType, "scopeType은 필수입니다.");
@@ -113,6 +125,7 @@ public class PublicRequestEntity {
 
     public static PublicRequestEntity create(
             PersonaChat personaChat,
+            PublicChatEntity publicChat,
             UserEntity requester,
             UserEntity approver,
             PublicRequestScopeType scopeType,
@@ -122,6 +135,7 @@ public class PublicRequestEntity {
     ) {
         return new PublicRequestEntity(
                 personaChat,
+                publicChat,
                 requester,
                 approver,
                 scopeType,
@@ -137,6 +151,21 @@ public class PublicRequestEntity {
 
     public void reject() {
         respond(PublicRequestStatus.REJECTED);
+    }
+
+    /**
+     * 거절된 요청의 이력은 남기고 공개 후보와 메시지만 삭제할 수 있도록 연결을 끊는다.
+     */
+    public PublicChatEntity detachRejectedPublicChat() {
+        if (status != PublicRequestStatus.REJECTED) {
+            throw new IllegalStateException("거절된 공개 요청만 공개 대화 연결을 해제할 수 있습니다.");
+        }
+        PublicChatEntity detached = Objects.requireNonNull(
+                publicChat,
+                "거절할 공개 대화가 존재하지 않습니다."
+        );
+        this.publicChat = null;
+        return detached;
     }
 
     private void respond(PublicRequestStatus responseStatus) {

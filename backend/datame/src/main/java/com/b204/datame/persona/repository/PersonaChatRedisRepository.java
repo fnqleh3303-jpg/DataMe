@@ -310,6 +310,52 @@ public class PersonaChatRedisRepository {
     }
 
     /**
+     * 해당 대화 Stream에서 시작 메시지부터 끝 메시지까지 원본 순서대로 읽는다.
+     *
+     * <p>애플리케이션 messageId는 모든 Persona 대화가 공유하는 전역 시퀀스이므로 단순 숫자
+     * 범위로 조회하지 않는다. 반드시 이 대화의 Stream 안에서 시작점을 찾은 뒤 끝점까지 수집한다.
+     * 양 끝 중 하나라도 없거나 순서가 뒤집혀 있으면 빈 목록을 반환한다.</p>
+     */
+    public List<PersonaChatMessage> findMessageRange(
+            long personaChatId,
+            long startMessageId,
+            long endMessageId
+    ) {
+        requirePositive(personaChatId, "personaChatId");
+        requirePositive(startMessageId, "startMessageId");
+        requirePositive(endMessageId, "endMessageId");
+        if (startMessageId > endMessageId) {
+            return List.of();
+        }
+
+        List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream()
+                .range(PersonaRedisKeys.chatMessages(personaChatId), Range.unbounded());
+        if (records == null || records.isEmpty()) {
+            return List.of();
+        }
+
+        List<PersonaChatMessage> messages = new ArrayList<>();
+        boolean collecting = false;
+        for (MapRecord<String, Object, Object> record : records) {
+            PersonaChatMessage message = toMessage(personaChatId, record.getValue());
+
+            if (!collecting) {
+                if (message.messageId() != startMessageId) {
+                    continue;
+                }
+                collecting = true;
+            }
+
+            messages.add(message);
+            if (message.messageId() == endMessageId) {
+                return List.copyOf(messages);
+            }
+        }
+
+        return List.of();
+    }
+
+    /**
      * 최신 {@code limit}건을 읽어 과거부터 현재 순서로 되돌린다.
      *
      * <p>Redis XREVRANGE는 최신부터 반환한다. 뒤집지 않으면 AI 프롬프트의 대화 순서가 거꾸로 들어가고

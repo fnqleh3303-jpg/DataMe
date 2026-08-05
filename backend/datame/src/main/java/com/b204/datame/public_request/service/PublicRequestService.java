@@ -1,8 +1,11 @@
 package com.b204.datame.public_request.service;
 
 import com.b204.datame.persona.domain.PersonaChat;
+import com.b204.datame.persona.domain.PersonaChatMessage;
 import com.b204.datame.persona.repository.PersonaChatRedisRepository;
 import com.b204.datame.persona.repository.PersonaChatRepository;
+import com.b204.datame.public_chat.domain.PublicChatEntity;
+import com.b204.datame.public_chat.repository.PublicChatRepository;
 import com.b204.datame.public_request.Exception.PublicRequestErrorCode;
 import com.b204.datame.public_request.Exception.PublicRequestException;
 import com.b204.datame.public_request.domain.PublicRequestEntity;
@@ -26,6 +29,7 @@ public class PublicRequestService {
     private final PublicRequestRepository publicRequestRepository;
     private final PersonaChatRepository personaChatRepository;
     private final PersonaChatRedisRepository personaChatRedisRepository;
+    private final PublicChatRepository publicChatRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -43,10 +47,18 @@ public class PublicRequestService {
         if (personaChat.isAnonymous() && !request.isAnonymous()) {
             throw new PublicRequestException(PublicRequestErrorCode.ANONYMITY_REQUIRED);
         }
-        validateMessageRange(chatId, request.startMessageId(), request.endMessageId());
+        List<PersonaChatMessage> messages = findMessageRange(
+                chatId,
+                request.startMessageId(),
+                request.endMessageId()
+        );
+
+        PublicChatEntity publicChat = createPublicChat(personaChat, messages);
+        PublicChatEntity savedPublicChat = publicChatRepository.save(publicChat);
 
         PublicRequestEntity publicRequest = PublicRequestEntity.create(
                 personaChat,
+                savedPublicChat,
                 requester,
                 approver,
                 request.scopeType(),
@@ -74,19 +86,32 @@ public class PublicRequestService {
     }
 
     @Transactional
-    public PublicRequestInfoResponseDto approvePublicRequest(Long approverId, long requestId) {
+    public PublicRequestInfoResponseDto approvePublicRequest(
+            Long approverId,
+            long requestId
+    ) {
+        
+        // TODO: 나중에 title과 summary를 얻어와야 함
+        String title="";
+        String summary="";
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
+        publicRequest.getPublicChat().approve(title, summary);
         publicRequest.approve();
+        PublicRequestInfoResponseDto response = PublicRequestInfoResponseDto.from(publicRequest);
         publishNotificationEvent(publicRequest, publicRequest.getApprover(), publicRequest.getRequester());
-        return PublicRequestInfoResponseDto.from(publicRequest);
+        return response;
     }
 
     @Transactional
     public PublicRequestInfoResponseDto rejectPublicRequest(Long approverId, long requestId) {
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
         publicRequest.reject();
+        PublicRequestInfoResponseDto response = PublicRequestInfoResponseDto.from(publicRequest);
         publishNotificationEvent(publicRequest, publicRequest.getApprover(), publicRequest.getRequester());
-        return PublicRequestInfoResponseDto.from(publicRequest);
+        PublicChatEntity rejectedPublicChat = publicRequest.detachRejectedPublicChat();
+        publicRequestRepository.flush();
+        publicChatRepository.delete(rejectedPublicChat);
+        return response;
     }
 
     @Transactional
@@ -98,13 +123,16 @@ public class PublicRequestService {
         if (publicRequest.getStatus() != PublicRequestStatus.PENDING) {
             throw new PublicRequestException(PublicRequestErrorCode.ALREADY_RESPONED_REQUEST);
         }
-        publicRequestRepository.delete(publicRequest);
+        deleteRequestAndPublicChat(publicRequest);
     }
 
     private PublicRequestEntity findRequestForResponse(long requestId, Long approverId) {
         PublicRequestEntity publicRequest = findRequestByIdForUpdate(requestId);
         if (!publicRequest.getApprover().getUserId().equals(approverId)) {
             throw new PublicRequestException(PublicRequestErrorCode.NOT_REQUEST_APPROVER);
+        }
+        if (publicRequest.getStatus() != PublicRequestStatus.PENDING) {
+            throw new PublicRequestException(PublicRequestErrorCode.ALREADY_RESPONED_REQUEST);
         }
         return publicRequest;
     }
@@ -143,19 +171,54 @@ public class PublicRequestService {
                 : personaChat.getVisitor();
     }
 
-    private void validateMessageRange(Long chatId, Long startMessageId, Long endMessageId) {
+    private List<PersonaChatMessage> findMessageRange(
+            Long chatId,
+            Long startMessageId,
+            Long endMessageId
+    ) {
         try {
-            boolean exists = personaChatRedisRepository.containsMessageRange(
+            List<PersonaChatMessage> messages = personaChatRedisRepository.findMessageRange(
                     chatId,
                     startMessageId,
                     endMessageId
             );
-            if (!exists) {
+            if (messages.isEmpty()) {
                 throw new PublicRequestException(PublicRequestErrorCode.INVALID_MESSAGE_RANGE);
             }
+            return messages;
         } catch (DataAccessException exception) {
             throw new PublicRequestException(PublicRequestErrorCode.MESSAGE_STORE_UNAVAILABLE);
         }
+    }
+
+    private PublicChatEntity createPublicChat(
+            PersonaChat personaChat,
+            List<PersonaChatMessage> messages
+    ) {
+        PublicChatEntity publicChat = PublicChatEntity.pending(
+                personaChat.getOwner(),
+                personaChat.getRelationName()
+        );
+
+        for (int sequence = 0; sequence < messages.size(); sequence++) {
+            PersonaChatMessage message = messages.get(sequence);
+            publicChat.addMessage(
+                    message.messageId(),
+                    sequence,
+                    message.role(),
+                    message.content(),
+                    message.createdAt()
+            );
+        }
+        return publicChat;
+    }
+
+    /** 요청 FK를 먼저 제거한 뒤 공개 대화와 cascade 대상 메시지를 삭제한다. */
+    private void deleteRequestAndPublicChat(PublicRequestEntity publicRequest) {
+        PublicChatEntity publicChat = publicRequest.getPublicChat();
+        publicRequestRepository.delete(publicRequest);
+        publicRequestRepository.flush();
+        publicChatRepository.delete(publicChat);
     }
 
     private UserEntity resolveApprover(PersonaChat personaChat, Long requesterId, Long approverId) {

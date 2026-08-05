@@ -56,7 +56,10 @@ public class PublicRequestController {
             @PathVariable long requestId
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                publicRequestService.approvePublicRequest(principal.getUserId(), requestId)
+                publicRequestService.approvePublicRequest(
+                        principal.getUserId(),
+                        requestId
+                )
         ));
     }
 
