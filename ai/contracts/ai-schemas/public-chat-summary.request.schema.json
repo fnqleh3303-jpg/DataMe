@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://dataMe.internal/contracts/ai-schemas/public-chat-summary.request.schema.json",
+  "title": "PublicChatSummaryRequest",
+  "description": "BE → AI 공개 대화 제목·요약 생성 요청. BE 가 승인 시 저장한 공개 대화 스냅샷을 그대로 실어 보내며 동기 JSON 으로 응답한다. 검색(Qdrant)을 사용하지 않으므로 relationIds 와 persona 는 보내지 않는다.",
+  "type": "object",
+  "required": ["publicRequestId", "chatId", "relation", "visitor", "messages"],
+  "additionalProperties": false,
+  "properties": {
+    "publicRequestId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "승인된 public_request 의 ID. 작업 식별자이자 재시도 멱등키이며 로그 상관키로 쓴다."
+    },
+    "chatId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "원본 persona_chat 의 ID. 요약 대상 대화를 로그에서 추적하는 용도이며 AI 는 이 값으로 별도 조회를 하지 않는다."
+    },
+    "relation": {
+      "type": "object",
+      "required": ["relationName"],
+      "additionalProperties": false,
+      "description": "방문자가 대화를 시작할 때 밝힌 관계. 제목의 어조를 정하는 데만 쓴다.",
+      "properties": {
+        "relationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "방문자가 입력한 관계 설명. 자연어이므로 프롬프트에서 데이터로 격리한다."
+        }
+      }
+    },
+    "visitor": {
+      "type": "object",
+      "required": ["isAnonymous"],
+      "additionalProperties": false,
+      "description": "방문자 표기 정책. 이름은 보내지 않는다.",
+      "properties": {
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "PublicRequestEntity.isAnonymous 를 보낸다. true 면 제목·요약에 방문자를 특정할 수 있는 표현을 쓰지 않는다. false 여도 실명은 전달되지 않으므로 AI 는 '상대'처럼 일반 명사로 지칭한다."
+        }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "공개가 승인된 범위의 스냅샷 메시지. 시간 오름차순이다. 상한 200 은 PersonaChatRedisRepository.MAX_DETAIL_SIZE 와 같으며 스냅샷 자체의 크기 한계다. 승인 구간이 이를 넘으면 BE 가 스냅샷 생성 시 자른다.",
+      "items": {
+        "type": "object",
+        "required": ["role", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["user", "ai"],
+            "description": "user 는 방문자, ai 는 주인을 흉내낸 답변이다."
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "메시지 원문. BE 는 자르지 않는다. 총 입력이 24,000자를 넘으면 AI 가 오래된 메시지부터 통째로 드롭한다."
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from app.api.deps import verify_internal_api_key
 from app.api.mirror import router as mirror_router
 from app.api.persona import router as persona_router
+from app.api.public_chat import router as public_chat_router
 from app.core.config import get_settings
 from app.core.exceptions import AIServiceError, VectorStoreError
 from app.core.logging import configure_logging
@@ -75,8 +76,9 @@ async def handle_ai_service_error(
 # /internal 전체에 내부 인증을 적용한다. /health 와 /docs 는 대상이 아니다.
 app.include_router(mirror_router, dependencies=[Depends(verify_internal_api_key)])
 app.include_router(persona_router, dependencies=[Depends(verify_internal_api_key)])
-
+app.include_router(public_chat_router, dependencies=[Depends(verify_internal_api_key)])
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+

@@ -1,0 +1,16 @@
+{
+  "publicRequestId": 31,
+  "chatId": 501,
+  "relation": {
+    "relationName": "대학 동기"
+  },
+  "visitor": {
+    "isAnonymous": true
+  },
+  "messages": [
+    { "role": "user", "content": "요즘 뭐하고 지내?" },
+    { "role": "ai", "content": "ㅋㅋ 그냥 집에만 있지 뭐. 너는?" },
+    { "role": "user", "content": "나도 비슷해. 이직 준비 중이라 정신없다" },
+    { "role": "ai", "content": "오 진짜? 고생 많겠다. 어디 쪽으로 보고 있어?" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "publicRequestId": 31,
+  "chatId": 501,
+  "relation": {
+    "relationName": "대학 동기"
+  },
+  "visitor": {
+    "isAnonymous": true
+  },
+  "messages": []
+}
