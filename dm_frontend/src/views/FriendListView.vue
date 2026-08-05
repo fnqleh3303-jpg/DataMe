@@ -21,7 +21,7 @@
   "팔로워 삭제"는 백엔드에 API 가 없어 팔로잉 탭에서만 버튼을 보여준다.
 -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FriendCard from '@/components/friend/FriendCard.vue'
 import { withParticle } from '@/utils/korean'
 import { getFollowers, getFollowing } from '@/api/user'
@@ -59,6 +59,34 @@ async function load() {
 }
 
 onMounted(load)
+
+/*
+  ── 새로고침 없이 갱신하기 ────────────────────
+
+  1) 다른 화면에서 팔로우를 바꾼 경우
+     헤더의 사용자 검색이나 친구 공개 프로필에서 팔로우/취소하면
+     스토어의 revision 이 올라간다. 그때 목록을 다시 받아 온다.
+
+     ⚠️ followingIds 를 보고 다시 받으면 안 된다. 그 값은 요청을 보내기 전에
+        미리 바뀌므로(낙관적 갱신), 목록 조회가 팔로우 요청을 앞질러 도착해
+        예전 목록을 받아 온다. 화면은 새로 그려지는데 내용은 그대로였던 이유다.
+        revision 은 서버가 처리한 뒤에만 올라간다.
+
+  2) 탭을 다시 열어 본 경우
+     내가 없는 동안 누가 나를 팔로우했을 수 있다. 팔로워는 내 행동으로
+     바뀌는 게 아니라서 스토어만 봐서는 알 수 없으므로, 화면이 다시 보일 때 받는다.
+*/
+watch(
+  () => follow.revision,
+  () => load(),
+)
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible' && !loading.value) load()
+}
+
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange))
 
 // 나를 팔로우한 사람의 id 모음 — 맞팔 배지를 붙일 때 쓴다
 const followerIds = computed(() => new Set(followers.value.map((person) => person.userId)))

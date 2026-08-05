@@ -180,6 +180,16 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      /*
+        공유 링크가 열리는 곳. 서버가 주는 shareUrl 이 '/u/{userId}' 라 경로를 맞췄다.
+        로그인 없이 봐야 하므로 public 이다. (링크를 받은 사람은 회원이 아닐 수 있다)
+      */
+      path: '/u/:userId',
+      name: 'public-profile',
+      component: () => import('@/views/PublicProfileView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/about',
       name: 'about',
       component: () => import('@/views/AboutView.vue'),

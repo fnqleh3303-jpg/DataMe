@@ -23,7 +23,11 @@
        · 색: 배지 친구 #eef7f0·#39724a, 연인 #fde9f0·#9d3b63 / "● N개 공개 중" #53a66f
      배치와 간격은 내 구성이다. 한도가 풀리면 107:1908 을 열어 맞춰야 한다.
 
-  ⚠️ 값은 모두 더미다. base(종합)에 관계별 덮어쓰기를 얹는 방식은 8-2 와 같다.
+  공개 설정은 서버에서 받아온다.
+    GET   /profile-shares/me   — 공유 주소(/u/{userId}) + 관계별 공개 여부 · 프로필 유무
+    PATCH /profile-shares/me   — 스위치를 누르면 그 관계만 바꿔 보낸다
+  미리보기는 내 프로필 API(관계별 spectrum · word-habits)로 채운다.
+  (공개 프로필 API 는 비공개 관계를 안 주므로 미리보기에는 쓸 수 없다)
 -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -31,185 +35,225 @@ import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
+import { useToastStore } from '@/stores/toast'
 import { getMyInfo } from '@/api/user'
+import { getMyShareSettings, updateMyShareSettings } from '@/api/profileShare'
+import { fetchProfileBundle } from '@/api/profile'
 import { toCloudWords } from '@/utils/wordCloud'
 
 const publicConvoStore = usePublicConvoStore()
+const toast = useToastStore()
+
+// 서버의 관계 코드 → 화면에 쓰는 이름 (다른 화면과 같은 표기)
+const RELATION_LABEL = {
+  overall: '종합',
+  friend: '친구',
+  romantic: '연인',
+  family: '가족',
+  colleague: '동료',
+  other: '기타',
+}
+
+// 공개 대화 목록이 쓰는 관계 키 (convo.view 와 맞춘다)
+const RELATION_KEY = {
+  overall: 'all',
+  friend: 'friend',
+  romantic: 'lover',
+  family: 'family',
+  colleague: 'coworker',
+  other: 'etc',
+}
 
 // 이름·닉네임·프로필 사진은 로그인한 내 정보를 쓴다 (GET /users/me)
-const me = ref({
-  name: '',
-  nickname: '',
-  imageUrl: '',
-  base: {
-    headline: '답장은 진심인 고양이형',
-    traitNote: '먼저 말을 꺼내는 건 조심스럽지만, 대화를 시작하면 오래 들어주는 편이에요.',
-    axes: [
-      { label: '공감 반응', score: 81, type: '천사형' },
-      { label: '표현 풍부도', score: 75, type: '풍부형' },
-      { label: '답장 속도', score: 43, type: '거북이형' },
-    ],
-    // 자주 쓰는 단어 (word-habits API 가 붙으면 wordCount 를 그대로 넘기면 된다)
-    words: toCloudWords([
-      ['근데', 1240],
-      ['진짜', 986],
-      ['약간', 754],
-      ['아니', 621],
-      ['ㅋㅋ', 543],
-      ['오늘', 305],
-      ['그냥', 280],
-    ]),
-  },
-})
+const me = ref({ name: '', nickname: '', imageUrl: '' })
+
+// ── 공개 설정 (GET /profile-shares/me) ────────
+const loading = ref(true)
+const loadError = ref('')
+// 서버가 준 상대 경로 ('/u/123')
+const sharePath = ref('')
+/*
+  [{ relationId, relationType, isPublic, hasProfile }]
+  관계 목록·공개 여부·프로필 유무가 모두 여기서 온다.
+  (예전에는 관계 6종과 공개 여부를 화면에 더미로 박아 뒀다)
+*/
+const relations = ref([])
+
+async function loadSettings() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const data = await getMyShareSettings()
+    sharePath.value = data?.shareUrl ?? ''
+    relations.value = data?.relations ?? []
+    if (!activeId.value) activeId.value = relations.value[0]?.relationId ?? null
+  } catch (error) {
+    loadError.value = error?.message ?? '공유 설정을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+}
 
 onMounted(async () => {
   try {
     const info = await getMyInfo()
     if (info)
-      me.value = {
-        ...me.value,
-        name: info.name,
-        nickname: info.nickname,
-        imageUrl: info.userImageUrl || '',
-      }
+      me.value = { name: info.name, nickname: info.nickname, imageUrl: info.userImageUrl || '' }
   } catch {
     // 이름을 못 받아와도 아래 공개 설정은 그대로 쓸 수 있다
   }
+  await loadSettings()
 })
 
-// 공개할 수 있는 관계 (5-1 내 프로필의 관계 탭과 같은 여섯 가지)
-const views = [
-  { key: 'all', label: '종합' },
-  {
-    key: 'friend',
-    label: '친구',
-    headline: '조용한 분위기 메이커',
-    traitNote: '친구와 있을 때는 농담이 늘고 답장도 빨라져요.',
-    axes: [
-      { label: '공감 반응', score: 84, type: '천사형' },
-      { label: '표현 풍부도', score: 80, type: '풍부형' },
-      { label: '답장 속도', score: 58, type: '토끼형' },
-    ],
-  },
-  {
-    key: 'lover',
-    label: '연인',
-    headline: '표현이 풍부해지는 사람',
-    traitNote: '연인과의 대화에서는 감정을 그대로 말하는 편이에요.',
-    axes: [
-      { label: '공감 반응', score: 88, type: '천사형' },
-      { label: '표현 풍부도', score: 90, type: '풍부형' },
-      { label: '답장 속도', score: 66, type: '토끼형' },
-    ],
-  },
-  {
-    key: 'family',
-    label: '가족',
-    headline: '느긋하게 챙기는 사람',
-    traitNote: '답장은 느긋하지만 필요한 이야기는 꼭 짚어요.',
-    axes: [
-      { label: '공감 반응', score: 70, type: '천사형' },
-      { label: '표현 풍부도', score: 58, type: '풍부형' },
-      { label: '답장 속도', score: 31, type: '거북이형' },
-    ],
-  },
-  {
-    key: 'coworker',
-    label: '동료',
-    headline: '말이 간결해지는 사람',
-    traitNote: '일 이야기에서는 결론부터 짧게 말해요.',
-    axes: [
-      { label: '공감 반응', score: 62, type: '천사형' },
-      { label: '표현 풍부도', score: 45, type: '과묵형' },
-      { label: '답장 속도', score: 72, type: '토끼형' },
-    ],
-  },
-  {
-    key: 'etc',
-    label: '기타',
-    headline: '상황에 맞추는 사람',
-    traitNote: '관계에 따라 말투가 조금씩 달라져요.',
-    axes: [
-      { label: '공감 반응', score: 72, type: '천사형' },
-      { label: '표현 풍부도', score: 64, type: '풍부형' },
-      { label: '답장 속도', score: 50, type: '토끼형' },
-    ],
-  },
-]
+// ── 지금 고른 관계 ───────────────────────────
+const activeId = ref(null)
 
 /*
-  내가 공개한 대화는 5-1 내 프로필과 함께 쓰므로 스토어에 있다.
-  (스토어에서 꺼낸 값은 이미 배열이다 — .value 를 붙이면 undefined 가 된다)
+  관계 버튼 목록. 서버가 준 관계만 보여준다.
+  key 는 relationId 문자열 — 눌렀을 때 그대로 서버에 넘길 수 있다.
 */
+const views = computed(() =>
+  relations.value.map((item) => ({
+    key: String(item.relationId),
+    relationId: item.relationId,
+    label: RELATION_LABEL[item.relationType] ?? item.relationType,
+    relationKey: RELATION_KEY[item.relationType] ?? 'etc',
+    isPublic: item.isPublic,
+    hasProfile: item.hasProfile,
+  })),
+)
 
-const activeView = ref('all')
+const activeRelation = computed(
+  () => views.value.find((item) => item.relationId === activeId.value) ?? null,
+)
 
-// base(종합) 위에 고른 관계의 값만 덮어쓴다 (8-2 와 같은 방식)
-const view = computed(() => {
-  const picked = views.find((item) => item.key === activeView.value)
-  return { ...me.value.base, ...picked }
-})
+// 화면 문구에 쓰는 관계 이름 ('친구') 과 종합 여부
+const relationLabel = computed(() => activeRelation.value?.label ?? '')
+const isOverall = computed(() => activeRelation.value?.relationKey === 'all')
+
+// 지금 관계가 공개 중인지 / 분석 결과가 있는지
+const isPublic = computed(() => !!activeRelation.value?.isPublic)
+const hasProfile = computed(() => !!activeRelation.value?.hasProfile)
+
+// ── 공개 여부 저장 (PATCH /profile-shares/me) ──
+const saving = ref(false)
+
+/** 서버 응답으로 전체 상태를 갈아끼운다 (응답이 GET 과 같은 모양이다) */
+function applySettings(data) {
+  if (!data) return
+  sharePath.value = data.shareUrl ?? sharePath.value
+  relations.value = data.relations ?? relations.value
+}
+
+async function patchRelations(list, doneMessage) {
+  if (saving.value || !list.length) return
+  saving.value = true
+  try {
+    applySettings(await updateMyShareSettings(list))
+    if (doneMessage) toast.show(doneMessage)
+  } catch (error) {
+    // 프로필이 없는 관계를 공개하려 하면 서버가 막는다
+    toast.show(error?.message ?? '공개 설정을 바꾸지 못했어요.')
+  } finally {
+    saving.value = false
+  }
+}
+
+function togglePublic() {
+  const relation = activeRelation.value
+  if (!relation) return
+  // 분석 결과가 없는 관계는 공개할 수 없다 (서버도 거절한다)
+  if (!relation.isPublic && !relation.hasProfile) {
+    toast.show('이 관계는 아직 분석 결과가 없어 공개할 수 없어요')
+    return
+  }
+  patchRelations([{ relationId: relation.relationId, isPublic: !relation.isPublic }])
+}
+
+// 공개 중인 관계 수 — 전체 토글 옆에 보여준다
+const publicCount = computed(() => views.value.filter((item) => item.isPublic).length)
+// 하나라도 공개 중이면 "전체 공개"가 켜진 상태로 본다
+const anyPublic = computed(() => publicCount.value > 0)
+
+/*
+  전체 토글. 켤 때는 분석 결과가 있는 관계만 공개한다.
+  (없는 관계까지 넣으면 서버가 요청 전체를 거절한다)
+*/
+function toggleAll() {
+  if (anyPublic.value) {
+    const list = views.value
+      .filter((item) => item.isPublic)
+      .map((item) => ({ relationId: item.relationId, isPublic: false }))
+    patchRelations(list, '모든 관계를 비공개로 바꿨어요')
+    return
+  }
+  const list = views.value
+    .filter((item) => item.hasProfile)
+    .map((item) => ({ relationId: item.relationId, isPublic: true }))
+  if (!list.length) {
+    toast.show('공개할 수 있는 분석 결과가 아직 없어요')
+    return
+  }
+  patchRelations(list, '분석이 끝난 관계를 모두 공개했어요')
+}
+
+/*
+  ── 미리보기 (상대가 보는 모습) ────────────────
+  내 실제 프로필을 관계별로 받아온다. 관계마다 한 번만 받고 담아 둔다.
+  (공개 프로필 API 는 비공개 관계를 안 주므로, 미리보기는 내 프로필 API 를 쓴다)
+*/
+const previews = ref({})
+
+const EMPTY_PREVIEW = { headline: '', traitNote: '', axes: [], words: [] }
+
+function toPreview(bundle) {
+  const metrics = bundle?.spectrum?.metrics ?? []
+  return {
+    headline: bundle?.spectrum?.conversationType ?? '',
+    traitNote: bundle?.spectrum?.conversationTypeIntro ?? '',
+    axes: metrics.map((metric) => {
+      const dominant = metric.tags?.find((tag) => tag.code === metric.dominantTag || tag.isDominant)
+      return { label: metric.label, score: metric.score, type: dominant?.label ?? '' }
+    }),
+    words: toCloudWords(bundle?.wordHabits?.wordCount ?? []),
+  }
+}
+
+async function loadPreview(relationId) {
+  if (!relationId || previews.value[relationId]) return
+  try {
+    const bundle = await fetchProfileBundle(relationId, { withComparison: false })
+    previews.value = { ...previews.value, [relationId]: toPreview(bundle) }
+  } catch {
+    // 분석 결과가 없으면 빈 미리보기를 둔다 (아래 안내 문구가 대신 뜬다)
+    previews.value = { ...previews.value, [relationId]: EMPTY_PREVIEW }
+  }
+}
+
+const view = computed(() => previews.value[activeId.value] ?? EMPTY_PREVIEW)
+
+// 관계를 고르면 그 관계의 미리보기를 받아온다
+watch(activeId, (id) => loadPreview(id), { immediate: true })
 
 // 종합은 전부, 관계 보기는 그 관계로 공개한 대화만
-const visibleConvos = computed(() =>
-  activeView.value === 'all'
-    ? publicConvoStore.convos
-    : publicConvoStore.convos.filter((convo) => convo.view === activeView.value),
-)
+const visibleConvos = computed(() => {
+  const key = activeRelation.value?.relationKey
+  if (!key || key === 'all') return publicConvoStore.convos
+  return publicConvoStore.convos.filter((convo) => convo.view === key)
+})
 
 // 미리보기 안에서도 대화를 눌러 상세(8-4)를 볼 수 있다 — 상대가 보는 것과 같게
 const picked = ref(null)
-watch(activeView, () => {
+watch(activeId, () => {
   picked.value = null
 })
 
 // ── 공유 링크 ────────────────────────────────
+// 서버가 준 상대 경로(/u/123) 앞에 지금 접속한 주소를 붙인다
 const shareUrl = computed(() => {
   const base = typeof window !== 'undefined' ? window.location.origin : 'https://datame.app'
-  const suffix = activeView.value === 'all' ? '' : `?as=${activeView.value}`
-  // ⚠️ 더미 주소다 (실제 공개 프로필 주소는 백엔드가 발급한다)
-  return `${base}/u/honggildong${suffix}`
+  return sharePath.value ? `${base}${sharePath.value}` : ''
 })
-
-/*
-  공개 여부는 관계마다 따로 정한다.
-  ⚠️ 초기값은 더미다 — 연인·기타를 비공개로 둬서 관계마다 다르다는 게 보이게 했다.
-*/
-const publicByView = ref({
-  all: true,
-  friend: true,
-  lover: false,
-  family: true,
-  coworker: true,
-  etc: false,
-})
-
-const isPublic = computed(() => publicByView.value[activeView.value])
-function togglePublic() {
-  publicByView.value[activeView.value] = !publicByView.value[activeView.value]
-}
-
-// 공개 중인 관계 수 — 전체 토글 옆에 보여준다
-const publicCount = computed(() => views.filter((item) => publicByView.value[item.key]).length)
-// 하나라도 공개 중이면 "전체 공개"가 켜진 상태로 본다 (미리보기 스위치와 방향이 같다)
-const anyPublic = computed(() => publicCount.value > 0)
-
-/*
-  전체 토글을 끄면 모든 관계가 비공개가 된다.
-  다시 켤 때 무엇을 켜야 할지 알 수 없으므로, 끌 때의 상태를 기억해 두고 되돌린다.
-*/
-let savedStates = null
-function toggleAll() {
-  if (anyPublic.value) {
-    savedStates = { ...publicByView.value }
-    publicByView.value = Object.fromEntries(views.map((item) => [item.key, false]))
-  } else {
-    publicByView.value = savedStates
-      ? { ...savedStates }
-      : Object.fromEntries(views.map((item) => [item.key, true]))
-    savedStates = null
-  }
-}
 
 const linkRef = ref(null)
 // '' | 'copied' | 'selected'
@@ -266,8 +310,11 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
         </p>
       </header>
 
+      <p v-if="loading" class="notice">공유 설정을 불러오는 중이에요…</p>
+      <p v-else-if="loadError" class="notice error">{{ loadError }}</p>
+
       <!-- 여기서 고르는 건 관계뿐 (시안 Seg · SegTab 자리) -->
-      <div class="relations">
+      <div v-else class="relations">
         <div class="seg" role="tablist" aria-label="공유할 관계">
           <!-- 비공개인 관계는 미리보기처럼 색이 연해진다 -->
           <button
@@ -276,13 +323,17 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
             type="button"
             role="tab"
             class="seg-tab"
-            :class="{ active: activeView === item.key, off: !publicByView[item.key] }"
-            :aria-selected="activeView === item.key"
-            :title="publicByView[item.key] ? `${item.label} 공개 중` : `${item.label} 비공개`"
-            @click="activeView = item.key"
+            :class="{ active: activeId === item.relationId, off: !item.isPublic }"
+            :aria-selected="activeId === item.relationId"
+            :title="
+              item.hasProfile
+                ? `${item.label} ${item.isPublic ? '공개 중' : '비공개'}`
+                : `${item.label} 관계는 아직 분석 결과가 없어요`
+            "
+            @click="activeId = item.relationId"
           >
             {{ item.label }}
-            <span v-if="!publicByView[item.key]" class="sr-only">비공개</span>
+            <span v-if="!item.isPublic" class="sr-only">비공개</span>
           </button>
         </div>
 
@@ -312,15 +363,17 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
         미리보기 — 8-2 친구 공개 프로필과 같은 두 박스 구성.
         상대가 내 프로필을 열었을 때 보게 되는 화면 그대로다.
       -->
-      <section class="preview" :class="{ off: !isPublic }">
+      <section v-if="!loading && !loadError" class="preview" :class="{ off: !isPublic }">
         <header class="preview-head">
           <div class="preview-titles">
             <p class="preview-tag">미리보기</p>
             <p class="preview-note">
               {{
-                isPublic
-                  ? `상대가 ${activeView === 'all' ? '' : view.label + ' 관계로 '}내 프로필을 열면 이렇게 보여요.`
-                  : `${view.label} 관계는 비공개예요. 링크를 가진 사람도 볼 수 없어요.`
+                !hasProfile
+                  ? `${relationLabel} 관계는 아직 분석 결과가 없어 공개할 수 없어요.`
+                  : isPublic
+                    ? `상대가 ${isOverall ? '' : relationLabel + ' 관계로 '}내 프로필을 열면 이렇게 보여요.`
+                    : `${relationLabel} 관계는 비공개예요. 링크를 가진 사람도 볼 수 없어요.`
               }}
             </p>
           </div>
@@ -328,15 +381,17 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
           <!-- 공개 여부는 관계마다 따로 정한다 (시안 ToggleRow 자리) -->
           <div class="toggle">
             <span class="toggle-label" :class="{ on: isPublic }">
-              {{ view.label }} {{ isPublic ? '공개' : '비공개' }}
+              {{ relationLabel }} {{ isPublic ? '공개' : '비공개' }}
             </span>
+            <!-- 분석 결과가 없는 관계는 켤 수 없다 (서버도 거절한다) -->
             <button
               type="button"
               class="switch"
               :class="{ on: isPublic }"
               role="switch"
               :aria-checked="isPublic"
-              :aria-label="`${view.label} 관계 공개`"
+              :disabled="saving || (!isPublic && !hasProfile)"
+              :aria-label="`${relationLabel} 관계 공개`"
               @click="togglePublic"
             >
               <span class="knob" />
@@ -350,7 +405,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
             :name="me.name"
             :image-url="me.imageUrl"
             :nickname="me.nickname"
-            :badge="activeView === 'all' ? '' : view.label"
+            :badge="isOverall ? '' : relationLabel"
             :view="view"
           />
 
@@ -359,25 +414,29 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
             scope="me"
             :name="me.name"
             :convos="visibleConvos"
-            :view-label="activeView === 'all' ? '' : view.label"
+            :view-label="isOverall ? '' : relationLabel"
             @open="picked = $event"
           />
         </div>
       </section>
 
-      <!-- 시안 LinkBox (#f5f5f5) — 관계마다 주소가 다르다 -->
-      <section class="share">
-        <div class="link-box" :class="{ off: !isPublic }">
-          <span ref="linkRef" class="link">{{ shareUrl }}</span>
-          <button type="button" class="copy" :disabled="!isPublic" @click="copyLink">
+      <!--
+        시안 LinkBox (#f5f5f5)
+        주소는 하나다 (서버가 준 /u/{userId}). 관계마다 다른 게 아니라,
+        이 주소로 들어온 사람에게 "공개 중인 관계들"만 보인다.
+      -->
+      <section v-if="!loading && !loadError" class="share">
+        <div class="link-box" :class="{ off: !anyPublic }">
+          <span ref="linkRef" class="link">{{ shareUrl || '주소를 불러오지 못했어요' }}</span>
+          <button type="button" class="copy" :disabled="!anyPublic || !shareUrl" @click="copyLink">
             {{ copyLabel }}
           </button>
         </div>
         <p class="share-note">
           {{
-            isPublic
-              ? '이 주소로 들어오면 위 미리보기와 같은 화면을 봐요.'
-              : '비공개인 관계는 주소를 알아도 열리지 않아요.'
+            anyPublic
+              ? `이 주소로 들어오면 공개 중인 ${publicCount}개 관계를 볼 수 있어요.`
+              : '지금은 모두 비공개예요. 주소를 알아도 아무것도 보이지 않아요.'
           }}
         </p>
       </section>
@@ -388,7 +447,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
       :convo="picked"
       scope="me"
       :name="me.name"
-      :relation="activeView === 'all' ? '종합' : view.label"
+      :relation="isOverall ? '종합' : relationLabel"
       @close="picked = null"
     />
   </div>
@@ -438,6 +497,17 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
 }
 
 /* ── 관계 고르기 (시안 Seg #f2f2f2) ─────────── */
+/* 불러오는 중 · 실패 안내 */
+.notice {
+  padding: 24px 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--dm-text-muted);
+}
+.notice.error {
+  color: var(--dm-red-62);
+}
+
 .relations {
   display: flex;
   flex-direction: column;

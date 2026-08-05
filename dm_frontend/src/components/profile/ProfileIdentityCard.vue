@@ -28,6 +28,12 @@ defineProps({
   commentTitle: { type: String, required: true },
   // 설명 한 문장
   commentDescription: { type: String, required: true },
+  /*
+    과거 기록을 보고 있을 때 돌아갈 곳 (예: '/profile?relation=friend').
+    값이 있으면 오른쪽 버튼이 "지금 내 프로필 보기" 하나로 바뀐다.
+    (과거 기록에서 "이전 기록 비교하기 · 공유"는 할 일이 아니다)
+  */
+  backToNow: { type: String, default: '' },
 })
 </script>
 
@@ -45,7 +51,12 @@ defineProps({
         <p v-if="meta" class="meta">{{ meta }}</p>
       </div>
 
-      <div class="actions">
+      <!-- 과거 기록을 볼 때는 "지금으로 돌아가기" 하나만 둔다 -->
+      <div v-if="backToNow" class="actions">
+        <RouterLink :to="backToNow" class="chip">지금 내 프로필 보기</RouterLink>
+      </div>
+
+      <div v-else class="actions">
         <!-- 5-1-b. 이전 기록 비교 화면으로 -->
         <RouterLink to="/history" class="chip">
           <!--

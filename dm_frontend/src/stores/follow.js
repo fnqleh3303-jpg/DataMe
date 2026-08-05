@@ -24,6 +24,15 @@ export const useFollowStore = defineStore('follow', () => {
   const followingIds = ref(new Set())
   // 요청이 나가 있는 userId — 버튼을 잠가 연타를 막는다
   const pendingIds = ref(new Set())
+  /*
+    서버에 실제로 반영된 횟수. 팔로우/언팔로우가 성공할 때만 1 올라간다.
+    목록 화면(8-1)이 이 값을 보고 다시 받아 온다.
+
+    ⚠️ followingIds 를 보고 다시 받으면 안 된다. 그 값은 요청을 보내기 전에
+       미리 바꾸므로(낙관적 갱신), 목록 조회가 팔로우 요청을 앞질러 도착해
+       "예전 목록"을 받아 오고 화면이 그대로인 것처럼 보인다.
+  */
+  const revision = ref(0)
 
   let loaded = false
   let loading = null
@@ -86,6 +95,8 @@ export const useFollowStore = defineStore('follow', () => {
     try {
       if (next) await followUser(userId)
       else await unfollowUser(userId)
+      // 서버에 반영된 뒤에만 올린다 (목록 화면이 이때 다시 받아 온다)
+      revision.value += 1
       return { ok: true, following: next }
     } catch (error) {
       mark(userId, wasFollowing) // 되돌리기
@@ -104,6 +115,7 @@ export const useFollowStore = defineStore('follow', () => {
   return {
     followingIds,
     pendingIds,
+    revision,
     ensureLoaded,
     isFollowing,
     isPending,

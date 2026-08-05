@@ -11,45 +11,70 @@
   글자 굵기가 바뀌어도 줄이 밀리지 않도록 값 칸에 최소 폭을 잡아뒀다.
 -->
 <script setup>
-const summary = {
-  label: '친구들과 있을 때의 나',
-  lines: ['먼저 나서지는 않지만,', '약속은 끝까지 챙기는 친구'],
-}
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { RELATION_LABELS, fetchRelationComparison, resolveRelationId } from '@/api/profile'
+
+// 프로필에서 고른 관계 (?relation=friend) — 없거나 이상하면 친구
+const route = useRoute()
+const relation = RELATION_LABELS[route.query.relation] ? String(route.query.relation) : 'friend'
+const relationLabel = RELATION_LABELS[relation]
 
 /*
-  ⚠️ 값은 모두 더미다.
-  막대 길이는 시안의 px 대신 점수를 그대로 쓴다 — 시안의 '종합' 막대 길이가
-  자기 점수와 맞지 않아(35점인데 71%) 값 기준으로 통일했다.
+  종합 대비 이 관계의 차이는 GET /profiles/me/relations/{id}/comparison 이 준다.
+  응답에 종합 점수·관계 점수·차이·설명이 모두 들어 있어 화면에서 계산할 게 없다.
 */
-const diffs = [
-  {
-    key: 'participation',
-    label: '대화 참여도',
-    all: 35,
-    friend: 48,
-    note: '친구와 대화할 때 말이 더 많아지는 편이에요.',
-  },
-  {
-    key: 'expression',
-    label: '풍부한 표현',
-    all: 28,
-    friend: 62,
-    note: '이미지·영상·이모티콘 사용이 종합 프로필보다 훨씬 높아요.',
-  },
-  {
-    key: 'speed',
-    label: '답장 속도',
-    all: 43,
-    friend: 52,
-    note: '친구 대화에서는 평균보다 더 빠르게 답장해요.',
-  },
-]
+const comparison = ref(null)
+const loading = ref(true)
+const loadError = ref('')
+
+onMounted(async () => {
+  try {
+    const relationId = await resolveRelationId(relation)
+    if (relationId) comparison.value = await fetchRelationComparison(relationId)
+  } catch (error) {
+    loadError.value = error?.message ?? '비교 결과를 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+})
+
+const summary = computed(() => ({
+  label: `${relationLabel} 관계에서의 나`,
+  lines: [comparison.value?.conversationType, comparison.value?.conversationTypeIntro].filter(
+    Boolean,
+  ),
+}))
+
+/*
+  차이가 큰 축부터 보여준다 — 무엇이 달라졌는지가 먼저 눈에 들어오도록.
+  (서버는 6개 축을 모두 주지만 화면은 위에서부터 읽히면 된다)
+*/
+const diffs = computed(() =>
+  [...(comparison.value?.metrics ?? [])]
+    .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference))
+    .map((metric) => ({
+      key: metric.code,
+      label: metric.label,
+      all: metric.overallScore,
+      friend: metric.relationScore,
+      note: metric.insight ?? '',
+    })),
+)
+
+const hasProfile = computed(() => diffs.value.length > 0)
 </script>
 
 <template>
   <div class="page">
     <div class="column">
-      <h1 class="title">친구인 나</h1>
+      <h1 class="title">{{ relationLabel }}인 나</h1>
+
+      <p v-if="loadError" class="notice">{{ loadError }}</p>
+      <p v-else-if="loading" class="notice">불러오는 중이에요…</p>
+      <p v-else-if="!hasProfile" class="notice">
+        이 관계의 분석 결과가 아직 없어요. 메인 화면에서 대화를 업로드하면 분석이 시작돼요.
+      </p>
 
       <section class="summary">
         <p class="summary-label">{{ summary.label }}</p>
@@ -73,8 +98,8 @@ const diffs = [
                 투명도를 교차시켜 부드럽게 바꾼다. (폭은 굵은 쪽에 맞춰져 밀림이 없다)
               -->
               <span class="val friend">
-                <span class="plain">친구 {{ diff.friend }}</span>
-                <span class="strong" aria-hidden="true">친구 {{ diff.friend }}</span>
+                <span class="plain">{{ relationLabel }} {{ diff.friend }}</span>
+                <span class="strong" aria-hidden="true">{{ relationLabel }} {{ diff.friend }}</span>
               </span>
             </span>
           </div>
@@ -87,7 +112,7 @@ const diffs = [
               </div>
             </div>
             <div class="bar-group">
-              <span class="bar-label">친구</span>
+              <span class="bar-label">{{ relationLabel }}</span>
               <div class="track">
                 <div class="fill friend-fill" :style="{ width: `${diff.friend}%` }" />
               </div>
@@ -102,6 +127,18 @@ const diffs = [
 </template>
 
 <style scoped>
+/* 분석 전 · 로딩 · 오류 안내 */
+.notice {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+  text-align: center;
+}
+
 .page {
   flex: 1;
   display: flex;

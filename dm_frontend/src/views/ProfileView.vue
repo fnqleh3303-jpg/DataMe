@@ -19,8 +19,9 @@
 -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { fetchRelations } from '@/api/analysis'
-import { fetchProfileBundle } from '@/api/profile'
+import { fetchProfileBundleAt } from '@/api/profile'
 import { getMyInfo } from '@/api/user'
 import ProfileIdentityCard from '@/components/profile/ProfileIdentityCard.vue'
 import RelationTabs from '@/components/profile/RelationTabs.vue'
@@ -50,8 +51,39 @@ const RELATION_VIEW = {
 // 관계 목록을 받기 전에도 탭 자리가 비지 않도록 종합만 먼저 둔다
 const tabs = ref([{ key: 'all', label: '종합' }])
 
-// 기본값은 종합
-const activeTab = ref('all')
+/*
+  고른 관계를 주소에 남긴다 (/profile?relation=friend).
+  상세 화면에 들어갔다 뒤로 나와도 보던 관계가 그대로 유지되고,
+  주소를 그대로 열어도 같은 화면이 나온다.
+*/
+const VALID_KEYS = new Set(Object.values(RELATION_VIEW).map((item) => item.key))
+
+const route = useRoute()
+const router = useRouter()
+
+/*
+  ?snapshot=152 로 들어오면 그 시점의 기록을 보여준다 (이전 기록 화면에서 넘어온 경우).
+  없으면 지금 프로필이다. 화면 구성은 같고 어느 데이터를 받아오는지만 달라진다.
+*/
+const snapshotId = computed(() => Number(route.query.snapshot) || null)
+const snapshotAt = ref(null)
+
+const snapshotDate = computed(() => {
+  if (!snapshotAt.value) return ''
+  const at = new Date(snapshotAt.value)
+  if (Number.isNaN(at.getTime())) return ''
+  const month = String(at.getMonth() + 1).padStart(2, '0')
+  const day = String(at.getDate()).padStart(2, '0')
+  return `${at.getFullYear()}.${month}.${day}`
+})
+
+const activeTab = ref(VALID_KEYS.has(route.query.relation) ? String(route.query.relation) : 'all')
+
+// 탭을 누를 때마다 히스토리를 쌓지 않도록 replace 로 주소만 갈아끼운다
+watch(activeTab, (key) => {
+  if (route.query.relation === key) return
+  router.replace({ query: { ...route.query, relation: key } })
+})
 const isAll = computed(() => activeTab.value === 'all')
 
 // ── 종합 상태 데이터 ──────────────────────────────
@@ -146,6 +178,16 @@ function toViewModel(bundle, label) {
   }
 }
 
+/*
+  상세 화면 링크. 과거 기록을 보고 있으면 그 시점을 함께 넘겨,
+  상세도 같은 시점의 값을 보여주게 한다.
+*/
+function detailLink(path, relationKey) {
+  const query = new URLSearchParams({ relation: relationKey })
+  if (snapshotId.value) query.set('snapshot', String(snapshotId.value))
+  return `${path}?${query}`
+}
+
 function pickBiggestInsight(comparison) {
   const metrics = comparison?.metrics ?? []
   if (!metrics.length) return ''
@@ -165,7 +207,11 @@ async function loadTab(key) {
   loadError.value = ''
   try {
     // 종합 탭은 비교 대상이 자기 자신이라 comparison 을 부르지 않는다
-    const bundle = await fetchProfileBundle(tab.relationId, { withComparison: key !== 'all' })
+    const bundle = await fetchProfileBundleAt(tab.relationId, {
+      snapshotProfileId: snapshotId.value,
+      withComparison: key !== 'all',
+    })
+    if (bundle.snapshotAt) snapshotAt.value = bundle.snapshotAt
     profiles.value = { ...profiles.value, [key]: toViewModel(bundle, tab.label) }
   } catch (error) {
     loadError.value = error?.message ?? '프로필을 불러오지 못했어요.'
@@ -201,6 +247,19 @@ onMounted(async () => {
 
 watch(activeTab, (key) => loadTab(key))
 
+/*
+  ⚠️ 받아온 값은 관계 키로만 담아 둔다. 그래서 시점이 바뀌면 비워야 한다.
+     안 비우면 이런 일이 생긴다 (주소만 바뀌고 화면은 그대로라서)
+       · 지금 프로필 → 과거 기록 : "이전 기록" 안내만 붙고 숫자는 지금 것
+       · 과거 기록 → 지금 프로필 : 과거 숫자가 지금 것처럼 남는다
+       · 3개월 전 → 1년 전       : 먼저 본 기록이 그대로 보인다
+*/
+watch(snapshotId, () => {
+  profiles.value = {}
+  snapshotAt.value = null
+  loadTab(activeTab.value)
+})
+
 // 아직 못 받아왔을 때 쓰는 빈 값 (템플릿이 optional chaining 없이 읽을 수 있게)
 const EMPTY_VIEW = {
   name: '종합',
@@ -221,7 +280,8 @@ const current = computed(() => profiles.value[activeTab.value] ?? EMPTY_VIEW)
   종합으로 돌아갈 때 카드를 바로 지우면 "빈 상자"가 줄어드는 것처럼 보인다.
   마지막으로 봤던 관계를 기억해 두고, 줄어드는 동안에도 내용을 그대로 유지한다.
 */
-const lastRelation = ref('friend')
+// 주소로 바로 들어온 관계도 기억해 둔다 (?relation=lover 로 열었을 때)
+const lastRelation = ref(activeTab.value === 'all' ? 'friend' : activeTab.value)
 watch(activeTab, (key) => {
   if (key !== 'all') lastRelation.value = key
 })
@@ -229,6 +289,16 @@ const slotRelation = computed(() => profiles.value[lastRelation.value] ?? EMPTY_
 
 // 지금 보고 있는 관계의 값
 const shownData = computed(() => current.value)
+
+/*
+  프로필 카드 맨 위 작은 글씨.
+  과거 기록을 볼 때는 날짜를 앞에 붙여, 카드만 봐도 그때 것임을 알 수 있게 한다.
+*/
+const identityLabel = computed(() => {
+  const base = `${shownData.value.name} 관계 프로필`
+  if (!snapshotId.value) return base
+  return snapshotDate.value ? `${snapshotDate.value} 기록 · ${base}` : `이전 기록 · ${base}`
+})
 
 /*
   관계를 바꿀 때 육각형이 툭 바뀌지 않게 점수를 보간한다.
@@ -365,8 +435,14 @@ watch(activeTab, () => {
     <div class="container">
       <div class="body">
         <!-- 이름 + AI 한마디를 한 박스에 (스펙트럼 카드와 같은 모양, 그라데이션 없음) -->
+        <!--
+          과거 기록을 보고 있으면 카드 라벨에 날짜가 붙고(2026.04.20 기록 · …),
+          오른쪽 버튼이 "지금 내 프로필 보기" 하나로 바뀐다.
+          (예전에는 카드 위에 안내 줄을 따로 뒀는데 군더더기여서 없앴다)
+        -->
         <ProfileIdentityCard
-          :label="`${shownData.name} 관계 프로필`"
+          :label="identityLabel"
+          :back-to-now="snapshotId ? `/profile?relation=${activeTab}` : ''"
           :name="me.name"
           :nickname="me.nickname"
           :image-url="me.userImageUrl"
@@ -391,7 +467,7 @@ watch(activeTab, () => {
           :metrics="metrics"
           :types="types"
           :summary="spectrumSummary"
-          :to="`/spectrum?relation=${activeTab}`"
+          :to="detailLink('/spectrum', activeTab)"
         />
 
         <div class="two-col">
@@ -406,7 +482,7 @@ watch(activeTab, () => {
               :groups="compareGroups"
               :summary="slotRelation.summary"
               foot="종합 프로필과 차이 보기"
-              to="/friend-me"
+              :to="detailLink('/friend-me', lastRelation)"
             />
           </div>
 
@@ -415,15 +491,19 @@ watch(activeTab, () => {
             :cloud-width="null"
             :cloud-height="isAll ? 220 : 170"
             :summary="wordHabitSummary"
-            to="/word-habit"
+            :to="detailLink('/word-habit', activeTab)"
           />
         </div>
 
         <!--
           맨 아래: 내가 공개를 허락한 대화.
           9번 공유 설정 화면과 같은 부품·같은 데이터라 두 화면이 어긋나지 않는다.
+
+          ⚠️ 과거 기록을 볼 때는 감춘다. 공개 목록은 "지금" 공개 중인 대화라서
+             과거 프로필 아래에 두면 그때 공개했던 것처럼 보인다.
         -->
         <PublicConvoList
+          v-if="!snapshotId"
           scope="me"
           :name="me.name"
           :convos="visibleConvos"
