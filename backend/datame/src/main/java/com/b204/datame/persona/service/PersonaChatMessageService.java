@@ -97,8 +97,7 @@ public class PersonaChatMessageService {
             accessValidator.validateAndLoadOwner(ownerId, visitorId);
 
             // 공개 설정이 대화 도중 바뀔 수 있어 저장하지 않고 매번 다시 읽는다.
-            // AI 계약의 필드명이 단수 relationId 이므로 변수 이름도 그에 맞춘다. 값은 배열이다.
-            List<Long> relationId = publicRelationProvider.findPublicRelationIds(ownerId);
+            List<Long> relationIds = publicRelationProvider.findPublicRelationIds(ownerId);
             PersonaSnapshot persona = snapshotFactory.create(ownerId);
 
             // 반드시 현재 방문자 메시지를 저장하기 전에 조회해 AI 입력의 시간 순서를 보존한다.
@@ -131,7 +130,7 @@ public class PersonaChatMessageService {
                     userMessageId,
                     personaChatId,
                     ownerId,
-                    relationId,
+                    relationIds,
                     question,
                     new PersonaAiChatRequest.Relation(
                             personaChat.getRelationName(),

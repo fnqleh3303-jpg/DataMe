@@ -11,9 +11,9 @@ import java.util.Objects;
  * <p>AI 스키마가 {@code additionalProperties: false}이므로 정의되지 않은 필드가 하나라도 섞이면
  * 요청 전체가 거부된다. 필드를 추가하기 전에 계약 문서를 먼저 고쳐야 한다.</p>
  *
- * <p>{@code relationId}는 이름이 단수이지만 값은 배열이다. 주인이 공개한 관계 ID를 한 번에 모두
- * 보내고, FastAPI가 이 값으로 Qdrant의 지식·말투 청크를 필터링한다. 빈 배열은 보내지 않는다.
- * 공개한 관계가 없으면 대화 자체가 성립하지 않기 때문이다.</p>
+ * <p>{@code relationIds}에는 주인이 공개한 관계 ID를 한 번에 모두 보내고, FastAPI가 이 값으로
+ * Qdrant의 지식·말투 청크를 필터링한다. 빈 배열은 보내지 않는다. 공개한 관계가 없으면 대화
+ * 자체가 성립하지 않기 때문이다.</p>
  *
  * <p>{@code ownerId}는 페르소나 주인이며 방문자와 다르다. mirror의 {@code userId}와 같은 자리이지만
  * 가리키는 사람이 다르므로 조립할 때 방문자 ID를 넣지 않도록 주의해야 한다.</p>
@@ -22,7 +22,7 @@ public record PersonaAiChatRequest(
         long userMessageId,
         long chatId,
         long ownerId,
-        List<Long> relationId,
+        List<Long> relationIds,
         String question,
         Relation relation,
         Visitor visitor,
@@ -39,13 +39,13 @@ public record PersonaAiChatRequest(
         requirePositive(ownerId, "ownerId");
 
         // 계약의 minItems가 1이다. 공개 관계가 없는 상태는 여기까지 오기 전에 걸러야 한다.
-        if (relationId == null || relationId.isEmpty()) {
-            throw new IllegalArgumentException("relationId must contain at least one item.");
+        if (relationIds == null || relationIds.isEmpty()) {
+            throw new IllegalArgumentException("relationIds must contain at least one item.");
         }
-        relationId = List.copyOf(relationId);
-        for (Long id : relationId) {
+        relationIds = List.copyOf(relationIds);
+        for (Long id : relationIds) {
             if (id == null || id <= 0) {
-                throw new IllegalArgumentException("relationId items must be positive.");
+                throw new IllegalArgumentException("relationIds items must be positive.");
             }
         }
 

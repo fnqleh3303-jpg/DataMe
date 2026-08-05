@@ -22,7 +22,7 @@ import java.util.List;
  *
  * <p>말투와 지식 검색은 FastAPI가 Qdrant에서 직접 수행하므로 이 클래스가 조회하지 않는다.
  * 관계별 프로필도 읽지 않는다. AI 계약의 {@code persona.spectrum}이 하나뿐이고, 관계별 차이는
- * {@code relationId} 배열로 전달해 FastAPI가 검색 필터로 반영한다.</p>
+ * {@code relationIds} 배열로 전달해 FastAPI가 검색 필터로 반영한다.</p>
  */
 @Component
 @RequiredArgsConstructor
