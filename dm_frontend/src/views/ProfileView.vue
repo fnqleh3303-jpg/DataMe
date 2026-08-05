@@ -504,7 +504,6 @@ watch(activeTab, () => {
         -->
         <PublicConvoList
           v-if="!snapshotId"
-          scope="me"
           :name="me.name"
           :convos="visibleConvos"
           :view-label="isAll ? '' : current.name"
@@ -513,10 +512,9 @@ watch(activeTab, () => {
       </div>
     </div>
 
-    <!-- 대화를 누르면 페이지를 옮기지 않고 가운데 모달로 뜬다 (좋아요·싫어요도 여기서) -->
+    <!-- 대화를 누르면 페이지를 옮기지 않고 가운데 모달로 뜬다 -->
     <PublicConvoDetail
       :convo="pickedConvo"
-      scope="me"
       :name="me.name"
       :relation="isAll ? '종합' : current.name"
       @close="pickedConvo = null"

@@ -39,7 +39,7 @@
      API 가 생기면 friend 에 응답을 담기만 하면 아래 화면은 그대로 동작한다.
 -->
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
@@ -138,9 +138,6 @@ const visibleConvos = computed(() =>
 // 누른 대화 (null 이면 상세가 닫힌 상태)
 const pickedConvo = ref(null)
 
-// 좋아요·싫어요를 사람별로 나눈다 (대화 id 가 사람마다 겹친다)
-const reactionScope = computed(() => `friend-${route.params.id}`)
-
 // 지금 보고 있는 관계 이름 (관계 설정 상자에 넘긴다)
 const relationLabel = computed(
   () => views.value.find((item) => item.key === String(selectedId.value))?.label ?? '',
@@ -164,7 +161,34 @@ async function load(relationId = null) {
   }
 }
 
-onMounted(() => load())
+/*
+  홈의 "친구의 공유 대화"에서 특정 대화를 눌러 들어오면 (?convo=3)
+  그 대화를 바로 열어 준다.
+
+  ⚠️ 화면에 들어올 때 한 번만 한다. 관계 버튼을 누를 때 돌던 watcher 안에서
+     처리하면, 주소에 ?convo= 가 남아 있는 동안 관계를 바꿀 때마다 같은 대화가
+     다시 열린다. 그래서 처음 받아온 직후에만 연다.
+*/
+function openConvoFromQuery() {
+  const wanted = Number(route.query.convo)
+  if (!wanted) return
+  pickedConvo.value = visibleConvos.value.find((convo) => convo.id === wanted) ?? null
+}
+
+onMounted(async () => {
+  // 대화 목록은 관계 정보가 온 뒤에야 걸러지므로 받아온 다음에 연다
+  await load()
+  /*
+    ⚠️ nextTick 이 필요하다.
+       load() 안에서 selectedId 가 채워지면 아래 watcher(모달 닫기)가 예약된다.
+       watcher 는 이 함수가 끝난 뒤에 돌기 때문에, 여기서 바로 열면
+       곧이어 watcher 가 pickedConvo 를 null 로 덮어써 아무것도 열리지 않는다.
+       예약된 watcher 를 먼저 흘려보낸 다음에 연다.
+  */
+  await nextTick()
+  openConvoFromQuery()
+})
+
 // 주소의 id 가 바뀌면 (다른 사람으로 이동) 처음부터 다시 받는다
 watch(
   () => route.params.id,
@@ -187,18 +211,7 @@ const setupOpen = ref(false)
 watch([() => route.params.id, selectedId], () => {
   pickedConvo.value = null
   setupOpen.value = false
-/*
-  친구가 바뀌면(주소 이동) 보기와 열려 있던 모달을 되돌린다.
-  단, 홈의 "친구의 공유 대화"에서 특정 대화를 눌러 들어온 경우(?convo=3)는
-  그 대화를 바로 열어 준다.
-*/
-
-  const wanted = Number(route.query.convo)
-  picked.value = wanted
-    ? (friend.value?.convos ?? []).find((convo) => convo.id === wanted) ?? null
-    : null
 })
-
 
 /*
   ── 팔로우 ───────────────────────────────────
@@ -340,7 +353,6 @@ async function startChat({ relationName, isCustom, isAnonymous }) {
         <!-- ── 오른쪽: 공개한 대화 목록 (/share 미리보기와 같은 부품) ── -->
         <PublicConvoList
           class="convo-panel"
-          :scope="reactionScope"
           :name="owner.name"
           :convos="visibleConvos"
           :view-label="activeConvoKey === 'all' ? '' : relationLabel"
@@ -354,7 +366,6 @@ async function startChat({ relationName, isCustom, isAnonymous }) {
       <!-- 8-4. 공개 대화 상세 -->
       <PublicConvoDetail
         :convo="pickedConvo"
-        :scope="reactionScope"
         :name="owner.name"
         :relation="relationLabel || '종합'"
         @close="pickedConvo = null"

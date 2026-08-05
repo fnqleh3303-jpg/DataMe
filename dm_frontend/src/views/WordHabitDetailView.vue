@@ -92,9 +92,6 @@ const stats = computed(() => {
 // AI 가 붙인 관찰 문장 (없으면 비워둔다)
 const observation = computed(() => habits.value?.wordAnalysis?.observation ?? '')
 const aiAnalysis = computed(() => habits.value?.wordAnalysis?.aiAnalysis ?? '')
-
-const feedbacks = ['맞아요', '애매해요', '아니에요']
-const picked = ref(null)
 </script>
 
 <template>
@@ -160,22 +157,6 @@ const picked = ref(null)
           <p class="obs-tag">AI 해석</p>
           <p class="obs-body">{{ aiAnalysis }}</p>
           <p class="obs-note">이 해석은 데이터 기반 추정이에요. 상황에 따라 다를 수 있어요.</p>
-        </div>
-      </section>
-
-      <section class="feedback">
-        <p class="fb-title">이 분석이 나와 맞나요?</p>
-        <div class="fb-chips">
-          <button
-            v-for="label in feedbacks"
-            :key="label"
-            type="button"
-            class="fb-chip"
-            :class="{ picked: picked === label }"
-            @click="picked = picked === label ? null : label"
-          >
-            {{ label }}
-          </button>
         </div>
       </section>
     </div>
@@ -345,47 +326,5 @@ const picked = ref(null)
   font-size: 12px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
-}
-
-.feedback {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.fb-title {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-}
-.fb-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.fb-chip {
-  padding: 10px 16px;
-  border: none;
-  box-shadow: inset 0 0 0 1px var(--dm-border-violet-40);
-  border-radius: 999px;
-  background: var(--dm-surface-white-50);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-.fb-chip:hover:not(.picked) {
-  color: var(--dm-brand-purple);
-}
-/* 고른 답은 브랜드 그라데이션으로 (시안에 없는 상태 — 눌렀는지 보이게 추가) */
-.fb-chip.picked {
-  box-shadow: none;
-  background: var(--dm-gradient-brand);
-  color: #fff;
 }
 </style>

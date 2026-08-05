@@ -73,9 +73,7 @@ const to = computed(() => (picked.value ? `/spectrum?relation=${picked.value.rel
       </div>
     </div>
 
-    <p v-else class="empty">
-      대화를 올리고 분석이 끝나면 관계마다 달라지는 내 모습을 알려드려요.
-    </p>
+    <p v-else class="empty">대화를 올리고 분석이 끝나면 관계마다 달라지는 내 모습을 알려드려요.</p>
   </HomeCard>
 </template>
 

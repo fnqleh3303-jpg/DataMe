@@ -218,7 +218,6 @@ const sharedConvos = ref([
     title: 'MBTI 논쟁 풀버전',
     who: '민준 님의 AI와의 대화',
     time: '1시간 전',
-    likes: 47,
     recency: 2,
   },
   {
@@ -229,7 +228,6 @@ const sharedConvos = ref([
     title: '고민 상담 받아본 대화',
     who: '하늘 님 공개',
     time: '어제',
-    likes: 132,
     recency: 3,
   },
   {
@@ -240,17 +238,12 @@ const sharedConvos = ref([
     title: '팀장님 말투 분석해봄',
     who: '도윤 님의 AI와의 대화',
     time: '30분 전',
-    likes: 12,
     recency: 1,
   },
 ])
 
-const sharedSort = ref('popular') // 'popular' | 'recent'
-const shownConvos = computed(() =>
-  [...sharedConvos.value].sort((a, b) =>
-    sharedSort.value === 'popular' ? b.likes - a.likes : a.recency - b.recency,
-  ),
-)
+// 최신순 (recency 가 작을수록 최근이다)
+const shownConvos = computed(() => [...sharedConvos.value].sort((a, b) => a.recency - b.recency))
 
 const friendUpdates = ref([
   {
@@ -425,34 +418,13 @@ onMounted(async () => {
             </div>
           </HomeCard>
 
-          <!-- 4. 친구의 공유 대화 -->
+          <!--
+            4. 친구의 공유 대화
+            ⚠️ 예전에는 "인기 / 최신" 정렬 버튼이 있었는데 없앴다.
+               인기 기준이 좋아요 수였고, 공개 대화에서 좋아요·싫어요를 빼면서
+               기준이 사라졌다. 지금은 최신순으로만 보여준다.
+          -->
           <HomeCard title="친구의 공유 대화">
-            <!-- 인기 / 최신 — 제목 오른쪽 -->
-            <template #action>
-              <div class="seg" role="tablist" aria-label="정렬 기준">
-                <button
-                  type="button"
-                  role="tab"
-                  class="seg-tab"
-                  :class="{ on: sharedSort === 'popular' }"
-                  :aria-selected="sharedSort === 'popular'"
-                  @click="sharedSort = 'popular'"
-                >
-                  인기
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  class="seg-tab"
-                  :class="{ on: sharedSort === 'recent' }"
-                  :aria-selected="sharedSort === 'recent'"
-                  @click="sharedSort = 'recent'"
-                >
-                  최신
-                </button>
-              </div>
-            </template>
-
             <ul class="convo-list">
               <li v-for="item in shownConvos" :key="item.id">
                 <!-- 줄 전체가 그 공개 대화로 가는 링크다 -->
@@ -462,8 +434,6 @@ onMounted(async () => {
                     <span class="convo-title">{{ item.title }}</span>
                     <span class="convo-meta">{{ item.who }} · {{ item.time }}</span>
                   </span>
-                  <!-- 공개 대화 목록(PublicConvoList)과 같은 표기 -->
-                  <span class="convo-likes">👍 {{ item.likes }}</span>
                 </RouterLink>
               </li>
             </ul>
@@ -500,12 +470,7 @@ onMounted(async () => {
           />
 
           <!-- 3. 내 AI 에게 도착한 채팅 -->
-          <HomeCard
-            title="도착한 채팅"
-            action-label="전체 보기"
-            action-to="/messages"
-            rail
-          >
+          <HomeCard title="도착한 채팅" action-label="전체 보기" action-to="/messages" rail>
             <ul v-if="receivedChats.length" class="chat-list">
               <li v-for="chat in receivedChats" :key="chat.id">
                 <!-- 누르면 그 대화가 열린 메시지함으로 간다 -->
@@ -514,7 +479,11 @@ onMounted(async () => {
                   <span class="chat-body">
                     <span class="chat-name">{{ chat.name }} 님</span>
                     <span class="chat-desc">
-                      {{ chat.relationName ? `${chat.relationName} 관계로 대화했어요` : '내 AI와 대화했어요' }}
+                      {{
+                        chat.relationName
+                          ? `${chat.relationName} 관계로 대화했어요`
+                          : '내 AI와 대화했어요'
+                      }}
                     </span>
                   </span>
                   <span class="chat-time">{{ chat.time }}</span>
@@ -924,34 +893,6 @@ onMounted(async () => {
 }
 
 /* ── 친구의 공유 대화 ─────────────────────── */
-.seg {
-  display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--dm-radius-pill);
-  background: var(--dm-surface-violet-12);
-  align-self: flex-start;
-}
-.seg-tab {
-  padding: 6px 16px;
-  border: none;
-  border-radius: var(--dm-radius-pill);
-  background: transparent;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-.seg-tab.on {
-  background: #fff;
-  color: var(--dm-brand-purple);
-  box-shadow: 0 2px 8px rgba(107, 77, 166, 0.15);
-}
 
 /*
   목록이 길어져도 카드가 끝없이 늘어나지 않게 상한을 둔다.
@@ -1024,12 +965,6 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .convo-meta {
-  font-size: 11.5px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-muted);
-}
-.convo-likes {
-  flex-shrink: 0;
   font-size: 11.5px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);

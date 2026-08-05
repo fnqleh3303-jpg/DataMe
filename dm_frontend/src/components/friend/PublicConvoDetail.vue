@@ -13,34 +13,18 @@
      말풍선 배치·간격은 내 구성이다.
 -->
 <script setup>
-import { computed } from 'vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import RelationBadge from '@/components/friend/RelationBadge.vue'
-import { useReactionStore } from '@/stores/reactions'
 import { subjectParticle } from '@/utils/korean'
 
-const props = defineProps({
+defineProps({
   // null 이면 닫힌 상태
   convo: { type: Object, default: null },
   name: { type: String, required: true },
   relation: { type: String, required: true },
-  // 누구의 프로필에서 본 대화인지 (대화 id 가 사람마다 겹쳐서 구분이 필요하다)
-  scope: { type: String, required: true },
 })
 
 defineEmits(['close'])
-
-/*
-  좋아요 · 싫어요 — 여기서 누른다.
-  스토어에 담기므로 모달을 닫으면 뒤 목록의 개수에도 바로 반영된다.
-  둘 중 하나만 켜지고, 같은 것을 다시 누르면 취소된다.
-*/
-const reactions = useReactionStore()
-const reaction = computed(() =>
-  props.convo
-    ? reactions.reactionOf(props.scope, props.convo)
-    : { picked: null, likes: 0, dislikes: 0 },
-)
 </script>
 
 <template>
@@ -74,33 +58,6 @@ const reaction = computed(() =>
           <span class="bubble">{{ msg.text }}</span>
           <span class="at">{{ msg.at }}</span>
         </div>
-      </div>
-
-      <!-- 좋아요 · 싫어요 (하나만 켜지고, 다시 누르면 취소) -->
-      <div class="reactions">
-        <button
-          type="button"
-          class="react like"
-          :class="{ on: reaction.picked === 'like' }"
-          :aria-pressed="reaction.picked === 'like'"
-          @click="reactions.toggle(scope, convo, 'like')"
-        >
-          <span class="react-icon" aria-hidden="true">👍</span>
-          좋아요
-          <span class="react-count">{{ reaction.likes }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="react dislike"
-          :class="{ on: reaction.picked === 'dislike' }"
-          :aria-pressed="reaction.picked === 'dislike'"
-          @click="reactions.toggle(scope, convo, 'dislike')"
-        >
-          <span class="react-icon" aria-hidden="true">👎</span>
-          싫어요
-          <span class="react-count">{{ reaction.dislikes }}</span>
-        </button>
       </div>
 
       <footer class="foot">
@@ -226,74 +183,6 @@ const reaction = computed(() =>
   font-size: 10px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-placeholder);
-}
-
-/* ── 좋아요 · 싫어요 ───────────────────────── */
-.reactions {
-  display: flex;
-  gap: 8px;
-}
-.react {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 14px;
-  border: none;
-  box-shadow: inset 0 0 0 1px var(--dm-border-violet-40);
-  border-radius: 999px;
-  background: var(--dm-surface-white-60);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-heading);
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    box-shadow 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.react:hover {
-  background: var(--dm-white-90);
-  color: var(--dm-brand-purple);
-}
-.react:active {
-  transform: scale(0.97);
-}
-
-/* 누른 쪽만 채워진다 — 좋아요는 보라, 싫어요는 코랄 */
-.react.like.on {
-  box-shadow: inset 0 0 0 1px var(--dm-brand-purple);
-  background: var(--dm-surface-violet-18);
-  color: var(--dm-brand-purple);
-}
-.react.dislike.on {
-  box-shadow: inset 0 0 0 1px var(--dm-brand-coral);
-  background: var(--dm-red-82-25);
-  color: var(--dm-red-62);
-}
-
-.react-icon {
-  font-size: 14px;
-  line-height: 1;
-}
-/* 개수는 살짝 진하게 */
-.react-count {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .react {
-    transition:
-      background 0.2s ease,
-      box-shadow 0.2s ease,
-      color 0.2s ease;
-  }
-  .react:active {
-    transform: none;
-  }
 }
 
 /* ── 발 ───────────────────────────────────── */
