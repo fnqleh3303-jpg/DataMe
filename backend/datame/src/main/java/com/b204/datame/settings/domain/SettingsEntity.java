@@ -11,12 +11,20 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SettingsEntity {
     @Builder
-    public SettingsEntity(UserEntity user, boolean allAlertPermission, boolean analysisAlert, boolean chatAlert, boolean followAlert) {
+    public SettingsEntity(
+            UserEntity user,
+            boolean allAlertPermission,
+            boolean analysisAlert,
+            boolean chatAlert,
+            boolean followAlert,
+            boolean publicRequestAlert
+    ) {
         this.user = user;
         this.allAlertPermission = allAlertPermission;
         this.analysisAlert = analysisAlert;
         this.chatAlert = chatAlert;
         this.followAlert = followAlert;
+        this.publicRequestAlert = publicRequestAlert;
     }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,6 +51,9 @@ public class SettingsEntity {
     @Column(name = "follow_alert")
     private boolean followAlert;
 
+    @Column(name = "public_request_alert", nullable = false)
+    private boolean publicRequestAlert;
+
     public void setBySettingRequestDto(SettingsRequestDto settingsRequestDto) {
         if(settingsRequestDto.getAllAlertPermission() != null)
             this.allAlertPermission = settingsRequestDto.getAllAlertPermission();
@@ -52,5 +63,7 @@ public class SettingsEntity {
             this.chatAlert = settingsRequestDto.getChatAlert();
         if(settingsRequestDto.getFollowAlert() != null)
             this.followAlert = settingsRequestDto.getFollowAlert();
+        if(settingsRequestDto.getPublicRequestAlert() != null)
+            this.publicRequestAlert = settingsRequestDto.getPublicRequestAlert();
     }
 }

@@ -25,6 +25,9 @@ public class NotificationPreferenceService {
             case NotificationType.ANALYSIS_COMPLETED, NotificationType.ANALYSIS_FAILED -> settings.isAnalysisAlert();
             case NotificationType.PERSONA_CHAT_STARTED -> settings.isChatAlert();
             case NotificationType.NEW_FOLLOW -> settings.isFollowAlert();
+            case NotificationType.PUBLIC_REQUEST_PENDING,
+                 NotificationType.PUBLIC_REQUEST_APPROVE,
+                 NotificationType.PUBLIC_REQUEST_REJECT -> settings.isPublicRequestAlert();
             default ->
                     throw new NotificationException(NotificationErrorCode.NOT_EXISTS_TYPE);
         };

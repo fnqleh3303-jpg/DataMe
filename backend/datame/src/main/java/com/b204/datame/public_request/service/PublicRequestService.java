@@ -1,7 +1,5 @@
 package com.b204.datame.public_request.service;
 
-import com.b204.datame.notification.domain.NotificationType;
-import com.b204.datame.notification.service.NotificationCommandService;
 import com.b204.datame.persona.domain.PersonaChat;
 import com.b204.datame.persona.repository.PersonaChatRedisRepository;
 import com.b204.datame.persona.repository.PersonaChatRepository;
@@ -11,9 +9,11 @@ import com.b204.datame.public_request.domain.PublicRequestEntity;
 import com.b204.datame.public_request.domain.PublicRequestStatus;
 import com.b204.datame.public_request.dto.req.PublicRequestCreateRequestDto;
 import com.b204.datame.public_request.dto.res.PublicRequestInfoResponseDto;
+import com.b204.datame.public_request.event.PublicRequestNotificationEvent;
 import com.b204.datame.public_request.repository.PublicRequestRepository;
 import com.b204.datame.user.domain.UserEntity;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +26,7 @@ public class PublicRequestService {
     private final PublicRequestRepository publicRequestRepository;
     private final PersonaChatRepository personaChatRepository;
     private final PersonaChatRedisRepository personaChatRedisRepository;
-    private final NotificationCommandService notificationCommandService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public PublicRequestInfoResponseDto createPublicRequest(
@@ -54,14 +54,9 @@ public class PublicRequestService {
                 request.startMessageId(),
                 request.endMessageId()
         );
-        notificationCommandService.createIfEnabled(
-                approver.getUserId(),
-                NotificationType.PUBLIC_REQUEST_PENDING,
-                createNotificationTitle(publicRequest, requester, "요청"),
-                "공개 대화를 요청했습니다.",
-                "/share-requests"
-        );
-        return PublicRequestInfoResponseDto.from(publicRequestRepository.save(publicRequest));
+        PublicRequestEntity savedPublicRequest = publicRequestRepository.save(publicRequest);
+        publishNotificationEvent(savedPublicRequest, requester, approver);
+        return PublicRequestInfoResponseDto.from(savedPublicRequest);
     }
 
     @Transactional(readOnly = true)
@@ -82,13 +77,7 @@ public class PublicRequestService {
     public PublicRequestInfoResponseDto approvePublicRequest(Long approverId, long requestId) {
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
         publicRequest.approve();
-        notificationCommandService.createIfEnabled(
-                publicRequest.getRequester().getUserId(),
-                NotificationType.PUBLIC_REQUEST_APPROVE,
-                createNotificationTitle(publicRequest, publicRequest.getApprover(), "승인"),
-                "공개 대화를 승인했습니다.",
-                "/profile"
-        );
+        publishNotificationEvent(publicRequest, publicRequest.getApprover(), publicRequest.getRequester());
         return PublicRequestInfoResponseDto.from(publicRequest);
     }
 
@@ -96,13 +85,7 @@ public class PublicRequestService {
     public PublicRequestInfoResponseDto rejectPublicRequest(Long approverId, long requestId) {
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
         publicRequest.reject();
-        notificationCommandService.createIfEnabled(
-                publicRequest.getRequester().getUserId(),
-                NotificationType.PUBLIC_REQUEST_REJECT,
-                createNotificationTitle(publicRequest, publicRequest.getApprover(), "거절"),
-                "공개 대화를 거절했습니다.",
-                "/profile"
-        );
+        publishNotificationEvent(publicRequest, publicRequest.getApprover(), publicRequest.getRequester());
         return PublicRequestInfoResponseDto.from(publicRequest);
     }
 
@@ -135,17 +118,23 @@ public class PublicRequestService {
                 .orElseThrow(() -> new PublicRequestException(PublicRequestErrorCode.REQUEST_NOT_FOUND));
     }
 
-    private String createNotificationTitle(
+    private void publishNotificationEvent(
             PublicRequestEntity publicRequest,
             UserEntity actor,
-            String action
+            UserEntity recipient
     ) {
         boolean isAnonymousVisitor = publicRequest.isAnonymous()
                 && publicRequest.getPersonaChat().getVisitorId().equals(actor.getUserId());
-        String actorName = isAnonymousVisitor
-                ? "누군가(@익명)"
-                : String.format("%s(@%s)", actor.getName(), actor.getNickname());
-        return String.format("%s님이 공개 대화를 %s했습니다.", actorName, action);
+
+        eventPublisher.publishEvent(new PublicRequestNotificationEvent(
+                publicRequest.getPublicRequestId(),
+                publicRequest.getPersonaChat().getPersonaChatId(),
+                actor.getUserId(),
+                recipient.getUserId(),
+                actor.getName(),
+                isAnonymousVisitor,
+                publicRequest.getStatus()
+        ));
     }
 
     private UserEntity resolveRequester(PersonaChat personaChat, Long requesterId) {
@@ -179,5 +168,4 @@ public class PublicRequestService {
         }
         return expectedApprover;
     }
-
 }

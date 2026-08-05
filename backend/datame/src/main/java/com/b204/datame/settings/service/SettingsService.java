@@ -26,6 +26,7 @@ public class SettingsService {
                 .analysisAlert(settingsEntity.isAnalysisAlert())
                 .chatAlert(settingsEntity.isChatAlert())
                 .followAlert(settingsEntity.isFollowAlert())
+                .publicRequestAlert(settingsEntity.isPublicRequestAlert())
                 .build();
     }
     @Transactional
@@ -41,6 +42,7 @@ public class SettingsService {
                 .analysisAlert(settingsEntity.isAnalysisAlert())
                 .chatAlert(settingsEntity.isChatAlert())
                 .followAlert(settingsEntity.isFollowAlert())
+                .publicRequestAlert(settingsEntity.isPublicRequestAlert())
                 .build();
     }
 }

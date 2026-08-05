@@ -12,4 +12,5 @@ public class SettingsResponseDto {
     private boolean analysisAlert;
     private boolean chatAlert;
     private boolean followAlert;
+    private boolean publicRequestAlert;
 }
