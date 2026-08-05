@@ -1,6 +1,8 @@
 package com.b204.datame.notification.service;
 
 import com.b204.datame.notification.domain.NotificationType;
+import com.b204.datame.notification.exception.NotificationErrorCode;
+import com.b204.datame.notification.exception.NotificationException;
 import com.b204.datame.settings.domain.SettingsEntity;
 import com.b204.datame.settings.respository.SettingsRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,9 +22,11 @@ public class NotificationPreferenceService {
         }
 
         return switch (type) {
-            case ANALYSIS_COMPLETED, ANALYSIS_FAILED -> settings.isAnalysisAlert();
-            case PERSONA_CHAT_STARTED -> settings.isChatAlert();
-            case NEW_FOLLOW -> settings.isFollowAlert();
+            case NotificationType.ANALYSIS_COMPLETED, NotificationType.ANALYSIS_FAILED -> settings.isAnalysisAlert();
+            case NotificationType.PERSONA_CHAT_STARTED -> settings.isChatAlert();
+            case NotificationType.NEW_FOLLOW -> settings.isFollowAlert();
+            default ->
+                    throw new NotificationException(NotificationErrorCode.NOT_EXISTS_TYPE);
         };
     }
 }

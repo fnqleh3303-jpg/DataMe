@@ -19,7 +19,7 @@ public enum NotificationType {
     // 공개 대화 승인
     PUBLIC_REQUEST_APPROVE,
     // 공개 대화 거절
-    PUBLIC_REQUEST_REJECT
+    PUBLIC_REQUEST_REJECT,
 
     // 다른 사용자가 나를 새로 팔로우했다.
     NEW_FOLLOW,

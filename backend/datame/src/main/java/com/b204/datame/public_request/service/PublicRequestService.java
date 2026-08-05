@@ -54,7 +54,7 @@ public class PublicRequestService {
                 request.startMessageId(),
                 request.endMessageId()
         );
-        notificationCommandService.create(
+        notificationCommandService.createIfEnabled(
                 approver.getUserId(),
                 NotificationType.PUBLIC_REQUEST_PENDING,
                 createNotificationTitle(publicRequest, requester, "요청"),
@@ -82,7 +82,7 @@ public class PublicRequestService {
     public PublicRequestInfoResponseDto approvePublicRequest(Long approverId, long requestId) {
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
         publicRequest.approve();
-        notificationCommandService.create(
+        notificationCommandService.createIfEnabled(
                 publicRequest.getRequester().getUserId(),
                 NotificationType.PUBLIC_REQUEST_APPROVE,
                 createNotificationTitle(publicRequest, publicRequest.getApprover(), "승인"),
@@ -96,7 +96,7 @@ public class PublicRequestService {
     public PublicRequestInfoResponseDto rejectPublicRequest(Long approverId, long requestId) {
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
         publicRequest.reject();
-        notificationCommandService.create(
+        notificationCommandService.createIfEnabled(
                 publicRequest.getRequester().getUserId(),
                 NotificationType.PUBLIC_REQUEST_REJECT,
                 createNotificationTitle(publicRequest, publicRequest.getApprover(), "거절"),
