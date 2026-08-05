@@ -15,7 +15,8 @@ from typing import Final
 from pydantic import ValidationError
 from redis.exceptions import RedisError
 
-from app.analysis.parser import ChatParser, FakeChatParser
+from app.analysis.kakao_parser import KakaoChatParser
+from app.analysis.parser import ChatParser
 from app.core.exceptions import AIServiceError
 from app.infra.callback_client import send_status
 from app.infra.redis_client import QUEUE_PENDING, QUEUE_PROCESSING, get_redis
@@ -137,8 +138,13 @@ async def _remove_from_processing(raw: str) -> None:
 
 
 async def run_forever(*, parser: ChatParser | None = None) -> None:
-    """큐를 계속 소비한다. 취소될 때까지 종료하지 않는다."""
-    active_parser = parser or FakeChatParser()
+    """큐를 계속 소비한다. 취소될 때까지 종료하지 않는다.
+
+    parser 는 테스트에서 교체하기 위한 것이므로 기본값은 실제 파서여야 한다.
+    fake 를 기본값으로 두면 배선을 잊어도 아무것도 깨지지 않는다. 타입 체크와
+    테스트를 모두 통과한 채, 워커를 켜는 순간부터 전건이 파싱 실패로 끝난다.
+    """
+    active_parser = parser or KakaoChatParser()
 
     await recover_orphans()
     logger.info("분석 워커를 시작했습니다")
