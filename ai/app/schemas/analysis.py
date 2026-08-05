@@ -31,6 +31,7 @@ class AnalysisErrorCode(str, Enum):
     VECTOR_STORE_FAILED = "VECTOR_STORE_FAILED"
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
+
 class EncryptedSourceType(str, Enum):
     KNOWLEDGE = "knowledge"
     TALK = "talk"
@@ -67,6 +68,7 @@ class AnalysisStatusCallback(StrictModel):
                 "status 가 FAILED 가 아니면 errorCode 와 errorMessage 를 포함할 수 없습니다"
             )
         return self
+
 
 class AnalysisProfile(StrictModel):
     """성향 5축은 중립값 50을 허용하지 않는다."""

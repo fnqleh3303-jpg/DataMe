@@ -6,6 +6,7 @@ BE 가 조립한 컨텍스트를 받아 LLM 응답을 SSE 로 스트리밍한다
 - 스트림 개시 전 실패: 아직 아무것도 보내지 않았으므로 HTTP 오류 상태코드
 - 스트림 개시 후 실패: 이미 200 헤더가 나갔으므로 error 이벤트로 종료
 """
+
 import logging
 from dataclasses import dataclass
 from typing import Annotated, Final
@@ -45,8 +46,6 @@ _STYLE_SEARCH_LIMIT: Final = 3
 _REPRESENTATIVE_LIMIT: Final = 3
 # 지식 검색 개수. BE 가 지정하지 않으므로 AI 가 정한다
 _KNOWLEDGE_SEARCH_LIMIT: Final = 5
-
-
 
 
 _INSTRUCTIONS: Final = """\
@@ -150,6 +149,7 @@ async def _retrieve(
         representative=tuple(representative),
     )
 
+
 def _build_user_content(
     request: MirrorChatMessageRequest, context: RetrievedContext
 ) -> str:
@@ -201,14 +201,12 @@ def _build_user_content(
     return "\n\n".join(lines)
 
 
-
-
 def _as_dated_data(label: str, items: tuple[tuple[str, str], ...]) -> str:
     """시점을 붙인 데이터 블록. 언제 언급된 사실인지 알 수 있게 한다."""
-    body = "\n".join(f"- {period[:7]}: {text}" if period else f"- {text}" for text, period in items)
+    body = "\n".join(
+        f"- {period[:7]}: {text}" if period else f"- {text}" for text, period in items
+    )
     return f"[{label}]\n<<<\n{body}\n>>>"
-
-
 
 
 @router.post("/mirror-chats/messages")
@@ -216,7 +214,7 @@ async def create_mirror_chat_message(
     request: MirrorChatMessageRequest,
     provider: Annotated[LLMProvider, Depends(get_provider)],
     embedder: Annotated[Embedder, Depends(get_embedder)],
-) -> StreamingResponse: 
+) -> StreamingResponse:
     """거울자아 응답을 SSE 로 스트리밍한다."""
     context = await _retrieve(request, embedder or OpenAIEmbedder())
 

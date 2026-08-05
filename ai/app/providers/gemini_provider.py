@@ -97,7 +97,7 @@ class GeminiProvider(LLMProvider):
         Gemini API 가 이를 거부하기 때문이다. OpenAI provider 와 동일하게
         JSON 모드로 받아 Pydantic 으로 검증한다.
         """
-        
+
         config = types.GenerateContentConfig(
             system_instruction=instructions,
             response_mime_type="application/json",
@@ -125,7 +125,6 @@ class GeminiProvider(LLMProvider):
             return output_model.model_validate_json(content)
         except ValidationError as e:
             raise OutputContractError() from e
-
 
     async def stream_text(
         self,

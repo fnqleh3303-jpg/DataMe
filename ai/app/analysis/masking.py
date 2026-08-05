@@ -34,7 +34,6 @@ _RULES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
         re.compile(r"(?<!\d)0(?:2|[3-6][1-5])[-.\s]?\d{3,4}[-.\s]?\d{4}(?!\d)"),
         "[전화번호]",
     ),
-    
 )
 
 # 계좌번호는 문맥이 있을 때만 판정한다
@@ -58,6 +57,7 @@ def _mask_accounts(text: str) -> str:
         return "[계좌번호]"
 
     return _ACCOUNT_PATTERN.sub(_replace, text)
+
 
 def mask(text: str) -> str:
     """텍스트에서 개인정보를 라벨로 치환한다.

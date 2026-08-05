@@ -35,6 +35,7 @@ def get_provider() -> LLMProvider:
     """라우터에 주입할 provider 를 반환한다."""
     return _provider()
 
+
 # Swagger UI 에 인증 입력란을 노출한다. auto_error 를 끄고 직접 검증해
 # 헤더 누락과 값 불일치를 같은 응답으로 처리한다
 _api_key_header = APIKeyHeader(
@@ -68,6 +69,7 @@ def verify_internal_api_key(
     ):
         logger.warning("내부 인증 실패")
         raise UnauthorizedError()
+
 
 @lru_cache
 def _embedder() -> Embedder:

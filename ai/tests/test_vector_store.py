@@ -124,7 +124,10 @@ def test_본인_발화만_저장한다() -> None:
 def test_짧은_발화는_대표로_분류된다() -> None:
     conversation = _conversation([(OWNER, "오늘 날씨가 좋네요"), (OWNER, "ㅇㅇ")])
 
-    chunks = {chunk.text: chunk.is_representative for chunk in build_style_chunks(conversation)}
+    chunks = {
+        chunk.text: chunk.is_representative
+        for chunk in build_style_chunks(conversation)
+    }
 
     assert chunks["오늘 날씨가 좋네요"] is False
     assert chunks["ㅇㅇ"] is True
@@ -222,9 +225,7 @@ async def test_배치로_나눠_저장한다(qdrant: _StubQdrant) -> None:
 
 @pytest.mark.anyio
 async def test_빈_청크는_저장하지_않는다(qdrant: _StubQdrant) -> None:
-    count = await replace_chunks(
-        [], user_id=77, relation_id=3, embedder=FakeEmbedder()
-    )
+    count = await replace_chunks([], user_id=77, relation_id=3, embedder=FakeEmbedder())
 
     assert count == 0
     assert qdrant.upserted == []
@@ -274,7 +275,9 @@ async def test_검색은_user_id_로_격리된다(qdrant: _StubQdrant) -> None:
 async def test_대표_샘플은_검색에서_제외된다(qdrant: _StubQdrant) -> None:
     await search_chunks("질문", user_id=77, embedder=FakeEmbedder())
 
-    assert _condition_values(qdrant.query_filters[0], FIELD_IS_REPRESENTATIVE) == [False]
+    assert _condition_values(qdrant.query_filters[0], FIELD_IS_REPRESENTATIVE) == [
+        False
+    ]
 
 
 @pytest.mark.anyio
@@ -290,7 +293,9 @@ async def test_타입_필터(qdrant: _StubQdrant) -> None:
 async def test_대표_샘플_조회는_representative만(qdrant: _StubQdrant) -> None:
     await fetch_representative_samples(user_id=77)
 
-    assert _condition_values(qdrant.scroll_filters[0], FIELD_IS_REPRESENTATIVE) == [True]
+    assert _condition_values(qdrant.scroll_filters[0], FIELD_IS_REPRESENTATIVE) == [
+        True
+    ]
     assert _condition_values(qdrant.scroll_filters[0], FIELD_USER_ID) == [77]
 
 

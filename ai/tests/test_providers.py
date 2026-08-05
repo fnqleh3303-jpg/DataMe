@@ -37,9 +37,7 @@ def fast_retry(monkeypatch: pytest.MonkeyPatch) -> None:
         provider_max_retries=2,
         provider_retry_base_delay=0.01,
     )
-    monkeypatch.setattr(
-        "app.providers.openai_provider.get_settings", lambda: settings
-    )
+    monkeypatch.setattr("app.providers.openai_provider.get_settings", lambda: settings)
 
 
 # --- 테스트 대역 ---
@@ -111,9 +109,7 @@ def test_두_구현체가_동일_인터페이스를_따른다() -> None:
 
 def test_api_key_없으면_생성_실패(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(_env_file=None, openai_api_key=None)
-    monkeypatch.setattr(
-        "app.providers.openai_provider.get_settings", lambda: settings
-    )
+    monkeypatch.setattr("app.providers.openai_provider.get_settings", lambda: settings)
 
     with pytest.raises(AIServiceError):
         OpenAIProvider()
@@ -227,9 +223,7 @@ async def test_예외에_prompt_와_원문이_남지_않는다(fast_retry: None)
 
 @pytest.mark.anyio
 async def test_스트리밍_조각과_종료(fast_retry: None) -> None:
-    stream = _StubStream(
-        [_delta_chunk("나"), _delta_chunk("는"), _usage_chunk(10, 5)]
-    )
+    stream = _StubStream([_delta_chunk("나"), _delta_chunk("는"), _usage_chunk(10, 5)])
     provider, _ = _provider([stream])
 
     chunks = [
@@ -251,9 +245,7 @@ async def test_스트림_개시_실패는_도메인_예외(fast_retry: None) -> 
     provider, _ = _provider([openai.APITimeoutError(request=None) for _ in range(3)])
 
     with pytest.raises(ProviderTimeoutError):
-        async for _ in provider.stream_text(
-            instructions="답하라", user_content="질문"
-        ):
+        async for _ in provider.stream_text(instructions="답하라", user_content="질문"):
             pass
 
 
@@ -286,7 +278,9 @@ async def test_fake_호출_인자_기록() -> None:
 
     chunks = [
         chunk
-        async for chunk in provider.stream_text(instructions="지시", user_content="입력")
+        async for chunk in provider.stream_text(
+            instructions="지시", user_content="입력"
+        )
     ]
 
     assert provider.calls[0].instructions == "지시"

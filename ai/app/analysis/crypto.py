@@ -43,9 +43,7 @@ def unwrap_aes_key(wrapped_key: bytes) -> bytes:
         raise DecryptionError() from e
 
 
-def decrypt_chat(
-    ciphertext: bytes, *, aes_key: bytes, iv: bytes, job_id: int
-) -> str:
+def decrypt_chat(ciphertext: bytes, *, aes_key: bytes, iv: bytes, job_id: int) -> str:
     """AES-GCM 으로 본문을 복호화한다.
 
     ciphertext 는 암호문 뒤에 16 바이트 인증 태그가 붙은 형태다. 태그 검증에
@@ -75,9 +73,7 @@ def encrypt_for_test(
     클라이언트 구현 전까지 복호화를 검증할 데이터를 만들 수단이 없으므로
     둔다. 이 함수의 파라미터 조합이 곧 클라이언트가 따라야 할 규격이다.
     """
-    return AESGCM(aes_key).encrypt(
-        iv, plain_text.encode("utf-8"), build_aad(job_id)
-    )
+    return AESGCM(aes_key).encrypt(iv, plain_text.encode("utf-8"), build_aad(job_id))
 
 
 def wrap_aes_key_for_test(aes_key: bytes) -> bytes:

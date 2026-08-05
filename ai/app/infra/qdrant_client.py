@@ -85,9 +85,7 @@ def owner_filter(
     목록으로 접근 범위를 제한할 때 쓴다.
     """
     conditions: list[models.Condition] = [
-        models.FieldCondition(
-            key=FIELD_USER_ID, match=models.MatchValue(value=user_id)
-        )
+        models.FieldCondition(key=FIELD_USER_ID, match=models.MatchValue(value=user_id))
     ]
 
     if relation_id is not None:

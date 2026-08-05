@@ -36,6 +36,7 @@ _FACT_TOTAL_MAX: Final = 30
 # "언제쯤" 이상의 정밀도가 필요하지 않다
 _FACT_PERIOD_FORMAT: Final = "%Y-%m"
 
+
 class SegmentObservation(StrictModel):
     """구간 하나에서 관찰한 내용.
 
@@ -48,7 +49,8 @@ class SegmentObservation(StrictModel):
     emotion: str = Field(max_length=_OBSERVATION_MAX)
     relationship: str = Field(max_length=_OBSERVATION_MAX)
     facts: list[str] = Field(default_factory=list)
-    
+
+
 class ProfileAnalysis(StrictModel):
     """종합 판단 결과.
 
@@ -119,9 +121,7 @@ def format_segment(segment: list[Message], conversation: Conversation) -> str:
     return "\n".join(lines)
 
 
-def format_statistics(
-    statistics: ChatStatistics, conversation: Conversation
-) -> str:
+def format_statistics(statistics: ChatStatistics, conversation: Conversation) -> str:
     """규칙으로 산출한 지표를 판단 근거로 제시한다."""
     words = ", ".join(f"{word}({count}회)" for word, count in statistics.word_count[:5])
     scope = (
@@ -142,6 +142,7 @@ def format_statistics(
             f"- 자주 쓰는 표현: {words or '없음'}",
         ]
     )
+
 
 _MAP_INSTRUCTIONS: Final = """\
 너는 대화 분석가다. 아래 대화 구간을 읽고 화자 "나"의 특징을 관찰해 JSON으로 답한다.
@@ -252,6 +253,7 @@ def _format_observations(observations: list[SegmentObservation]) -> str:
 
     return "\n\n".join(blocks)
 
+
 async def analyze(
     conversation: Conversation,
     statistics: ChatStatistics,
@@ -304,6 +306,7 @@ async def analyze(
     )
 
     return analysis, clean_facts(analysis, periods, fallback)
+
 
 def _fact_key(text: str) -> str:
     """문장 매칭용 키. 공백과 문장부호 차이를 무시한다."""
@@ -372,6 +375,7 @@ def clean_facts(
 def format_period(moment: datetime) -> str:
     """프롬프트에 표시할 시점 문자열."""
     return moment.strftime(_FACT_PERIOD_FORMAT)
+
 
 def _truncate(text: str, limit: int) -> str:
     """길이 제약을 초과하면 잘라낸다."""

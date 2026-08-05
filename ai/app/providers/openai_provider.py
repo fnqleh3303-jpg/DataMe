@@ -42,7 +42,6 @@ def translate_error(error: Exception) -> AIServiceError:
     return ProviderError()
 
 
-
 class OpenAIProvider(LLMProvider):
     """OpenAI Chat Completions 기반 구현체.
 

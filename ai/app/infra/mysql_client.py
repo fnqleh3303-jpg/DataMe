@@ -57,6 +57,7 @@ async def _connection():
     finally:
         conn.close()
 
+
 async def fetch_analysis_job(job_id: int) -> AnalysisJob | None:
     """job_id 로 분석 작업을 조회한다. 없으면 None 을 반환한다."""
     async with _connection() as conn:

@@ -75,4 +75,3 @@ class PersonaChatMessageRequest(StrictModel):
     visitor: VisitorContext
     persona: Persona
     history: list[HistoryItem] = Field(max_length=10)
-

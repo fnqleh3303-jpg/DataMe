@@ -28,6 +28,7 @@ _PATTERNS: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
     (re.compile(r"(?i)\bbearer\s+\S+"), "Bearer " + _REDACTED),
 )
 
+
 class SensitiveDataFilter(logging.Filter):
     """자격 증명을 마스킹하고 과도하게 긴 메시지를 절삭한다."""
 

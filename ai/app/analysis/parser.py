@@ -2,8 +2,6 @@
 
 원본 파일 형식에 대한 지식은 구현체 안에만 둔다. 통계 집계는 Conversation
 만 알면 되므로 형식이 늘어나도 영향받지 않는다.
-
-카카오톡 export 파서 본체는 실제 샘플 확보 후 별도 작업으로 구현한다.
 """
 
 from abc import ABC, abstractmethod

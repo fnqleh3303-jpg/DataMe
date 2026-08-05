@@ -109,6 +109,4 @@ class FakeEmbedder(Embedder):
             raise self._error
 
         # 텍스트마다 다른 벡터를 만들어 검색 결과가 구분되게 한다
-        return [
-            [float((hash(text) % 1000) / 1000)] * self._dimension for text in texts
-        ]
+        return [[float((hash(text) % 1000) / 1000)] * self._dimension for text in texts]

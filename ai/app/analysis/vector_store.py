@@ -52,6 +52,7 @@ class Chunk:
     created_at: datetime
     is_representative: bool = False
 
+
 @dataclass(frozen=True)
 class SearchHit:
     """검색 결과 한 건."""
@@ -59,6 +60,7 @@ class SearchHit:
     text: str
     created_at: str
     relation_id: int
+
 
 def build_style_chunks(conversation: Conversation) -> list[Chunk]:
     """본인 발화에서 말투 청크를 만든다.
@@ -185,6 +187,7 @@ async def delete_chunks(*, user_id: int, relation_id: int | None = None) -> None
         logger.error("벡터 삭제에 실패했습니다: userId=%s", user_id)
         raise VectorStoreError() from e
 
+
 async def search_chunks(
     query: str,
     *,
@@ -243,6 +246,7 @@ async def search_chunks(
         for point in response.points
         if point.payload
     ]
+
 
 async def fetch_representative_samples(
     *,
