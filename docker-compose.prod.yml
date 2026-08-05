@@ -60,6 +60,10 @@ services:
       # /auth/token/refresh 와 /auth/logout 둘 다 쿠키를 읽으므로 /api/auth 로 둔다.
       REFRESH_TOKEN_COOKIE_PATH: /api/auth
       REFRESH_TOKEN_SECURE: "true"
+      # 소셜 로그인 인가 요청 쿠키도 같은 이유로 /api 기준.
+      # 백엔드는 nginx 가 프리픽스를 뗀 뒤라 자기 경로를 /auth/oauth 로 알지만,
+      # 쿠키 Path 는 브라우저가 보는 주소로 판정되므로 /api 를 붙여야 콜백에 실려 온다.
+      OAUTH2_REQUEST_COOKIE_PATH: /api/auth/oauth
       # 소셜 로그인 후 브라우저가 돌아올 곳. .env 의 localhost 값은 로컬 개발용이다.
       FRONTEND_OAUTH_SUCCESS_URL: https://i15b204.p.ssafy.io
       FRONTEND_OAUTH_FAILURE_URL: https://i15b204.p.ssafy.io/login

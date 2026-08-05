@@ -195,10 +195,16 @@ const router = createRouter({
         공유 링크가 열리는 곳. 서버가 주는 shareUrl 이 '/u/{userId}' 라 경로를 맞췄다.
         로그인 없이 봐야 하므로 public 이다. (링크를 받은 사람은 회원이 아닐 수 있다)
       */
-      path: '/u/:userId',
+      path: '/u/:id',
       name: 'public-profile',
-      component: () => import('@/views/PublicProfileView.vue'),
-      meta: { public: true },
+      /*
+        공유 링크로 들어와도 앱 안에서 보는 것과 같은 화면을 쓴다.
+        (같은 부품이라 주인이 공유 설정에서 본 미리보기와 모습이 어긋나지 않는다)
+        로그인 없이 볼 수 있어야 하므로 public 이고, 팔로우·메시지 버튼은
+        로그인했을 때만 나온다.
+      */
+      component: () => import('@/views/FriendProfileView.vue'),
+      meta: { public: true, layout: 'app' },
     },
     {
       path: '/about',
