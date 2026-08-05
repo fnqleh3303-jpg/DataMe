@@ -16,10 +16,24 @@ from app.analysis.embedding import Embedder, OpenAIEmbedder
 from app.core.config import get_settings
 from app.core.exceptions import UnauthorizedError
 from app.providers.base import LLMProvider
+from app.providers.gemini_provider import GeminiProvider
 from app.providers.openai_provider import OpenAIProvider
 
 logger = logging.getLogger(__name__)
 
+@lru_cache
+def _summary_provider() -> LLMProvider:
+    """요약용 provider 싱글턴.
+
+    채팅과 달리 비스트리밍이라 Gemini 를 쓴다. 분석 파이프라인과 같은 조건이며,
+    OpenAI 를 쓰는 이유였던 스트림 첫 조각 유실이 여기서는 발생하지 않는다.
+    """
+    return GeminiProvider()
+
+
+def get_summary_provider() -> LLMProvider:
+    """요약 라우터에 주입할 provider 를 반환한다."""
+    return _summary_provider()
 
 @lru_cache
 def _provider() -> LLMProvider:
