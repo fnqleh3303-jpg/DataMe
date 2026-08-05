@@ -24,10 +24,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import FriendCard from '@/components/friend/FriendCard.vue'
 import { withParticle } from '@/utils/korean'
-import { getFollowers, getFollowing, unfollowUser } from '@/api/user'
+import { getFollowers, getFollowing } from '@/api/user'
 import { useToastStore } from '@/stores/toast'
+import { useFollowStore } from '@/stores/follow'
 
 const toast = useToastStore()
+// 팔로우 상태를 사용자 검색·친구 프로필과 함께 쓴다 (한쪽에서 바꾸면 같이 반영)
+const follow = useFollowStore()
 
 /*
   ── 목록 불러오기 ────────────────────────────
@@ -46,6 +49,8 @@ async function load() {
     const [mine, theirs] = await Promise.all([getFollowing(), getFollowers()])
     following.value = mine
     followers.value = theirs
+    // 방금 받은 목록이 곧 최신 팔로우 상태다 (스토어가 다시 묻지 않게 맞춰준다)
+    follow.syncFollowing(mine)
   } catch (error) {
     loadError.value = error?.message ?? '팔로우 목록을 불러오지 못했어요.'
   } finally {
@@ -120,12 +125,12 @@ async function cancelFollow(person) {
   const before = following.value
   following.value = following.value.filter((item) => item.userId !== person.userId)
 
-  try {
-    await unfollowUser(person.userId)
+  const result = await follow.toggle(person.userId)
+  if (result.ok) {
     toast.show(`${person.name} 팔로우를 취소했어요.`)
-  } catch (error) {
+  } else {
     following.value = before
-    toast.show(error?.message ?? '팔로우 취소에 실패했어요.')
+    toast.show(result.message ?? '팔로우 취소에 실패했어요.')
   }
 }
 </script>

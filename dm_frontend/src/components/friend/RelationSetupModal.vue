@@ -13,17 +13,22 @@
      관계 항목 구성과 간격은 내 구성이다. 관계 목록은 프로필 화면(5-1)의
      탭과 같은 다섯 가지로 맞췄다.
 
-  ⚠️ 고른 값은 아직 화면 안에만 남는다 (백엔드 연결 전).
+  고른 값은 대화 생성 API(POST /persona-chats)로 넘어간다.
+    · 메모를 적으면 그게 관계 설명이 되고(직접 입력), 안 적으면 고른 칩이 관계 설명이다
+    · 익명으로 시작하면 상대에게 내 이름이 보이지 않는다
 -->
 <script setup>
 import { ref, watch } from 'vue'
 import BaseModal from '@/components/common/BaseModal.vue'
+import BaseCheckbox from '@/components/common/BaseCheckbox.vue'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
   name: { type: String, required: true },
   // 지금 등록된 관계 (없으면 아무것도 안 고른 상태)
   relation: { type: String, default: '' },
+  // 대화를 만드는 중이면 버튼을 잠근다
+  starting: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['close', 'start'])
@@ -33,6 +38,7 @@ const relations = ['친구', '연인', '가족', '동료', '기타']
 
 const picked = ref(props.relation)
 const note = ref('')
+const anonymous = ref(false)
 
 // 다시 열 때마다 처음 상태로 되돌린다
 watch(
@@ -41,9 +47,23 @@ watch(
     if (open) {
       picked.value = props.relation
       note.value = ''
+      anonymous.value = false
     }
   },
 )
+
+function start() {
+  /*
+    API 는 관계 설명 하나(relationName)만 받는다.
+    메모를 적었으면 그게 더 구체적이라 관계 설명으로 쓰고 직접 입력으로 표시한다.
+  */
+  const custom = note.value.trim()
+  emit('start', {
+    relationName: custom || picked.value,
+    isCustom: !!custom,
+    isAnonymous: anonymous.value,
+  })
+}
 </script>
 
 <template>
@@ -84,17 +104,23 @@ watch(
       <p class="counter">{{ note.length }} / 80</p>
     </div>
 
-    <p class="note">적어둔 관계는 나만 볼 수 있어요. {{ name }}에게는 보이지 않아요.</p>
+    <div class="field">
+      <BaseCheckbox v-model="anonymous">익명으로 대화하기</BaseCheckbox>
+    </div>
+
+    <!--
+      메모는 AI 가 말투를 고를 때 참고하는 값이라 상대에게 보이지는 않지만
+      "나만 본다"고 하면 오해라, 어디에 쓰이는지 그대로 알려준다.
+    -->
+    <p class="note">
+      적어둔 관계는 AI 가 말투를 고를 때만 참고해요.
+      {{ anonymous ? `${name}에게는 익명으로 보여요.` : `${name}에게는 내 닉네임이 보여요.` }}
+    </p>
 
     <footer class="foot">
       <button type="button" class="btn ghost" @click="emit('close')">취소</button>
-      <button
-        type="button"
-        class="btn primary"
-        :disabled="!picked"
-        @click="emit('start', { relation: picked, note })"
-      >
-        대화 시작하기
+      <button type="button" class="btn primary" :disabled="!picked || starting" @click="start">
+        {{ starting ? '시작하는 중…' : '대화 시작하기' }}
       </button>
     </footer>
   </BaseModal>
