@@ -57,12 +57,8 @@ def test_인증_태그가_뒤에_붙는다(aes_key: bytes, iv: bytes) -> None:
 
 
 def test_같은_평문도_iv_가_다르면_암호문이_다르다(aes_key: bytes) -> None:
-    first = encrypt_for_test(
-        PLAIN, job_id=JOB_ID, aes_key=aes_key, iv=os.urandom(12)
-    )
-    second = encrypt_for_test(
-        PLAIN, job_id=JOB_ID, aes_key=aes_key, iv=os.urandom(12)
-    )
+    first = encrypt_for_test(PLAIN, job_id=JOB_ID, aes_key=aes_key, iv=os.urandom(12))
+    second = encrypt_for_test(PLAIN, job_id=JOB_ID, aes_key=aes_key, iv=os.urandom(12))
 
     assert first != second
 
@@ -207,9 +203,13 @@ def test_공개키는_spki_pem_으로_추출된다() -> None:
     """BE 가 FE 에 내려주는 형식이며 WebCrypto importKey 가 요구한다."""
     from app.infra.keys import get_private_key
 
-    pem = get_private_key().public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    pem = (
+        get_private_key()
+        .public_key()
+        .public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
     )
 
     assert pem.startswith(b"-----BEGIN PUBLIC KEY-----")

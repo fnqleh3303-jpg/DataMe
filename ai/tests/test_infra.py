@@ -34,7 +34,9 @@ def _clear_caches() -> None:
     redis_client.get_redis.cache_clear()
 
 
-def _patch_settings(monkeypatch: pytest.MonkeyPatch, module: str, **kwargs: Any) -> None:
+def _patch_settings(
+    monkeypatch: pytest.MonkeyPatch, module: str, **kwargs: Any
+) -> None:
     settings = Settings(_env_file=None, **kwargs)
     monkeypatch.setattr(f"{module}.get_settings", lambda: settings)
 

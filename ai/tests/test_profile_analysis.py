@@ -327,6 +327,8 @@ def test_길이_초과는_절삭된다(field: str, limit: int) -> None:
     assert len(profile.conversation_type_intro) <= 100
     assert len(observation) <= 50
     assert len(ai_analysis) <= 50
+
+
 # --- 지식 문장 ---
 
 
@@ -340,6 +342,7 @@ async def test_구간_관찰이_종합_단계로_전달된다() -> None:
     reduce_content = provider.calls[-1]["user_content"]
 
     assert "사용자는 젤리를 좋아한다" in reduce_content
+
 
 @pytest.mark.anyio
 async def test_종합_결과의_지식_문장을_반환한다() -> None:
@@ -355,7 +358,6 @@ async def test_종합_결과의_지식_문장을_반환한다() -> None:
     assert all(isinstance(period, datetime) for _, period in facts)
 
 
-
 @pytest.mark.anyio
 async def test_구간이_facts_를_초과해도_실패하지_않는다(
     monkeypatch: pytest.MonkeyPatch,
@@ -365,7 +367,10 @@ async def test_구간이_facts_를_초과해도_실패하지_않는다(
     class _ManyFactsProvider(_StubProvider):
         async def generate_structured(self, **kwargs: Any) -> Any:
             if kwargs["output_model"] is SegmentObservation:
-                payload = {**OBSERVATION, "facts": [f"사용자는 사실{i}이다" for i in range(20)]}
+                payload = {
+                    **OBSERVATION,
+                    "facts": [f"사용자는 사실{i}이다" for i in range(20)],
+                }
                 return SegmentObservation.model_validate(payload)
             return await super().generate_structured(**kwargs)
 
@@ -395,7 +400,10 @@ def test_지식_문장_길이_제한() -> None:
     from app.analysis.profile_analysis import _FACT_MAX_LENGTH, clean_facts
 
     analysis = ProfileAnalysis.model_validate(
-        {**ANALYSIS, "facts": ["가" * (_FACT_MAX_LENGTH + 1), "사용자는 젤리를 좋아한다"]}
+        {
+            **ANALYSIS,
+            "facts": ["가" * (_FACT_MAX_LENGTH + 1), "사용자는 젤리를 좋아한다"],
+        }
     )
 
     assert [text for text, _ in clean_facts(analysis, {}, BASE)] == [
@@ -442,6 +450,7 @@ def test_지식_청크는_짧아도_검색_대상이다() -> None:
 
     assert len(chunks) == 1
     assert not chunks[0].is_representative
+
 
 def test_시점이_최신_우선으로_남는다() -> None:
     from app.analysis.profile_analysis import _collect_fact_periods

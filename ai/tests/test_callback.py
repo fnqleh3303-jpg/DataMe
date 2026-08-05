@@ -76,9 +76,7 @@ def stub(monkeypatch: pytest.MonkeyPatch) -> type[_StubClient]:
     return _StubClient
 
 
-STATUS = AnalysisStatusCallback(
-    job_id=1024, status=AnalysisStatus.PARSING, progress=30
-)
+STATUS = AnalysisStatusCallback(job_id=1024, status=AnalysisStatus.PARSING, progress=30)
 FAILED_STATUS = AnalysisStatusCallback(
     job_id=1024,
     status=AnalysisStatus.FAILED,

@@ -27,7 +27,10 @@ from app.schemas.mirror import (
     ("payload", "expected"),
     [
         ({"type": "token", "delta": "나"}, TokenEvent),
-        ({"type": "done", "content": "나는", "usage": {"input": 1, "output": 2}}, DoneEvent),
+        (
+            {"type": "done", "content": "나는", "usage": {"input": 1, "output": 2}},
+            DoneEvent,
+        ),
         ({"type": "error", "errorCode": "LLM_FAILED", "message": "실패"}, ErrorEvent),
     ],
 )
@@ -140,13 +143,13 @@ MIRROR_REQUEST = {
         {"history": [{"role": "user", "content": "x"}] * 11},
         {"question": ""},
         {"profile": {**MIRROR_REQUEST["profile"], "conversationType": "가" * 31}},
-
     ],
 )
 def test_mirror_request_제약_위반_거부(override: dict) -> None:
     assert MirrorChatMessageRequest.model_validate(MIRROR_REQUEST)
     with pytest.raises(ValidationError):
         MirrorChatMessageRequest.model_validate({**MIRROR_REQUEST, **override})
+
 
 from app.schemas.persona import PersonaChatMessageRequest, relation_name
 
@@ -202,4 +205,4 @@ def test_관계명_매핑() -> None:
 def test_모르는_관계_id는_그대로_표기한다() -> None:
     """relation_type 값이 추가돼도 예외 없이 동작해야 한다."""
 
-    assert relation_name(99) == "관계99"     
+    assert relation_name(99) == "관계99"

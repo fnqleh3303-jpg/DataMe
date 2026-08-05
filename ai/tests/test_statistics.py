@@ -40,9 +40,7 @@ def test_참여자_판정() -> None:
 
 
 def test_본인_발화_분리() -> None:
-    conversation = _conversation(
-        [("민서", "a", 0), ("은하", "b", 1), ("민서", "c", 2)]
-    )
+    conversation = _conversation([("민서", "a", 0), ("은하", "b", 1), ("민서", "c", 2)])
 
     assert len(conversation.own_messages) == 2
     assert len(conversation.other_messages) == 1
@@ -73,9 +71,7 @@ def test_fake_파서() -> None:
     ],
 )
 def test_응답_속도_구간(delay_minutes: int, expected: int) -> None:
-    conversation = _conversation(
-        [("은하", "뭐해", 0), (OWNER, "ㅇㅇ", delay_minutes)]
-    )
+    conversation = _conversation([("은하", "뭐해", 0), (OWNER, "ㅇㅇ", delay_minutes)])
 
     assert collect(conversation).reply_speed == expected
 
@@ -96,6 +92,7 @@ def test_수면_구간은_제외된다() -> None:
 
     assert collect(conversation).reply_speed == 80
 
+
 def test_연속_발화는_첫_건만_센다() -> None:
     """두 번째 발화까지 세면 중앙값이 커져 점수가 낮아진다."""
     conversation = _conversation(
@@ -107,6 +104,7 @@ def test_연속_발화는_첫_건만_센다() -> None:
     )
 
     assert collect(conversation).reply_speed == 80
+
 
 def test_중앙값을_사용한다() -> None:
     """평균이면 마지막 한 건이 결과를 왜곡한다."""
@@ -262,6 +260,7 @@ def test_공감_표현_비율() -> None:
     )
 
     assert collect(conversation).empathy_day_avg == 50
+
 
 def test_웃음_표현_비율() -> None:
     conversation = _conversation(

@@ -30,9 +30,7 @@ from app.worker import consumer, pipeline
 BASE = datetime(2026, 7, 1, 10, 0, tzinfo=UTC)
 OWNER = "민서"
 
-MESSAGE = AnalysisQueueMessage(
-    job_id=1024, user_id=77, relation_id=3, owner_name=OWNER
-)
+MESSAGE = AnalysisQueueMessage(job_id=1024, user_id=77, relation_id=3, owner_name=OWNER)
 RAW_MESSAGE = json.dumps(
     {"jobId": 1024, "userId": 77, "relationId": 3, "ownerName": OWNER}
 )
@@ -122,7 +120,6 @@ def happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
         conversation: Any, statistics: ChatStatistics, **kwargs: Any
     ) -> Any:
         return PROFILE, ATTACHMENT, "질문이 많습니다", "말하게 만드는 편입니다", []
-    
 
     async def _replace(*args: Any, **kwargs: Any) -> int:
         return 0
@@ -242,13 +239,9 @@ async def test_단계_실패가_errorcode_로_매핑된다(
 
 
 @pytest.mark.anyio
-async def test_빈_파싱_결과는_실패(
-    recorder: _Recorder, happy_path: None
-) -> None:
+async def test_빈_파싱_결과는_실패(recorder: _Recorder, happy_path: None) -> None:
     with pytest.raises(ChatParseError):
-        await pipeline.run(
-            MESSAGE, parser=FakeChatParser(()), embedder=FakeEmbedder()
-        )
+        await pipeline.run(MESSAGE, parser=FakeChatParser(()), embedder=FakeEmbedder())
 
     assert recorder.statuses[-1].error_code is AnalysisErrorCode.PARSE_FAILED
 
@@ -287,21 +280,20 @@ async def test_예기치_못한_오류도_failed_로_알린다(
     assert recorder.statuses[-1].error_code is AnalysisErrorCode.INTERNAL_ERROR
 
 
-
 # --- 컨슈머 ---
 
 
 class _StubRedis:
     """Redis 대역. 큐를 리스트로 흉내낸다."""
 
-    def __init__(self, *, pending: list[str] | None = None, error: bool = False) -> None:
+    def __init__(
+        self, *, pending: list[str] | None = None, error: bool = False
+    ) -> None:
         self.pending = pending or []
         self.processing: list[str] = []
         self._error = error
 
-    async def blmove(
-        self, first: str, second: str, **kwargs: Any
-    ) -> str | None:
+    async def blmove(self, first: str, second: str, **kwargs: Any) -> str | None:
         if self._error:
             raise RedisError("연결 실패")
         if not self.pending:

@@ -70,7 +70,9 @@ def test_계약별_schema_와_fixture_가_모두_존재한다() -> None:
 
 
 def test_검증기가_정의되지_않은_schema_가_없다() -> None:
-    schema_files = {p.name.removesuffix(".schema.json") for p in CONTRACTS_DIR.glob("*.schema.json")}
+    schema_files = {
+        p.name.removesuffix(".schema.json") for p in CONTRACTS_DIR.glob("*.schema.json")
+    }
 
     assert schema_files == set(CONTRACTS)
 

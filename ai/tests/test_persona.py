@@ -154,6 +154,7 @@ async def test_검색_실패해도_빈_컨텍스트로_진행한다(
 
     assert context == PersonaContext()
 
+
 # --- 민감 정보 차단 ---
 
 
@@ -277,6 +278,7 @@ def test_위험_신호에_안전_지침을_강조한다() -> None:
 
     assert "[주의]" in build_user_content(request, PersonaContext())
 
+
 # --- 라우터 ---
 
 
@@ -397,6 +399,7 @@ def test_프롬프트에_페르소나가_전달된다() -> None:
     assert payload["relation"]["relationName"] in content
     assert payload["question"] in content
 
+
 @pytest.mark.anyio
 async def test_overall만_공개하면_검색_결과가_없다(
     monkeypatch: pytest.MonkeyPatch,
@@ -428,4 +431,4 @@ async def test_overall만_공개하면_검색_결과가_없다(
 def test_종합_관계명() -> None:
     from app.schemas.persona import relation_name
 
-    assert relation_name(1) == "종합"        
+    assert relation_name(1) == "종합"
