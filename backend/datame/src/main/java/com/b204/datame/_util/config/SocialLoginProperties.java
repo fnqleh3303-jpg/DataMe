@@ -15,10 +15,8 @@ public record SocialLoginProperties(
         String failureUrl,
         @NotBlank
         String requestCookiePath,
-
         @NotBlank
         String cookieName,
-
         @NotNull
         Duration expires
 ){
