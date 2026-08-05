@@ -16,11 +16,16 @@ public class NotificationCommandService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final NotificationPreferenceService notificationPreferenceService;
 
-    // 알림을 저장한다.
+    // 사용자의 전체 및 유형별 알림 설정이 켜져 있을 때만 알림을 저장한다.
     // AFTER_COMMIT 리스너는 이미 트랜잭션이 끝난 뒤라 새 트랜잭션이 없으면 insert가 조용히 사라진다.
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void create(Long userId, NotificationType type, String title, String content, String link) {
+    public void createIfEnabled(Long userId, NotificationType type, String title, String content, String link) {
+        if (!notificationPreferenceService.isEnabled(userId, type)) {
+            return;
+        }
+
         notificationRepository.save(
                 new NotificationEntity(
                         userRepository.getReferenceById(userId),

@@ -11,6 +11,7 @@ import com.b204.datame.user.account.domain.FollowEntity;
 import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
 import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
+import com.b204.datame.user.account.event.FollowCreatedEvent;
 import com.b204.datame.user.account.repository.FollowRepository;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserImageEntity;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +41,7 @@ public class UserService {
     private final StorageService storageService;
     private final StorageFileService storageFileService;
     private final FollowRepository followRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
@@ -140,12 +143,18 @@ public class UserService {
             throw new UserException(UserErrorCode.ALREADY_FOLLOWING);
 
         try {
-            followRepository.saveAndFlush(
+            FollowEntity follow = followRepository.saveAndFlush(
                     FollowEntity.builder()
                             .source(source)
                             .target(target)
                             .build()
             );
+            eventPublisher.publishEvent(new FollowCreatedEvent(
+                    follow.getFollowId(),
+                    source.getUserId(),
+                    target.getUserId(),
+                    source.getNickname()
+            ));
         } catch (DataIntegrityViolationException e) {
             if (isFollowUniqueConstraintViolation(e)) {
                 throw new UserException(UserErrorCode.ALREADY_FOLLOWING);

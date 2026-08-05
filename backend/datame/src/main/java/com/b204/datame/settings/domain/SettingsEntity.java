@@ -11,12 +11,12 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class SettingsEntity {
     @Builder
-    public SettingsEntity(UserEntity user, boolean allAlertPermission, boolean analysisAlert, boolean chatAlert, boolean profileVisitAlert) {
+    public SettingsEntity(UserEntity user, boolean allAlertPermission, boolean analysisAlert, boolean chatAlert, boolean followAlert) {
         this.user = user;
         this.allAlertPermission = allAlertPermission;
         this.analysisAlert = analysisAlert;
         this.chatAlert = chatAlert;
-        this.profileVisitAlert = profileVisitAlert;
+        this.followAlert = followAlert;
     }
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,8 +40,8 @@ public class SettingsEntity {
     @Column(name = "chat_alert")
     private boolean chatAlert;
 
-    @Column(name = "profile_visit_alert")
-    private boolean profileVisitAlert;
+    @Column(name = "follow_alert")
+    private boolean followAlert;
 
     public void setBySettingRequestDto(SettingsRequestDto settingsRequestDto) {
         if(settingsRequestDto.getAllAlertPermission() != null)
@@ -50,7 +50,7 @@ public class SettingsEntity {
             this.analysisAlert = settingsRequestDto.getAnalysisAlert();
         if(settingsRequestDto.getChatAlert() != null)
             this.chatAlert = settingsRequestDto.getChatAlert();
-        if(settingsRequestDto.getProfileVisitAlert() != null)
-            this.profileVisitAlert = settingsRequestDto.getProfileVisitAlert();
+        if(settingsRequestDto.getFollowAlert() != null)
+            this.followAlert = settingsRequestDto.getFollowAlert();
     }
 }

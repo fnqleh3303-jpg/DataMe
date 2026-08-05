@@ -218,7 +218,7 @@ public class UserAuthService {
                 .allAlertPermission(true)
                 .analysisAlert(true)
                 .chatAlert(true)
-                .profileVisitAlert(true)
+                .followAlert(true)
                 .build();
     }
 }

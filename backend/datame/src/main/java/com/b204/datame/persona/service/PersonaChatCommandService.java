@@ -3,6 +3,7 @@ package com.b204.datame.persona.service;
 import com.b204.datame.persona.domain.PersonaChat;
 import com.b204.datame.persona.dto.req.PersonaChatCreateRequest;
 import com.b204.datame.persona.dto.res.PersonaChatCreatedResponse;
+import com.b204.datame.persona.event.PersonaChatStartedEvent;
 import com.b204.datame.persona.exception.PersonaErrorCode;
 import com.b204.datame.persona.exception.PersonaException;
 import com.b204.datame.persona.repository.PersonaChatRepository;
@@ -11,6 +12,7 @@ import com.b204.datame.user.Exception.UserException;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +42,7 @@ public class PersonaChatCommandService {
     private final PersonaAccessValidator accessValidator;
     private final PersonaPublicRelationProvider publicRelationProvider;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * 방문자와 주인 사이의 새 대화를 만든다.
@@ -68,7 +71,15 @@ public class PersonaChatCommandService {
                 request.isAnonymous(),
                 buildTitle(relationName)
         );
-        return PersonaChatCreatedResponse.from(personaChatRepository.save(personaChat));
+        PersonaChat savedChat = personaChatRepository.save(personaChat);
+        eventPublisher.publishEvent(new PersonaChatStartedEvent(
+                savedChat.getPersonaChatId(),
+                owner.getUserId(),
+                visitor.getUserId(),
+                visitor.getNickname(),
+                savedChat.isAnonymous()
+        ));
+        return PersonaChatCreatedResponse.from(savedChat);
     }
 
     /**
