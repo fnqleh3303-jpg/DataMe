@@ -7,208 +7,64 @@
   나 자신과 대화 화면(ChatSelfView)과 같은 요소를 재사용한다:
   카톡식 메타(프사·이름·시간), 입력중 표시(점 3개 + 둠칫 프사), 자동 스크롤.
 
-  대화 데이터는 아직 백엔드가 없어서 더미다.
+  백엔드 연결 (api/personaChat.js — 친구 AI 대화)
+    · 목록 — GET /persona-chats?type=receive(받은) | send(보낸)
+    · 상세 — GET /persona-chats/{id}
+    · 질문 — POST /persona-chats/{id}/messages (SSE 스트리밍)
+  보낼 수 있는지는 탭이 아니라 서버가 준 viewerRole 로 판단한다.
+  (visitor = 내가 찾아간 대화만 질문할 수 있다)
 -->
 <script setup>
-import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import InboxSidebar from '@/components/chat/InboxSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
+import * as personaApi from '@/api/personaChat'
+import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToastStore()
 
-// ── 더미 데이터 (API 연결 시 교체)
-// 받은 대화: from 'them' = 상대방(사람), 'mine' = 내 AI 의 답변
-const receivedChats = ref([
-  {
-    id: 1,
-    name: '익명',
-    unread: 2,
-    lastAt: '1시간 전',
-    messages: [
-      {
-        id: 11,
-        from: 'them',
-        text: '안녕! 너에 대해 궁금해서 왔어.',
-        time: '오후 8:02',
-        date: '7월 28일 (화)',
-      },
-      {
-        id: 12,
-        from: 'mine',
-        text: '어서 와! 뭐든 물어봐 ㅎㅎ',
-        time: '오후 8:02',
-        date: '7월 28일 (화)',
-      },
-    ],
-  },
-  {
-    id: 2,
-    name: '김민서',
-    unread: 3,
-    lastAt: '15시간 전',
-    // Figma 240:952 의 대화 그대로 (이틀에 걸친 대화 — 날짜 구분선 확인용)
-    messages: [
-      {
-        id: 21,
-        from: 'them',
-        text: '안녕하세요! 저는 민서에요. 당신에 대해 궁금한 게 있어서 왔어요.',
-        time: '오후 7:12',
-        date: '7월 27일 (월)',
-      },
-      {
-        id: 22,
-        from: 'mine',
-        text: '안녕 민서! 반가워. 뭐가 궁금해?',
-        time: '오후 7:12',
-        date: '7월 27일 (월)',
-      },
-      {
-        id: 23,
-        from: 'them',
-        text: '친구들 사이에서는 어떤 편이야? 되게 활발할 것 같아.',
-        time: '오후 7:13',
-        date: '7월 27일 (월)',
-      },
-      {
-        id: 24,
-        from: 'mine',
-        text: '뭐 오글거리게 그런걸 물어보고 그래? 친구들이 맨날 나를 갈궈서 힘들어..',
-        time: '오후 6:40',
-        date: '7월 28일 (화)',
-      },
-      {
-        id: 25,
-        from: 'them',
-        text: '오 ㅋㅋ. 1대1로 얘기할 때는 어때?',
-        time: '오후 6:41',
-        date: '7월 28일 (화)',
-      },
-      {
-        id: 26,
-        from: 'mine',
-        text: '1대1일때는 좀 덜 놀리는거 같아.',
-        time: '오후 6:41',
-        date: '7월 28일 (화)',
-      },
-    ],
-  },
-  {
-    id: 3,
-    name: '홍서준',
-    unread: 0,
-    lastAt: '12시간 전',
-    messages: [
-      {
-        id: 31,
-        from: 'them',
-        text: '요즘 뭐하고 지내?',
-        time: '오전 10:20',
-        date: '7월 28일 (화)',
-      },
-      {
-        id: 32,
-        from: 'mine',
-        text: '요즘 프로젝트 하느라 바빠 ㅋㅋ 너는?',
-        time: '오전 10:21',
-        date: '7월 28일 (화)',
-      },
-    ],
-  },
-])
-
-// 보낸 대화: from 'them' = 상대방의 AI, 'mine' = 나
-const sentChats = ref([
-  {
-    id: 101,
-    name: '박지훈',
-    unread: 0,
-    lastAt: '2시간 전',
-    messages: [
-      {
-        id: 111,
-        from: 'mine',
-        text: '지훈아 안녕! 너 요즘 운동 열심히 한다며?',
-        time: '오후 1:40',
-        date: '7월 29일 (수)',
-      },
-      {
-        id: 112,
-        from: 'them',
-        text: '어 맞아 ㅋㅋ 요즘 헬스에 푹 빠졌어. 같이 갈래?',
-        time: '오후 1:41',
-        date: '7월 29일 (수)',
-      },
-    ],
-  },
-  {
-    id: 102,
-    name: '이수아',
-    // 내가 익명으로 진행한 대화 — 공개 요청 시 익명으로만 공개할 수 있다
-    anonymous: true,
-    unread: 0,
-    lastAt: '어제',
-    messages: [
-      {
-        id: 121,
-        from: 'mine',
-        text: '수아야, 너는 스트레스 받으면 어떻게 풀어?',
-        time: '오후 5:03',
-        date: '7월 28일 (화)',
-      },
-      {
-        id: 122,
-        from: 'them',
-        text: '나는 무조건 맛있는 거 먹기! 너도 같이 먹으러 가자 ㅎㅎ',
-        time: '오후 5:04',
-        date: '7월 28일 (화)',
-      },
-    ],
-  },
-])
+// 화면 탭 ↔ 서버 조회 방향
+//   받은 대화 = receive (내가 페르소나 주인) / 보낸 대화 = send (내가 방문자)
+const TAB_TYPE = { received: 'receive', sent: 'send' }
 
 // ── 화면 상태
-const activeTab = ref('received') // 'received' | 'sent'
-const selectedId = ref(2) // 디자인 기본값: 김민서 대화가 열려 있음
-const draft = ref('')
-let nextId = 1000
-
-// 친구 프로필의 "대화 시작하기"로 들어온 경우 (?tab=sent&friend=이름)
-// 그 친구와의 대화를 열고, 없으면 빈 대화를 새로 만든다
-if (route.query.tab === 'sent') activeTab.value = 'sent'
-if (route.query.friend) {
-  const name = String(route.query.friend)
-  activeTab.value = 'sent'
-  let chat = sentChats.value.find((c) => c.name === name)
-  if (!chat) {
-    chat = { id: nextId++, name, unread: 0, lastAt: '방금', messages: [] }
-    sentChats.value.unshift(chat)
-  }
-  selectedId.value = chat.id
-}
-
+const activeTab = ref(route.query.tab === 'sent' ? 'sent' : 'received')
+const receivedChats = ref([])
+const sentChats = ref([])
 const chats = computed(() =>
   activeTab.value === 'received' ? receivedChats.value : sentChats.value,
 )
-const current = computed(() => chats.value.find((c) => c.id === selectedId.value) ?? null)
-const isReadOnly = computed(() => activeTab.value === 'received')
+
+const selectedId = ref(null)
+// 열려 있는 대화 상세 (목록 행이 아니라 서버에서 받아온 대화 본문)
+const current = ref(null)
+const draft = ref('')
+let nextLocalId = 1 // 서버 id 가 아직 없는 화면용 메시지 id
+
+const listLoading = ref(false)
+
+/*
+  질문을 보낼 수 있는지는 탭이 아니라 서버가 준 viewerRole 로 판단한다.
+  visitor(내가 찾아간 대화)만 보낼 수 있고, owner(내 AI 가 답한 대화)는 보기 전용.
+*/
+const isReadOnly = computed(() => (current.value ? current.value.viewerRole !== 'visitor' : true))
 
 // 왼쪽(상대) 말풍선에 붙는 이름: 받은 대화 = 사람, 보낸 대화 = 그 사람의 AI
 const themName = computed(() =>
   current.value ? (isReadOnly.value ? current.value.name : `${current.value.name}의 AI`) : '',
 )
 
-// 상대 AI 입력중 표시 (보낸 대화 탭 전용)
+// 상대 AI 입력중 표시 (첫 답변 조각이 오기 전까지)
 const aiTyping = ref(false)
-let replyTimer = null
+// 스트리밍(질문 전송~답변 완료) 중인지 — 겹쳐 보내지 않게 잠근다
+const streaming = ref(false)
 
-function cancelPendingReply() {
-  clearTimeout(replyTimer)
-  replyTimer = null
-  aiTyping.value = false
-}
-onUnmounted(cancelPendingReply)
+// 화면을 떠나면 진행 중이던 스트림을 끊는다
+let aborter = null
+onUnmounted(() => aborter?.abort())
 
 // 자동 스크롤
 const chatWrapEl = ref(null)
@@ -217,19 +73,7 @@ watch([() => current.value?.messages.length, aiTyping], async () => {
   chatWrapEl.value?.scrollTo({ top: chatWrapEl.value.scrollHeight, behavior: 'smooth' })
 })
 
-function changeTab(tab) {
-  cancelPendingReply()
-  activeTab.value = tab
-  // 탭의 첫 대화를 자동으로 연다
-  selectedId.value = chats.value[0]?.id ?? null
-}
-
-function openChat(chat) {
-  cancelPendingReply()
-  selectedId.value = chat.id
-  chat.unread = 0 // 읽음 처리
-}
-
+// ── 시간 표기 ────────────────────────────────
 function formatTime(date = new Date()) {
   const h = date.getHours()
   const m = String(date.getMinutes()).padStart(2, '0')
@@ -242,32 +86,183 @@ function formatDate(date = new Date()) {
   return `${date.getMonth() + 1}월 ${date.getDate()}일 (${day})`
 }
 
-function send() {
+// 사이드바용 '방금 / n분 전 / 어제 / 7월 20일'
+function formatRelative(date) {
+  if (Number.isNaN(date.getTime())) return ''
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+  if (minutes < 1) return '방금'
+  if (minutes < 60) return `${minutes}분 전`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}시간 전`
+  const days = Math.floor(hours / 24)
+  if (days === 1) return '어제'
+  if (days < 7) return `${days}일 전`
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`
+}
+
+// ── 서버 응답 → 화면 모양 ────────────────────
+function toRow(summary) {
+  return {
+    id: summary.personaChatId,
+    // 익명 방문자면 서버가 닉네임을 '익명'으로 준다
+    name: summary.partner?.nickname || '익명',
+    imageUrl: summary.partner?.userImageUrl || '',
+    /*
+      ⚠️ 목록 응답에 안 읽은 메시지 수가 없어서 0 으로 둔다.
+         (백엔드에 필드가 생기면 여기만 채우면 사이드바 배지가 살아난다)
+    */
+    unread: 0,
+    lastAt: formatRelative(new Date(summary.createdAt)),
+    anonymous: !!summary.isAnonymous,
+  }
+}
+
+/*
+  방문자 메시지(user)는 찾아간 사람 쪽, AI 답변(ai)은 페르소나 주인 쪽에 붙는다.
+    · 내가 방문자면 → user = 나(mine),   ai = 상대의 AI(them)
+    · 내가 주인이면 → user = 방문자(them), ai = 내 AI(mine)
+*/
+function toMessage(dto, iAmVisitor) {
+  const date = new Date(dto.createdAt) // epoch ms
+  const fromVisitor = dto.role === 'user'
+  return {
+    id: dto.messageId,
+    from: fromVisitor === iAmVisitor ? 'mine' : 'them',
+    text: dto.content,
+    time: formatTime(date),
+    date: formatDate(date),
+  }
+}
+
+function toDetail(dto) {
+  const iAmVisitor = dto.viewerRole === 'visitor'
+  return {
+    id: dto.personaChatId,
+    name: dto.partner?.nickname || '익명',
+    imageUrl: dto.partner?.userImageUrl || '',
+    viewerRole: dto.viewerRole,
+    anonymous: !!dto.isAnonymous,
+    messages: (dto.messages ?? []).map((m) => toMessage(m, iAmVisitor)),
+  }
+}
+
+// ── 목록·상세 불러오기 ───────────────────────
+async function loadList(tab) {
+  const target = tab === 'received' ? receivedChats : sentChats
+  listLoading.value = true
+  try {
+    const { items } = await personaApi.getChats(TAB_TYPE[tab])
+    target.value = items.map(toRow)
+  } catch (error) {
+    target.value = []
+    if (error.status !== 401) toast.show(error.message)
+  } finally {
+    listLoading.value = false
+  }
+}
+
+async function openChat(chat) {
+  if (streaming.value) return // 답변을 받는 중에는 대화를 갈아끼우지 않는다
+  selectedId.value = chat.id
+  try {
+    current.value = toDetail(await personaApi.getChat(chat.id))
+    if ('unread' in chat) chat.unread = 0 // 읽음 처리 (표시용)
+  } catch (error) {
+    current.value = null
+    toast.show(error.status === 404 ? '대화를 찾을 수 없어요' : error.message)
+  }
+}
+
+async function changeTab(tab) {
+  if (streaming.value) aborter?.abort()
+  activeTab.value = tab
+  current.value = null
+  selectedId.value = null
+  if (chats.value.length === 0) await loadList(tab)
+  // 탭의 첫 대화를 자동으로 연다
+  if (chats.value[0]) openChat(chats.value[0])
+}
+
+onMounted(async () => {
+  await loadList(activeTab.value)
+
+  /*
+    친구 프로필에서 대화를 시작하고 들어온 경우 (?tab=sent&chat=12).
+    방금 만든 대화가 목록에 아직 안 실려 있을 수 있어, 목록에 없으면
+    그 id 로 바로 상세를 연다. (목록은 다음 조회에서 맞춰진다)
+  */
+  const wanted = Number(route.query.chat)
+  if (wanted) {
+    openChat(chats.value.find((c) => c.id === wanted) ?? { id: wanted })
+    return
+  }
+  if (chats.value[0]) openChat(chats.value[0])
+})
+
+// ── 질문 전송 (SSE 스트리밍) ─────────────────
+async function send() {
   const text = draft.value.trim()
-  if (!text || isReadOnly.value || !current.value) return
-  current.value.messages.push({
-    id: nextId++,
+  if (!text || isReadOnly.value || !current.value || streaming.value) return
+  draft.value = ''
+
+  const chat = current.value
+  chat.messages.push({
+    id: `local-${nextLocalId++}`,
     from: 'mine',
     text,
     time: formatTime(),
     date: formatDate(),
   })
-  draft.value = ''
 
-  // 상대 AI 답변 준비중 → 임시 응답
-  // TODO: 백엔드 상대 AI 응답 API 연결 (api/chat.js)
-  cancelPendingReply()
+  streaming.value = true
   aiTyping.value = true
-  replyTimer = setTimeout(() => {
-    current.value?.messages.push({
-      id: nextId++,
-      from: 'them',
-      text: '아직 연결 준비 중이야! 곧 진짜 답변으로 대답해줄게 ㅎㅎ',
-      time: formatTime(),
-      date: formatDate(),
+  aborter = new AbortController()
+
+  // 답변 조각이 오기 시작하면 이 말풍선의 글자가 자라난다
+  let aiMessage = null
+
+  try {
+    await personaApi.streamQuestion({
+      personaChatId: chat.id,
+      question: text,
+      signal: aborter.signal,
+      onToken(token) {
+        if (!token) return
+        if (!aiMessage) {
+          aiTyping.value = false
+          chat.messages.push({
+            id: `local-${nextLocalId++}`,
+            from: 'them',
+            text: '',
+            time: formatTime(),
+            date: formatDate(),
+          })
+          // push 한 원본이 아니라 배열이 감싼 반응형 프록시를 잡아야 글자가 실시간으로 그려진다
+          aiMessage = chat.messages[chat.messages.length - 1]
+        }
+        aiMessage.text += token
+        chatWrapEl.value?.scrollTo({ top: chatWrapEl.value.scrollHeight })
+      },
     })
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      toast.show(sendErrorMessage(error))
+      // 답변이 시작되지 못했으면 입력한 질문을 돌려준다 (다시 보내기 쉽게)
+      if (!aiMessage) draft.value = text
+    }
+  } finally {
+    streaming.value = false
     aiTyping.value = false
-  }, 2200)
+  }
+}
+
+// 서버가 알려주는 실패 이유를 사람 말로 (명세의 403 / 409 / 422)
+function sendErrorMessage(error) {
+  if (error.status === 403) return '상대가 프로필 공개를 내려서 더 이상 대화할 수 없어요'
+  if (error.status === 409) return '앞 질문의 답변을 만들고 있어요. 잠시 뒤에 보내주세요'
+  if (error.status === 422) return '상대의 분석이 아직 끝나지 않아 대화할 수 없어요'
+  if (error.status === 401) return '로그인이 필요해요'
+  return error.message
 }
 
 // 사이드바 "공개 요청" → 공개 요청 목록 페이지로
@@ -297,10 +292,14 @@ function reportChat() {
 }
 function leaveChat(chat) {
   // 목록에서 제거하고, 열려 있던 대화면 다른 대화로 넘어간다
+  // TODO: 친구 AI 대화에는 삭제·나가기 API 가 아직 없다 (지금은 화면에서만 사라진다)
   const list = activeTab.value === 'received' ? receivedChats : sentChats
   list.value = list.value.filter((c) => c.id !== chat.id)
-  if (selectedId.value === chat.id) selectedId.value = chats.value[0]?.id ?? null
-  // TODO: 대화 나가기 API 연결
+  if (selectedId.value === chat.id) {
+    current.value = null
+    selectedId.value = null
+    if (chats.value[0]) openChat(chats.value[0])
+  }
 }
 </script>
 
@@ -403,16 +402,27 @@ function leaveChat(chat) {
             v-model="draft"
             class="field"
             type="text"
+            maxlength="2000"
             :placeholder="`${current.name}님의 AI에게 말을 걸어보세요`"
           />
-          <button type="submit" class="send">전송</button>
+          <button type="submit" class="send" :disabled="streaming">
+            {{ streaming ? '전송 중…' : '전송' }}
+          </button>
         </form>
       </div>
     </div>
 
     <!-- 선택된 대화가 없을 때 -->
     <div v-else class="detail empty-detail">
-      <p>왼쪽에서 대화를 선택해 주세요</p>
+      <p v-if="listLoading">대화를 불러오는 중이에요…</p>
+      <p v-else-if="chats.length === 0">
+        {{
+          activeTab === 'received'
+            ? '아직 내 AI 와 대화한 사람이 없어요'
+            : '아직 친구의 AI 와 나눈 대화가 없어요'
+        }}
+      </p>
+      <p v-else>왼쪽에서 대화를 선택해 주세요</p>
     </div>
   </div>
 </template>
@@ -704,6 +714,11 @@ function leaveChat(chat) {
   white-space: nowrap;
   cursor: pointer;
   transition: filter 0.2s;
+}
+/* 답변을 받는 중에는 겹쳐 보낼 수 없다 */
+.send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .send:hover {
   filter: brightness(1.05);

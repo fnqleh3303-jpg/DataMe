@@ -26,6 +26,8 @@ import BaseModal from '@/components/common/BaseModal.vue'
 import avatarDefault from '@/assets/icons/avatar-default.svg'
 import { withParticle } from '@/utils/korean'
 import { searchUsers } from '@/api/user'
+import { useFollowStore } from '@/stores/follow'
+import { useToastStore } from '@/stores/toast'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -33,8 +35,25 @@ const props = defineProps({
 
 const emit = defineEmits(['close'])
 
-// 팔로우 상태는 화면 안에서만 바뀐다 (팔로우 API 연결 전)
-const followState = ref({})
+/*
+  팔로우 상태는 스토어가 들고 있다 (친구 프로필·팔로우 목록과 공유).
+  검색 응답에 "팔로우 중인지" 가 없어서, 스토어가 내 팔로잉 목록과 대조해준다.
+*/
+const follow = useFollowStore()
+const toast = useToastStore()
+
+async function onFollow(person) {
+  const result = await follow.toggle(person.userId)
+  if (!result.ok && result.message) {
+    toast.show(result.message)
+    return
+  }
+  if (result.ok) {
+    toast.show(
+      result.following ? `${person.name}을 팔로우했어요.` : `${person.name} 팔로우를 취소했어요.`,
+    )
+  }
+}
 
 const keyword = ref('')
 const trimmed = computed(() => keyword.value.trim())
@@ -112,11 +131,13 @@ function goProfile() {
   remember(keyword.value)
 }
 
-// 다시 열 때마다 검색어를 비운다
+// 다시 열 때마다 검색어를 비우고, 팔로우 상태를 준비한다
 watch(
   () => props.open,
   (open) => {
-    if (open) keyword.value = ''
+    if (!open) return
+    keyword.value = ''
+    follow.ensureLoaded()
   },
 )
 </script>
@@ -217,15 +238,16 @@ watch(
           </RouterLink>
 
           <!-- 시안 Add — #eef7f0 바탕 + #53a66f 보더 (8-2 팔로우 버튼과 같은 색) -->
-          <!-- TODO: 팔로우 API 가 붙으면 서버 상태를 받아 쓴다 (지금은 화면 안에서만 바뀐다) -->
+          <!-- 스토어 state 를 직접 읽는다 (함수로 감싸면 Set 교체를 못 따라간다) -->
           <button
             type="button"
             class="follow"
-            :class="{ done: followState[person.userId] }"
-            :aria-pressed="Boolean(followState[person.userId])"
-            @click="followState[person.userId] = !followState[person.userId]"
+            :class="{ done: follow.followingIds.has(person.userId) }"
+            :aria-pressed="follow.followingIds.has(person.userId)"
+            :disabled="follow.pendingIds.has(person.userId)"
+            @click="onFollow(person)"
           >
-            {{ followState[person.userId] ? '팔로잉' : '팔로우' }}
+            {{ follow.followingIds.has(person.userId) ? '팔로잉' : '팔로우' }}
           </button>
         </li>
       </ul>
@@ -504,6 +526,11 @@ watch(
 }
 .follow.done:hover {
   background: var(--dm-surface-violet-18);
+}
+/* 요청이 나가 있는 동안 (연타 방지) */
+.follow:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* ── 빈 상태 ──────────────────────────────── */

@@ -38,16 +38,21 @@
      API 가 생기면 friend 에 응답을 담기만 하면 아래 화면은 그대로 동작한다.
 -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import { useRoute, useRouter } from 'vue-router'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import RelationSetupModal from '@/components/friend/RelationSetupModal.vue'
 import MatchModal from '@/components/friend/MatchModal.vue'
+import * as personaApi from '@/api/personaChat'
+import { useToastStore } from '@/stores/toast'
+import { useFollowStore } from '@/stores/follow'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToastStore()
+const follow = useFollowStore()
 
 /*
   ⚠️ 공개 프로필 조회 API 가 아직 없다.
@@ -109,15 +114,72 @@ watch(activeView, () => {
   picked.value = null
 })
 
-// 팔로우 눌림 상태 — ⚠️ 화면 안에서만 바뀐다 (백엔드가 붙으면 실제 요청으로)
-const isFollowing = ref(false)
+/*
+  ── 팔로우 ───────────────────────────────────
+  상태는 스토어가 들고 있다 (사용자 검색·팔로우 목록과 공유).
+  주소의 :id 가 이 사람의 userId 다.
+*/
+const ownerId = computed(() => Number(route.params.id) || null)
+// 스토어 state 를 직접 읽는다 (함수로 감싸면 Set 교체를 못 따라간다)
+const isFollowing = computed(() => follow.followingIds.has(ownerId.value))
+const followPending = computed(() => follow.pendingIds.has(ownerId.value))
 
-function startChat(payload) {
-  // 메시지함의 "보낸 대화" 탭에서 이 친구의 AI 와 대화를 시작한다
-  // TODO: 고른 관계(payload.relation)·메모는 대화 시작 API 가 생기면 함께 전달
-  void payload
-  setupOpen.value = false
-  router.push({ path: '/messages', query: { tab: 'sent', friend: friend.value?.name } })
+onMounted(() => follow.ensureLoaded())
+
+async function onFollow() {
+  if (!ownerId.value) return
+  const wasFollowing = isFollowing.value
+  const result = await follow.toggle(ownerId.value)
+  if (!result.ok) {
+    if (result.message) toast.show(result.message)
+    return
+  }
+  const name = friend.value?.name ?? '상대'
+  toast.show(wasFollowing ? `${name} 팔로우를 취소했어요.` : `${name}을 팔로우했어요.`)
+}
+
+/*
+  ── 친구 AI 와 대화 시작 ─────────────────────
+  관계 설정 상자에서 고른 값으로 대화를 만들고(POST /persona-chats),
+  메시지함의 "보낸 대화" 탭에서 그 대화를 열어 준다.
+*/
+const starting = ref(false)
+
+async function startChat({ relationName, isCustom, isAnonymous }) {
+  // 주소의 :id 가 페르소나 주인의 사용자 ID 다
+  const ownerId = Number(route.params.id)
+  if (!ownerId) {
+    toast.show('상대를 찾을 수 없어요')
+    return
+  }
+  if (starting.value) return
+  starting.value = true
+
+  try {
+    const { personaChatId } = await personaApi.createChat({
+      ownerId,
+      relationName,
+      isCustom,
+      isAnonymous,
+    })
+    setupOpen.value = false
+    router.push({ path: '/messages', query: { tab: 'sent', chat: personaChatId } })
+  } catch (error) {
+    // 명세의 실패 이유를 사람 말로 (403 공개 안 함 / 404 없음 / 422 분석 미완료)
+    toast.show(
+      error.status === 403
+        ? '상대가 프로필을 공개하지 않아 대화할 수 없어요'
+        : error.status === 404
+          ? '상대를 찾을 수 없어요'
+          : error.status === 422
+            ? '상대의 분석이 아직 끝나지 않아 대화할 수 없어요'
+            : error.status === 400
+              ? '관계 설명을 다시 확인해주세요'
+              : error.message,
+    )
+  } finally {
+    starting.value = false
+  }
 }
 </script>
 
@@ -146,14 +208,14 @@ function startChat(payload) {
             <!--
               시안 Add(친구 추가) 자리 — 기능이 팔로우로 바뀌어 문구만 갈았다.
               색은 시안 그대로 #eef7f0 바탕 + #53a66f 보더 (이 화면의 초록 계열)
-              ⚠️ 누른 상태는 아직 화면 안에서만 바뀐다 (백엔드 없음)
             -->
             <button
               type="button"
               class="mini add"
               :class="{ done: isFollowing }"
               :aria-pressed="isFollowing"
-              @click="isFollowing = !isFollowing"
+              :disabled="followPending"
+              @click="onFollow"
             >
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                 <path
@@ -220,6 +282,7 @@ function startChat(payload) {
         :open="setupOpen"
         :name="friend.name"
         :relation="friend.relation"
+        :starting="starting"
         @close="setupOpen = false"
         @start="startChat"
       />
