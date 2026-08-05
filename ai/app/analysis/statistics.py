@@ -123,6 +123,8 @@ def reply_speed(conversation: Conversation) -> int:
     """응답 시간 중앙값을 점수로 환산한다.
 
     평균 대신 중앙값을 쓴다. 자다 깨서 답한 한 건이 전체를 왜곡하기 때문이다.
+    BE 는 50 초과를 토끼형, 미만을 거북이형으로 해석한다. 구간표는 빠를수록
+    높은 점수여야 한다.
     """
     gaps = _reply_gaps(conversation)
 
@@ -144,6 +146,8 @@ def participation_rate(conversation: Conversation) -> int:
     5 명이 참여하는 대화에서 20% 는 평균적인 참여이므로, 단순 비율이 아니라
     기대치(100 / 참여자 수) 대비로 환산한다. 기대치와 같으면 50 이 되는데
     중립값을 쓸 수 없으므로 발화 길이 비율로 한 번 더 판정한다.
+
+    BE 는 50 초과를 진행자형, 미만을 청중형으로 해석한다.
     """
     total = len(conversation.messages)
 
