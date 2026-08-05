@@ -2,8 +2,8 @@ package com.b204.datame.public_request.domain;
 
 import com.b204.datame.persona.domain.PersonaChat;
 import com.b204.datame.public_chat.domain.PublicChatEntity;
-import com.b204.datame.public_request.Exception.PublicRequestErrorCode;
-import com.b204.datame.public_request.Exception.PublicRequestException;
+import com.b204.datame.public_request.exception.PublicRequestErrorCode;
+import com.b204.datame.public_request.exception.PublicRequestException;
 import com.b204.datame.user.domain.UserEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

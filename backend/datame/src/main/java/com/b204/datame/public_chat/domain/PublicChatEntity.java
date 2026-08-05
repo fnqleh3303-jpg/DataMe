@@ -43,6 +43,10 @@ public class PublicChatEntity {
     private static final int MAX_RELATION_NAME_LENGTH = 100;
     private static final int MAX_TITLE_LENGTH = 100;
     private static final int MAX_SUMMARY_LENGTH = 500;
+    private static final int MAX_VISITOR_NAME_LENGTH = 40;
+    private static final int MAX_VISITOR_NICKNAME_LENGTH = 40;
+    private static final String ANONYMOUS_VISITOR_NAME = "누군가";
+    private static final String ANONYMOUS_VISITOR_NICKNAME = "익명";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,6 +60,17 @@ public class PublicChatEntity {
     /** 공개 요청 당시의 관계 이름을 보존한다. */
     @Column(name = "relation_name", nullable = false, length = MAX_RELATION_NAME_LENGTH)
     private String relationName;
+
+    /** 공개 요청 당시 방문자의 표시 이름 스냅샷이다. */
+    @Column(name = "visitor_name", nullable = false, length = MAX_VISITOR_NAME_LENGTH)
+    private String visitorName;
+
+    /** 공개 요청 당시 방문자의 표시 닉네임 스냅샷이다. */
+    @Column(name = "visitor_nickname", nullable = false, length = MAX_VISITOR_NICKNAME_LENGTH)
+    private String visitorNickname;
+
+    @Column(name = "is_anonymous", nullable = false)
+    private boolean isAnonymous;
 
     /** 승인 전에는 없고, 승인과 동시에 채워진다. */
     @Column(name = "title", length = MAX_TITLE_LENGTH)
@@ -82,19 +97,41 @@ public class PublicChatEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    private PublicChatEntity(UserEntity personaOwner, String relationName) {
+    private PublicChatEntity(
+            UserEntity personaOwner,
+            UserEntity visitor,
+            String relationName,
+            boolean isAnonymous
+    ) {
         this.personaOwner = Objects.requireNonNull(personaOwner, "personaOwner는 필수입니다.");
+        UserEntity requiredVisitor = Objects.requireNonNull(visitor, "visitor는 필수입니다.");
         this.relationName = requireText(
                 relationName,
                 MAX_RELATION_NAME_LENGTH,
                 "relationName"
         );
+        this.isAnonymous = isAnonymous;
+        this.visitorName = isAnonymous
+                ? ANONYMOUS_VISITOR_NAME
+                : requireText(requiredVisitor.getName(), MAX_VISITOR_NAME_LENGTH, "visitorName");
+        this.visitorNickname = isAnonymous
+                ? ANONYMOUS_VISITOR_NICKNAME
+                : requireText(
+                        requiredVisitor.getNickname(),
+                        MAX_VISITOR_NICKNAME_LENGTH,
+                        "visitorNickname"
+                );
         this.status = PublicChatStatus.PENDING;
     }
 
     /** PublicRequest 생성 시 함께 만들 승인 대기 상태의 공개 대화다. */
-    public static PublicChatEntity pending(UserEntity personaOwner, String relationName) {
-        return new PublicChatEntity(personaOwner, relationName);
+    public static PublicChatEntity pending(
+            UserEntity personaOwner,
+            UserEntity visitor,
+            String relationName,
+            boolean isAnonymous
+    ) {
+        return new PublicChatEntity(personaOwner, visitor, relationName, isAnonymous);
     }
 
     /**
