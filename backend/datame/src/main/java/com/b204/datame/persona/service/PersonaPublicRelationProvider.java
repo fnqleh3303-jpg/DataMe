@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * 페르소나 주인이 방문자에게 공개한 관계 ID 목록을 조립한다.
  *
- * <p>이 목록이 AI 요청의 {@code relationId} 배열이 된다. FastAPI는 이 값으로 Qdrant의 지식·말투
+ * <p>이 목록이 AI 요청의 {@code relationIds} 배열이 된다. FastAPI는 이 값으로 Qdrant의 지식·말투
  * 청크를 필터링하고, 결과가 없으면 필터를 빼고 재검색한다(종합 폴백).</p>
  *
  * <p>유효한 공개 판정은 공유 설정 화면과 반드시 같아야 한다. 설정값이 켜져 있어도 해당 관계의
