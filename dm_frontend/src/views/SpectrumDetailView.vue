@@ -16,57 +16,51 @@
   (예전에는 여기에도 관계 필터가 있었는데 프로필과 중복이라 뺐다)
 -->
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import SpectrumRadar from '@/components/review/SpectrumRadar.vue'
+import { RELATION_LABELS, fetchSpectrum, resolveRelationId } from '@/api/profile'
 
 // 프로필에서 고른 관계 (?relation=friend) — 없거나 이상하면 종합
-const RELATION_LABELS = {
-  all: '종합',
-  friend: '친구',
-  lover: '연인',
-  family: '가족',
-  coworker: '동료',
-  etc: '기타',
-}
 const route = useRoute()
 const relation = RELATION_LABELS[route.query.relation] ? String(route.query.relation) : 'all'
 const relationLabel = RELATION_LABELS[relation]
 
 // 순서가 레이더 꼭짓점 순서다 (12시부터 시계 방향)
 const AXES = [
-  { key: 'stability', label: '관계 안정성' },
-  { key: 'energy', label: '성향 에너지' },
-  { key: 'empathy', label: '공감 반응' },
-  { key: 'speed', label: '답장 속도' },
-  { key: 'participation', label: '대화 참여도' },
-  { key: 'expression', label: '표현 풍부도' },
+  { key: 'stability', code: 'STABLE_RELATIONSHIP', label: '관계 안정성' },
+  { key: 'energy', code: 'PREFERENCE_ENERGY', label: '성향 에너지' },
+  { key: 'empathy', code: 'REACTION', label: '공감 반응' },
+  { key: 'speed', code: 'REPLY_SPEED', label: '답장 속도' },
+  { key: 'participation', code: 'PARTICIPATION_RATE', label: '대화 참여도' },
+  { key: 'expression', code: 'EXPRESSION', label: '표현 풍부도' },
 ]
 
 /*
-  ⚠️ 관계별 점수는 모두 더미다. 시안에 정의된 건 '종합' 하나뿐이라
-     나머지는 관계 특성이 드러나게 임시로 넣었다.
-     (친구=참여·농담 높음 / 연인=공감·표현 높음 / 가족=안정성 높고 답장 느림 / 동료=답장 빠르고 표현 낮음)
-     백엔드가 붙으면 SCORES 만 API 응답으로 바꾸면 된다.
+  점수는 GET /profiles/me/relations/{id}/spectrum 에서 받아온다.
+  아직 분석 전이면 404 라 null 이 오고, 화면은 안내 문구를 보여준다.
 */
-const SCORES = {
-  all: [72, 64, 81, 43, 68, 75],
-  friend: [78, 72, 84, 61, 80, 82],
-  lover: [66, 81, 90, 74, 71, 88],
-  family: [83, 52, 76, 35, 58, 61],
-  coworker: [70, 47, 62, 88, 66, 54],
-  etc: [61, 58, 70, 52, 60, 65],
-}
+const spectrum = ref(null)
+const loading = ref(true)
+const loadError = ref('')
 
-/*
-  축마다 서로 반대인 유형 한 쌍 (성향 검사처럼 양쪽 % 로 보여준다).
-  살짝 부정적인 뉘앙스의 유형이 왼쪽, 반대 성향이 오른쪽이다.
-  (불안형·악마·거북이(느린 답장)·과묵형 ← / → 안정형·천사·토끼·풍부형)
-    · scoreSide — 축 점수가 어느 쪽 유형의 비중인지 (모두 오른쪽 유형 기준:
-      답장 속도 점수도 빠름 = 토끼 쪽이라 오른쪽이다)
-    · color — 축마다 다른 막대 색 (말습관 무지개 토큰을 돌려 쓴다)
-  ⚠️ 관계 안정성 쌍은 지정받지 못해 기존 유형 이름(불안형/안정형)을 썼다.
-*/
+onMounted(async () => {
+  try {
+    const relationId = await resolveRelationId(relation)
+    if (relationId) spectrum.value = await fetchSpectrum(relationId)
+  } catch (error) {
+    loadError.value = error?.message ?? '스펙트럼을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+})
+
+// 지표코드 → 점수. 아직 없으면 0 으로 둔다 (레이더가 찌그러지지 않게)
+const scoreByCode = computed(() =>
+  Object.fromEntries((spectrum.value?.metrics ?? []).map((m) => [m.code, m.score])),
+)
+const hasProfile = computed(() => (spectrum.value?.metrics?.length ?? 0) > 0)
+
 const AXIS_PAIRS = {
   stability: { left: '불안형', right: '안정형', scoreSide: 'right', color: 'var(--dm-rainbow-5)' },
   energy: { left: '공주', right: '장군', scoreSide: 'right', color: 'var(--dm-rainbow-3)' },
@@ -85,7 +79,9 @@ const AXIS_PAIRS = {
   화면에 그려지는 점수 — 관계는 프로필에서 정해져 들어오므로
   이 화면 안에서 바뀌지 않는다. (예전의 필터 전환 트윈은 필터와 함께 뺐다)
 */
-const metrics = computed(() => AXES.map((axis, i) => ({ ...axis, score: SCORES[relation][i] })))
+const metrics = computed(() =>
+  AXES.map((axis) => ({ ...axis, score: scoreByCode.value[axis.code] ?? 0 })),
+)
 
 /*
   성향 검사식 양쪽 % 목록.
@@ -93,9 +89,9 @@ const metrics = computed(() => AXES.map((axis, i) => ({ ...axis, score: SCORES[r
   막대는 강한 쪽 끝에서부터 그 비중만큼 색이 칠해진다.
 */
 const pairItems = computed(() =>
-  AXES.map((axis, i) => {
+  AXES.map((axis) => {
     const pair = AXIS_PAIRS[axis.key]
-    const score = Math.round(SCORES[relation][i])
+    const score = Math.round(scoreByCode.value[axis.code] ?? 0)
     const leftPct = pair.scoreSide === 'left' ? score : 100 - score
     const rightPct = 100 - leftPct
     const dominant = leftPct >= rightPct ? 'left' : 'right'
@@ -132,6 +128,12 @@ function setActive(key) {
         </div>
         <p class="desc">대화 방식과 관계 속 반응을 간단하게 정리했어요.</p>
       </header>
+
+      <p v-if="loadError" class="notice">{{ loadError }}</p>
+      <p v-else-if="loading" class="notice">불러오는 중이에요…</p>
+      <p v-else-if="!hasProfile" class="notice">
+        이 관계의 분석 결과가 아직 없어요. 메인 화면에서 대화를 업로드하면 분석이 시작돼요.
+      </p>
 
       <SpectrumRadar
         :metrics="metrics"
@@ -227,6 +229,18 @@ function setActive(key) {
 </template>
 
 <style scoped>
+/* 분석 전 · 로딩 · 오류 안내 */
+.notice {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+  text-align: center;
+}
+
 .page {
   flex: 1;
   display: flex;

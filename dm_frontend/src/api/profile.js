@@ -15,10 +15,43 @@
 // ────────────────────────────────────────────────────────────
 
 import { api } from '@/api/client'
+import { fetchRelations } from '@/api/analysis'
 
 // 서버 응답은 { code, message, data } 봉투에 담겨 온다
 function unwrap(response) {
   return response?.data ?? null
+}
+
+/*
+  ── 관계 key ↔ relationId ────────────────────
+  화면끼리는 ?relation=friend 같은 key 로 오가고, 서버는 relationId 를 쓴다.
+  상세 화면들이 각자 관계 목록을 받지 않도록 여기서 한 번만 받아 재사용한다.
+*/
+const KEY_BY_TYPE = {
+  overall: 'all',
+  friend: 'friend',
+  romantic: 'lover',
+  family: 'family',
+  colleague: 'coworker',
+  other: 'etc',
+}
+
+export const RELATION_LABELS = {
+  all: '종합',
+  friend: '친구',
+  lover: '연인',
+  family: '가족',
+  coworker: '동료',
+  etc: '기타',
+}
+
+let relationCache = null
+
+/** 관계 key('friend')로 서버 relationId 를 얻는다. 못 찾으면 null. */
+export async function resolveRelationId(key = 'all') {
+  relationCache ??= await fetchRelations()
+  const found = (relationCache ?? []).find((item) => KEY_BY_TYPE[item.relationType] === key)
+  return found?.relationId ?? null
 }
 
 // 프로필이 아직 없으면 null 로 돌려준다 (화면에서 안내 문구를 띄우도록)
@@ -49,6 +82,52 @@ export function fetchWordHabits(relationId) {
 
 export function fetchRelationComparison(relationId) {
   return getOrNull(`/profiles/me/relations/${relationId}/comparison`)
+}
+
+/*
+  ── 이전 기록 ────────────────────────────────
+  프로필은 분석할 때마다 갱신되고, 그 시점들이 기록으로 쌓인다.
+  목록의 snapshotProfileId 가 "그때로 되돌려 보는" 기준점이다.
+*/
+
+/**
+ * 이전 기록 목록 — GET /profiles/me/history
+ * @returns {Promise<{items: Array<{snapshotProfileId, snapshotAt, updatedRelationId, relationType, conversationType}>, page, size, hasNext}|null>}
+ */
+export function fetchProfileHistory({ page = 0, size = 20 } = {}) {
+  return getOrNull(`/profiles/me/history?page=${page}&size=${size}`)
+}
+
+/**
+ * 그 시점의 관계 프로필 — GET /profiles/me/history/{snapshotProfileId}/relations/{relationId}
+ * profile · spectrum · wordHabits · comparison 을 한 번에 준다.
+ * (종합을 조회하면 comparison 은 null)
+ */
+export function fetchProfileHistoryDetail(snapshotProfileId, relationId) {
+  return getOrNull(`/profiles/me/history/${snapshotProfileId}/relations/${relationId}`)
+}
+
+/**
+ * 지금 프로필 또는 과거 시점 프로필을 같은 모양으로 받아온다.
+ * snapshotProfileId 가 있으면 그때의 기록을, 없으면 현재 값을 준다.
+ * 두 응답이 같은 구조(spectrum/wordHabits/comparison)라 화면은 구분할 필요가 없다.
+ */
+export async function fetchProfileBundleAt(
+  relationId,
+  { snapshotProfileId = null, withComparison = true } = {},
+) {
+  if (!snapshotProfileId) {
+    const bundle = await fetchProfileBundle(relationId, { withComparison })
+    return { ...bundle, snapshotAt: null }
+  }
+
+  const detail = await fetchProfileHistoryDetail(snapshotProfileId, relationId)
+  return {
+    spectrum: detail?.spectrum ?? null,
+    wordHabits: detail?.wordHabits ?? null,
+    comparison: detail?.comparison ?? null,
+    snapshotAt: detail?.snapshotAt ?? null,
+  }
 }
 
 /**

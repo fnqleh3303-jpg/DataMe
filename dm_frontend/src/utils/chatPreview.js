@@ -127,9 +127,7 @@ export function summarizeChat(text) {
     if (dateOnly && line.length < 30) currentDate = toDate(dateOnly[1], dateOnly[2], dateOnly[3])
   }
 
-  const participants = [...senders.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([name]) => name)
+  const participants = [...senders.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name)
 
   return { format, participants, messageCount, excludedCount, firstDate, lastDate }
 }

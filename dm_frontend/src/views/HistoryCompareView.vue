@@ -12,32 +12,53 @@
   ⚠️ 예전에는 요약 · 지표별 변화 · 역할 변화 박스가 함께 있었는데 모두 걷어냈다.
      지금은 기록 목록 하나만 두고, 줄마다 날짜와 "얼마나 지났는지"만 보여준다.
 
-  ⚠️ 기록 값은 아직 더미다. 기록 목록 API 가 붙으면 records 만 갈아끼우면 된다.
+  목록은 GET /profiles/me/history 로 받는다.
+  줄을 누르면 그 기록이 갱신한 관계로 프로필을 연다.
 -->
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { fetchProfileHistory } from '@/api/profile'
 
-// ⚠️ 더미 — 실제로는 서버가 내 프로필 기록 목록을 내려준다
-const records = [
-  { id: 'now', date: '2026.07.20' },
-  { id: '3m', date: '2026.04.20' },
-  { id: '6m', date: '2026.01.18' },
-  { id: '1y', date: '2025.07.22' },
-]
+// 기록의 관계를 프로필 화면이 쓰는 key 로 옮긴다 (?relation=friend)
+const KEY_BY_TYPE = {
+  overall: 'all',
+  friend: 'friend',
+  romantic: 'lover',
+  family: 'family',
+  colleague: 'coworker',
+  other: 'etc',
+}
+
+const items = ref([])
+const loading = ref(true)
+const loadError = ref('')
+
+onMounted(async () => {
+  try {
+    const slice = await fetchProfileHistory({ size: 20 })
+    items.value = slice?.items ?? []
+  } catch (error) {
+    loadError.value = error?.message ?? '이전 기록을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+})
+
+// 2026-07-20T13:30:00 → 2026.07.20
+function formatDate(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}.${month}.${day}`
+}
 
 /*
-  '2026.04.20' → 지금으로부터 얼마나 지났는지.
+  지금으로부터 얼마나 지났는지.
   달 수로 세고 12달이 넘으면 해로 바꾼다.
   그 달의 날짜가 아직 안 지났으면(4월 20일 기록을 5월 3일에 보면) 한 달을 빼서
   실제보다 오래된 것처럼 보이지 않게 한다.
 */
-function timeAgo(text) {
-  const [year, month, day] = text.split('.').map(Number)
-  if (!year || !month || !day) return ''
-
-  const then = new Date(year, month - 1, day)
+function timeAgo(then) {
   const now = new Date()
-
   let months = (now.getFullYear() - then.getFullYear()) * 12 + (now.getMonth() - then.getMonth())
   if (now.getDate() < then.getDate()) months -= 1
 
@@ -46,7 +67,21 @@ function timeAgo(text) {
   return `${Math.floor(months / 12)}년 전`
 }
 
-const rows = computed(() => records.map((record) => ({ ...record, ago: timeAgo(record.date) })))
+const rows = computed(() =>
+  items.value
+    .map((item) => {
+      const at = new Date(item.snapshotAt)
+      if (Number.isNaN(at.getTime())) return null
+      return {
+        id: item.snapshotProfileId,
+        date: formatDate(at),
+        ago: timeAgo(at),
+        // 그 기록이 갱신한 관계로 프로필을 열어준다
+        relationKey: KEY_BY_TYPE[item.relationType] ?? 'all',
+      }
+    })
+    .filter(Boolean),
+)
 </script>
 
 <template>
@@ -60,11 +95,21 @@ const rows = computed(() => records.map((record) => ({ ...record, ago: timeAgo(r
       <section class="panel">
         <h2 class="section-title">기록 목록</h2>
 
-        <!-- 각 줄 전체가 링크 → 5-1 프로필 -->
-        <ul class="records">
+        <p v-if="loadError" class="notice">{{ loadError }}</p>
+        <p v-else-if="loading" class="notice">불러오는 중이에요…</p>
+        <p v-else-if="!rows.length" class="notice">
+          아직 기록이 없어요. 대화를 분석하면 그때마다 기록이 쌓여요.
+        </p>
+
+        <!--
+          각 줄 전체가 링크 → 5-1 프로필.
+          snapshot 을 함께 넘겨야 "그때의 프로필"이 열린다.
+          (relation 만 넘기면 지금 프로필이 그 관계로 열려 버린다)
+        -->
+        <ul v-else class="records">
           <li v-for="(row, index) in rows" :key="row.id">
             <RouterLink
-              to="/profile"
+              :to="`/profile?relation=${row.relationKey}&snapshot=${row.id}`"
               class="card record"
               :class="{ now: index === 0 }"
               :aria-label="`${row.date} 기록 프로필 보기`"
@@ -94,6 +139,18 @@ const rows = computed(() => records.map((record) => ({ ...record, ago: timeAgo(r
 </template>
 
 <style scoped>
+/* 로딩 · 오류 · 기록 없음 안내 */
+.notice {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+  text-align: center;
+}
+
 .page {
   flex: 1;
   display: flex;

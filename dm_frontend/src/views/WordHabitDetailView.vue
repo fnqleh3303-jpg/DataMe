@@ -11,7 +11,9 @@
     · 가로   — 순위·단어·막대·횟수 한 줄씩 (시안의 숨은 TopWords 구성)
 -->
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { RELATION_LABELS, fetchWordHabits, resolveRelationId } from '@/api/profile'
 import WordCloudField from '@/components/word/WordCloudField.vue'
 import WordFrequencyChart from '@/components/word/WordFrequencyChart.vue'
 import iconBubble from '@/assets/icons/view-bubble.svg'
@@ -26,30 +28,70 @@ const views = [
 const activeView = ref('bubble')
 
 /*
-  ⚠️ 값은 모두 더미다. x/y 는 구름 상자(560×340) 기준 단어 중심 위치(%),
-     size 는 글자 크기(px) — 시안 좌표를 환산한 값이다.
+  ── 배치 틀 ──────────────────────────────────
+  단어 위치·글자 크기는 시안이 정한 자리를 그대로 쓰고, 어떤 단어가 몇 번
+  쓰였는지만 서버 값으로 채운다. (x/y 는 구름 상자 560×340 기준 중심 위치 %)
 */
-const words = [
-  { text: '근데', count: 1240, size: 52, x: 30, y: 21.9, bold: true },
-  { text: '진짜', count: 986, size: 44, x: 68.1, y: 16.8, bold: true },
-  { text: '좋겠습니다', count: 754, size: 34, x: 50, y: 51, bold: true },
-  { text: '약간', count: 621, size: 26, x: 16, y: 54.9, bold: true },
-  { text: '할인', count: 543, size: 30, x: 84, y: 48.5, bold: true },
-  { text: 'ㅋㅋ', count: 305, size: 18, x: 29.9, y: 77.9, bold: true },
-  { text: '다양한', count: 280, size: 20, x: 62, y: 79.6, bold: true },
-  { text: '오늘', count: 265, size: 14, x: 10, y: 18.4, bold: false },
-  { text: '그냥', count: 190, size: 13, x: 88, y: 84.5, bold: false },
-  { text: '맞아', count: 170, size: 13, x: 44, y: 12.5, bold: false },
-  { text: '쿠폰', count: 150, size: 12, x: 9.9, y: 88.5, bold: false },
-  { text: '다른', count: 130, size: 11, x: 92, y: 28.7, bold: false },
+const SLOTS = [
+  { size: 52, x: 30, y: 21.9, bold: true },
+  { size: 44, x: 68.1, y: 16.8, bold: true },
+  { size: 34, x: 50, y: 51, bold: true },
+  { size: 26, x: 16, y: 54.9, bold: true },
+  { size: 30, x: 84, y: 48.5, bold: true },
+  { size: 18, x: 29.9, y: 77.9, bold: true },
+  { size: 20, x: 62, y: 79.6, bold: true },
+  { size: 14, x: 10, y: 18.4, bold: false },
+  { size: 13, x: 88, y: 84.5, bold: false },
+  { size: 13, x: 44, y: 12.5, bold: false },
+  { size: 12, x: 9.9, y: 88.5, bold: false },
+  { size: 11, x: 92, y: 28.7, bold: false },
 ]
 
-const stats = [
-  { label: '질문으로 끝나는 문장', value: '37%' },
-  { label: '공감 표현 하루 평균', value: '8회' },
-  { label: 'ㅋㅋ 사용 비중', value: '82%' },
-  { label: 'ㅎㅎ 사용 비중', value: '18%' },
-]
+// 프로필에서 고른 관계 (?relation=friend) — 없거나 이상하면 종합
+const route = useRoute()
+const relation = RELATION_LABELS[route.query.relation] ? String(route.query.relation) : 'all'
+const relationLabel = RELATION_LABELS[relation]
+
+const habits = ref(null)
+const loading = ref(true)
+const loadError = ref('')
+
+onMounted(async () => {
+  try {
+    const relationId = await resolveRelationId(relation)
+    if (relationId) habits.value = await fetchWordHabits(relationId)
+  } catch (error) {
+    loadError.value = error?.message ?? '말습관을 불러오지 못했어요.'
+  } finally {
+    loading.value = false
+  }
+})
+
+// 많이 쓴 단어부터 배치 틀에 채운다 (칸보다 많으면 잘라낸다)
+const words = computed(() =>
+  SLOTS.map((slot, index) => {
+    const item = habits.value?.wordCount?.[index]
+    return item ? { ...slot, text: item.word, count: item.count } : null
+  }).filter(Boolean),
+)
+
+const hasProfile = computed(() => words.value.length > 0)
+
+// 서버 wordAnalysis → 화면 숫자 네 칸
+const stats = computed(() => {
+  const a = habits.value?.wordAnalysis
+  if (!a) return []
+  return [
+    { label: '질문으로 끝나는 문장', value: `${a.questionRate}%` },
+    { label: '공감 표현 하루 평균', value: `${a.empathyDayAvg}회` },
+    { label: 'ㅋㅋ 사용 비중', value: `${a.lmaoRate}%` },
+    { label: 'ㅎㅎ 사용 비중', value: `${a.lolRate}%` },
+  ]
+})
+
+// AI 가 붙인 관찰 문장 (없으면 비워둔다)
+const observation = computed(() => habits.value?.wordAnalysis?.observation ?? '')
+const aiAnalysis = computed(() => habits.value?.wordAnalysis?.aiAnalysis ?? '')
 
 const feedbacks = ['맞아요', '애매해요', '아니에요']
 const picked = ref(null)
@@ -60,7 +102,11 @@ const picked = ref(null)
     <div class="column">
       <section class="card">
         <header class="head">
-          <h1 class="card-title"># 자주 쓰는 단어</h1>
+          <h1 class="card-title">
+            # 자주 쓰는 단어
+            <!-- 프로필에서 고른 관계 표시 (여기서는 바꿀 수 없다) -->
+            <span class="relation-pill">{{ relationLabel }}</span>
+          </h1>
           <div class="tabs" role="tablist">
             <button
               v-for="view in views"
@@ -79,9 +125,15 @@ const picked = ref(null)
           </div>
         </header>
 
+        <p v-if="loadError" class="notice">{{ loadError }}</p>
+        <p v-else-if="loading" class="notice">불러오는 중이에요…</p>
+        <p v-else-if="!hasProfile" class="notice">
+          이 관계의 분석 결과가 아직 없어요. 메인 화면에서 대화를 업로드하면 분석이 시작돼요.
+        </p>
+
         <!-- 버블: 잡아서 던질 수 있는 단어 구름 -->
         <WordCloudField
-          v-if="activeView === 'bubble'"
+          v-else-if="activeView === 'bubble'"
           :words="words"
           :width="560"
           :height="340"
@@ -99,16 +151,14 @@ const picked = ref(null)
         </li>
       </ul>
 
-      <section class="obs">
-        <div class="obs-card observation">
+      <section v-if="observation || aiAnalysis" class="obs">
+        <div v-if="observation" class="obs-card observation">
           <p class="obs-tag">관찰</p>
-          <p class="obs-body">"근데"를 대화 시작에 자주 사용해요.</p>
+          <p class="obs-body">{{ observation }}</p>
         </div>
-        <div class="obs-card interp">
+        <div v-if="aiAnalysis" class="obs-card interp">
           <p class="obs-tag">AI 해석</p>
-          <p class="obs-body">
-            새 의견을 바로 반박하기보다 앞선 맥락을 이어가려는 습관일 수 있어요.
-          </p>
+          <p class="obs-body">{{ aiAnalysis }}</p>
           <p class="obs-note">이 해석은 데이터 기반 추정이에요. 상황에 따라 다를 수 있어요.</p>
         </div>
       </section>
@@ -133,6 +183,29 @@ const picked = ref(null)
 </template>
 
 <style scoped>
+/* 분석 전 · 로딩 · 오류 안내 */
+.notice {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 14px;
+  line-height: 1.5;
+  color: #555;
+  text-align: center;
+}
+/* 제목 옆 관계 표시 */
+.relation-pill {
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--dm-surface-violet-16);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dm-text-heading);
+  vertical-align: middle;
+}
+
 .page {
   flex: 1;
   display: flex;
