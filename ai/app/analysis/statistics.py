@@ -18,6 +18,7 @@ from typing import Final
 from kiwipiepy import Kiwi
 
 from app.analysis.models import Conversation, Message
+from app.core.config import get_settings
 
 # 응답 간격이 이보다 크면 수면·장기 이탈로 보고 집계에서 제외한다
 _MAX_REPLY_GAP: Final = timedelta(hours=12)
@@ -36,8 +37,6 @@ _REPLY_SPEED_SLOWEST: Final = 15
 _UNKNOWN_SCORE: Final = 49
 
 # wordCount 산출 기준
-_WORD_TOP_N: Final = 10
-_WORD_MIN_COUNT: Final = 3
 _WORD_MAX_LENGTH: Final = 10  # 계약 제약과 동일
 
 # 명사·부사·형용사 어간과 채팅 특유의 기호성 표현을 대상으로 한다
@@ -246,11 +245,14 @@ def word_count(conversation: Conversation) -> tuple[tuple[str, int], ...]:
             form = _normalize_repeats(form)
             counter[form] += 1
 
+    settings = get_settings()
+
     return tuple(
         (word, count)
-        for word, count in counter.most_common(_WORD_TOP_N)
-        if count >= _WORD_MIN_COUNT
+        for word, count in counter.most_common(settings.word_top_n)
+        if count >= settings.word_min_count
     )
+
 
 
 def _rate(matched: int, total: int) -> int:
