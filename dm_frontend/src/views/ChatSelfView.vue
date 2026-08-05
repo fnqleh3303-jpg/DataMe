@@ -106,7 +106,6 @@ function toMessage(dto) {
     text: dto.content,
     time: formatTime(date),
     date: formatDate(date),
-    feedback: null,
   }
 }
 
@@ -205,7 +204,6 @@ async function send() {
             text: '',
             time: formatTime(),
             date: formatDate(),
-            feedback: null,
           })
           // push 한 원본이 아니라 배열이 감싼 반응형 프록시를 잡아야 글자가 실시간으로 그려진다
           aiMessage = messages.value[messages.value.length - 1]
@@ -260,12 +258,6 @@ async function confirmDelete() {
   // 열려 있던 대화를 지우면 새 대화 상태로 돌아간다
   if (selectedId.value === target.id) startNewChat()
   toast.show(`“${target.title}” 대화를 삭제했어요.`)
-}
-
-function setFeedback(message, value) {
-  // 같은 버튼을 다시 누르면 취소
-  message.feedback = message.feedback === value ? null : value
-  // TODO: 백엔드 피드백 API 가 생기면 연결
 }
 </script>
 
@@ -324,77 +316,6 @@ function setFeedback(message, value) {
                 <div class="msg-line">
                   <div class="bubble ai">{{ m.text }}</div>
                   <span class="msg-time">{{ m.time }}</span>
-                </div>
-                <!-- 좋아요/싫어요 (238:1321 / 238:1296) -->
-                <div class="feedback">
-                  <button
-                    type="button"
-                    class="fb-btn up"
-                    :class="{ on: m.feedback === 'up' }"
-                    aria-label="좋아요"
-                    @click="setFeedback(m, 'up')"
-                  >
-                    <svg
-                      width="31"
-                      height="31"
-                      viewBox="0 0 32 32"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <path
-                        d="M10.8546 22.7504H7.14961C6.43164 22.7504 5.84961 22.1684 5.84961 21.4504V14.9504C5.84961 14.2324 6.43164 13.6504 7.14961 13.6504H10.8546C10.9623 13.6504 11.0496 13.7377 11.0496 13.8454V22.5554C11.0496 22.6631 10.9623 22.7504 10.8546 22.7504Z"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                      />
-                      <path
-                        d="M11.0498 14.9496L13.5126 10.0241C13.6028 9.84359 13.6498 9.64454 13.6498 9.44272V7.14961C13.6498 6.43164 14.2318 5.84961 14.9498 5.84961C16.3857 5.84961 17.5498 7.01367 17.5498 8.44961V13.6496"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                      />
-                      <path
-                        d="M14.9498 13.6504H22.7462C23.6126 13.6504 24.2366 14.482 23.9943 15.3139L21.7226 23.1139C21.5609 23.6688 21.0524 24.0504 20.4744 24.0504H15.4883C15.1435 24.0504 14.8128 23.9134 14.569 23.6696L14.0306 23.1312C13.7868 22.8874 13.4561 22.7504 13.1113 22.7504H11.0498"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                      />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    class="fb-btn down"
-                    :class="{ on: m.feedback === 'down' }"
-                    aria-label="싫어요"
-                    @click="setFeedback(m, 'down')"
-                  >
-                    <svg
-                      width="31"
-                      height="31"
-                      viewBox="0 0 32 32"
-                      fill="none"
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      <path
-                        d="M20.3446 8.4498L24.0496 8.4498C24.7676 8.4498 25.3496 9.03183 25.3496 9.7498L25.3496 16.2498C25.3496 16.9678 24.7676 17.5498 24.0496 17.5498L20.3446 17.5498C20.2369 17.5498 20.1496 17.4625 20.1496 17.3548L20.1496 8.6448C20.1496 8.53711 20.2369 8.4498 20.3446 8.4498Z"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                      />
-                      <path
-                        d="M20.1504 16.2496L17.6876 21.1751C17.5974 21.3556 17.5504 21.5547 17.5504 21.7565L17.5504 24.0496C17.5504 24.7676 16.9684 25.3496 16.2504 25.3496C14.8144 25.3496 13.6504 24.1855 13.6504 22.7496L13.6504 17.5496"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                      />
-                      <path
-                        d="M16.2504 17.5498L8.45403 17.5498C7.58757 17.5498 6.9636 16.7182 7.20589 15.8863L9.47764 8.08628C9.63926 7.53138 10.1478 7.1498 10.7258 7.1498L15.7119 7.1498C16.0567 7.1498 16.3874 7.28677 16.6312 7.53056L17.1696 8.06904C17.4134 8.31284 17.7441 8.4498 18.0889 8.4498L20.1504 8.4498"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                      />
-                    </svg>
-                  </button>
                 </div>
               </div>
             </div>
@@ -687,74 +608,6 @@ function setFeedback(message, value) {
   30% {
     opacity: 1;
     transform: translateY(-4px);
-  }
-}
-
-/* ── 좋아요/싫어요 — 누르면 손이 움찔하며 보라색으로 강조 ── */
-.feedback {
-  display: flex;
-  gap: 2px;
-  margin-top: 6px;
-}
-.fb-btn {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--dm-text-muted);
-  cursor: pointer;
-  transition:
-    color 0.2s,
-    background 0.2s;
-}
-.fb-btn:hover {
-  color: var(--dm-blue-63);
-}
-.fb-btn svg {
-  display: block;
-}
-/* 눌린 상태: 보라 배경 알약 + 보라 아이콘 */
-.fb-btn.on {
-  background: var(--dm-blue-81-22);
-  color: var(--dm-blue-63);
-}
-/* 누르는 순간 손이 움찔 (좋아요는 위로 치켜들고, 싫어요는 아래로 꾹) */
-.fb-btn.up.on svg {
-  animation: thumbUpPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.fb-btn.down.on svg {
-  animation: thumbDownPop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-@keyframes thumbUpPop {
-  0% {
-    transform: none;
-  }
-  35% {
-    transform: translateY(-5px) rotate(-16deg) scale(1.3);
-  }
-  70% {
-    transform: translateY(1px) rotate(5deg) scale(1.05);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes thumbDownPop {
-  0% {
-    transform: none;
-  }
-  35% {
-    transform: translateY(5px) rotate(16deg) scale(1.3);
-  }
-  70% {
-    transform: translateY(-1px) rotate(-5deg) scale(1.05);
-  }
-  100% {
-    transform: none;
   }
 }
 

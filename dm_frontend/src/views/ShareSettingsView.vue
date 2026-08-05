@@ -411,7 +411,6 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
 
           <PublicConvoList
             class="convo-panel"
-            scope="me"
             :name="me.name"
             :convos="visibleConvos"
             :view-label="isOverall ? '' : relationLabel"
@@ -445,7 +444,6 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
     <!-- 8-4. 공개 대화 상세 — 상대가 보는 것과 같게 미리보기 안에서도 열린다 -->
     <PublicConvoDetail
       :convo="picked"
-      scope="me"
       :name="me.name"
       :relation="isOverall ? '종합' : relationLabel"
       @close="picked = null"
