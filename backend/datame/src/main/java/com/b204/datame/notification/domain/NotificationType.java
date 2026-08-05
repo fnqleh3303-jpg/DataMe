@@ -14,6 +14,13 @@ public enum NotificationType {
     // 분석이 실패했다.
     ANALYSIS_FAILED,
 
+    // 공개 대화 생성
+    PUBLIC_REQUEST_PENDING,
+    // 공개 대화 승인
+    PUBLIC_REQUEST_APPROVE,
+    // 공개 대화 거절
+    PUBLIC_REQUEST_REJECT
+
     // 다른 사용자가 나를 새로 팔로우했다.
     NEW_FOLLOW,
 

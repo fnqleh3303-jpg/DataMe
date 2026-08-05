@@ -7,6 +7,7 @@ import com.b204.datame.persona.exception.PersonaException;
 import com.b204.datame.profile.exception.ProfileException;
 import com.b204.datame.profile.share.exception.ProfileShareException;
 import com.b204.datame.analysis.exception.AnalysisException;
+import com.b204.datame.public_request.Exception.PublicRequestException;
 import com.b204.datame.user.Exception.UserException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -115,6 +116,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(StorageException.class)
     public ResponseEntity<ApiResponse<Void>> handleAnalysis(StorageException e) {
         log.warn("파일 저장소에서 예외 발생: {}", e.getMessage());
+        return ResponseEntity
+                .status(e.getErrorCode().getStatus())
+                .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
+    }
+
+    // 공개 요청 예외 처리
+    @ExceptionHandler(PublicRequestException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePublicRequest(PublicRequestException e) {
+        log.warn("공개 요청에서 예외 발생: {}", e.getMessage());
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
