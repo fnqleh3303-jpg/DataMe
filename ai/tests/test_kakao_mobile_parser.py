@@ -1,10 +1,10 @@
-"""카카오톡 파서 검증."""
+"""카카오톡 모바일 파서 검증."""
 
 from pathlib import Path
 
 import pytest
 
-from app.analysis.kakao_parser import KakaoChatParser
+from app.analysis.kakao_mobile_parser import MobileKakaoParser
 from app.analysis.models import Conversation
 from app.analysis.parser import ChatParser
 from app.core.exceptions import ChatParseError
@@ -16,11 +16,11 @@ OWNER = "한지우"
 @pytest.fixture(scope="module")
 def sample() -> Conversation:
     raw = SAMPLE_PATH.read_text(encoding="utf-8")
-    return KakaoChatParser().parse(raw, owner_name=OWNER)
+    return MobileKakaoParser().parse(raw, owner_name=OWNER)
 
 
 def _parse(text: str, owner: str = OWNER) -> Conversation:
-    return KakaoChatParser().parse(text, owner_name=owner)
+    return MobileKakaoParser().parse(text, owner_name=owner)
 
 
 def _line(date: str, meridiem: str, time: str, sender: str, content: str) -> str:
@@ -31,7 +31,7 @@ def _line(date: str, meridiem: str, time: str, sender: str, content: str) -> str
 
 
 def test_인터페이스를_따른다() -> None:
-    assert issubclass(KakaoChatParser, ChatParser)
+    assert issubclass(MobileKakaoParser, ChatParser)
 
 
 # --- 샘플 전체 ---
