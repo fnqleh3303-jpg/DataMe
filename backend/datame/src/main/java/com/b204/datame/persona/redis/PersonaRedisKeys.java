@@ -22,6 +22,11 @@ public final class PersonaRedisKeys {
         return "persona:chat:" + positiveId(personaChatId, "personaChatId") + ":messages";
     }
 
+    /** 공개 요청의 메시지 범위 검증에 사용하는 대화별 애플리케이션 messageId 인덱스다. */
+    public static String chatMessageIds(long personaChatId) {
+        return "persona:chat:" + positiveId(personaChatId, "personaChatId") + ":message-ids";
+    }
+
     /**
      * 응답 생성이 진행 중인 방문자 메시지 ID를 담는 임대 키다.
      *

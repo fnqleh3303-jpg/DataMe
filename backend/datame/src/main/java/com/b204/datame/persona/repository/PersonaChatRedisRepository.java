@@ -37,6 +37,7 @@ public class PersonaChatRedisRepository {
     private static final String FIELD_ROLE = "role";
     private static final String FIELD_CONTENT = "content";
     private static final String FIELD_CREATED_AT = "createdAt";
+    private static final String MESSAGE_ID_INDEX_COMPLETE_MARKER = "__complete__";
 
     /** AI 요청의 {@code history}는 계약상 10건까지다. 이 상한은 그 계약을 지키려는 것이다. */
     private static final int MAX_HISTORY_SIZE = 10;
@@ -61,9 +62,15 @@ public class PersonaChatRedisRepository {
 
                     local messageType = redis.call('TYPE', KEYS[3]).ok
                     local indexType = redis.call('TYPE', KEYS[4]).ok
+                    local messageIdIndexType = redis.call('TYPE', KEYS[5]).ok
                     if (messageType ~= 'none' and messageType ~= 'stream')
-                        or (indexType ~= 'none' and indexType ~= 'set') then
+                        or (indexType ~= 'none' and indexType ~= 'set')
+                        or (messageIdIndexType ~= 'none' and messageIdIndexType ~= 'set') then
                         return 'CORRUPT'
+                    end
+
+                    if messageType == 'none' then
+                        redis.call('SADD', KEYS[5], '__complete__')
                     end
 
                     redis.call('XADD', KEYS[3], '*',
@@ -75,6 +82,7 @@ public class PersonaChatRedisRepository {
                     redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[4])
                     redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[5])
                     redis.call('SADD', KEYS[4], KEYS[1])
+                    redis.call('SADD', KEYS[5], ARGV[1])
                     return 'CREATED:' .. ARGV[1]
                     """,
                     String.class
@@ -92,12 +100,15 @@ public class PersonaChatRedisRepository {
                     """
                     if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 'LEASE_LOST' end
                     if redis.call('TYPE', KEYS[2]).ok ~= 'stream' then return 'CORRUPT' end
+                    local messageIdIndexType = redis.call('TYPE', KEYS[3]).ok
+                    if messageIdIndexType ~= 'none' and messageIdIndexType ~= 'set' then return 'CORRUPT' end
 
                     redis.call('XADD', KEYS[2], '*',
                         'messageId', ARGV[2],
                         'role', 'ai',
                         'content', ARGV[3],
                         'createdAt', ARGV[4])
+                    redis.call('SADD', KEYS[3], ARGV[2])
                     redis.call('DEL', KEYS[1])
                     return 'SAVED'
                     """,
@@ -147,7 +158,8 @@ public class PersonaChatRedisRepository {
                         PersonaRedisKeys.idempotency(visitorId, idempotencyKey),
                         PersonaRedisKeys.activeUserMessage(userMessage.personaChatId()),
                         PersonaRedisKeys.chatMessages(userMessage.personaChatId()),
-                        PersonaRedisKeys.chatIdempotencyKeys(userMessage.personaChatId())
+                        PersonaRedisKeys.chatIdempotencyKeys(userMessage.personaChatId()),
+                        PersonaRedisKeys.chatMessageIds(userMessage.personaChatId())
                 ),
                 Long.toString(userMessage.messageId()),
                 userMessage.content(),
@@ -174,7 +186,8 @@ public class PersonaChatRedisRepository {
                 COMPLETE_WITH_ANSWER_SCRIPT,
                 List.of(
                         PersonaRedisKeys.activeUserMessage(aiMessage.personaChatId()),
-                        PersonaRedisKeys.chatMessages(aiMessage.personaChatId())
+                        PersonaRedisKeys.chatMessages(aiMessage.personaChatId()),
+                        PersonaRedisKeys.chatMessageIds(aiMessage.personaChatId())
                 ),
                 Long.toString(userMessageId),
                 Long.toString(aiMessage.messageId()),
@@ -271,6 +284,32 @@ public class PersonaChatRedisRepository {
     }
 
     /**
+     * 공개 범위의 양 끝 메시지가 모두 해당 대화에 저장되어 있는지 확인한다.
+     * 기존 데이터에 messageId 인덱스가 없으면 Stream을 한 번 읽어 인덱스를 지연 생성한다.
+     */
+    public boolean containsMessageRange(long personaChatId, long startMessageId, long endMessageId) {
+        requirePositive(personaChatId, "personaChatId");
+        requirePositive(startMessageId, "startMessageId");
+        requirePositive(endMessageId, "endMessageId");
+        if (startMessageId > endMessageId) {
+            return false;
+        }
+
+        String messageIdIndexKey = PersonaRedisKeys.chatMessageIds(personaChatId);
+        Boolean indexComplete = redisTemplate.opsForSet()
+                .isMember(messageIdIndexKey, MESSAGE_ID_INDEX_COMPLETE_MARKER);
+        if (!Boolean.TRUE.equals(indexComplete)) {
+            backfillMessageIdIndex(personaChatId, messageIdIndexKey);
+        }
+
+        Boolean containsStart = redisTemplate.opsForSet()
+                .isMember(messageIdIndexKey, Long.toString(startMessageId));
+        Boolean containsEnd = redisTemplate.opsForSet()
+                .isMember(messageIdIndexKey, Long.toString(endMessageId));
+        return Boolean.TRUE.equals(containsStart) && Boolean.TRUE.equals(containsEnd);
+    }
+
+    /**
      * 최신 {@code limit}건을 읽어 과거부터 현재 순서로 되돌린다.
      *
      * <p>Redis XREVRANGE는 최신부터 반환한다. 뒤집지 않으면 AI 프롬프트의 대화 순서가 거꾸로 들어가고
@@ -293,6 +332,22 @@ public class PersonaChatRedisRepository {
         }
         Collections.reverse(messages);
         return List.copyOf(messages);
+    }
+
+    private void backfillMessageIdIndex(long personaChatId, String messageIdIndexKey) {
+        List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream()
+                .range(PersonaRedisKeys.chatMessages(personaChatId), Range.unbounded());
+        if (records == null || records.isEmpty()) {
+            redisTemplate.opsForSet().add(messageIdIndexKey, MESSAGE_ID_INDEX_COMPLETE_MARKER);
+            return;
+        }
+
+        String[] messageIds = records.stream()
+                .map(MapRecord::getValue)
+                .map(values -> requiredString(values, FIELD_MESSAGE_ID))
+                .toArray(String[]::new);
+        redisTemplate.opsForSet().add(messageIdIndexKey, messageIds);
+        redisTemplate.opsForSet().add(messageIdIndexKey, MESSAGE_ID_INDEX_COMPLETE_MARKER);
     }
 
     private PersonaMessageReservation parseReservation(String result) {
