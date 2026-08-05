@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     analysis_max_chunks: int = Field(default=8, gt=0, le=50)
     analysis_temperature: float = Field(default=0.3, ge=0, le=2)
 
+    # wordCount 산출 기준
+    word_top_n: int = Field(default=20, gt=0, le=100)
+    word_min_count: int = Field(default=3, ge=1)
+
 
 @lru_cache
 def get_settings() -> Settings:
