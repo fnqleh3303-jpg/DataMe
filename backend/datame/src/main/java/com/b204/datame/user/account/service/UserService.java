@@ -180,6 +180,24 @@ public class UserService {
             throw new UserException(UserErrorCode.ALREADY_UNFOLLOWING);
         }
     }
+
+    @Transactional
+    public void followerBan(Long userId, Long targetUserId) {
+        if(!userRepository.existsById(userId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+        if(userId.equals(targetUserId))
+            throw new UserException(UserErrorCode.CANNOT_BAN_SELF);
+
+        if(!userRepository.existsById(targetUserId))
+            throw new UserException(UserErrorCode.NOT_EXISTS_USER);
+
+        long deletedCount =
+                followRepository.deleteBySource_UserIdAndTarget_UserId(targetUserId, userId);
+
+        if (deletedCount == 0) {
+            throw new UserException(UserErrorCode.ALREADY_UNFOLLOWING);
+        }
+    }
     @Transactional(readOnly = true)
     public List<UserSearchResponseDto> myFollowing(Long userId) {
         if(!userRepository.existsById(userId))

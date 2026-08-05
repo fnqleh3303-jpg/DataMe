@@ -124,4 +124,15 @@ public class UserController {
 
         return ResponseEntity.ok(ApiResponse.success(res));
     }
+
+    // 나를 팔로우하는 사용자 삭제
+    @DeleteMapping("{userId}/follow/ban")
+    public ResponseEntity<ApiResponse<Void>> followerBanRequest(
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+            @PathVariable(name="userId") Long targetUserId
+    ) {
+        userService.followerBan(principal.getUserId(), targetUserId);
+
+        return ResponseEntity.ok(ApiResponse.success("언팔로우에 성공했습니다."));
+    }
 }

@@ -40,7 +40,7 @@ public class PublicChatMessageEntity {
     @JoinColumn(name = "public_chat_id", nullable = false)
     private PublicChatEntity publicChat;
 
-    /** 원본 PersonaChatMessage의 전역 식별자다. */
+     /** 원본 PersonaChatMessage의 전역 식별자다. */
     @Column(name = "source_message_id", nullable = false, updatable = false)
     private Long sourceMessageId;
 

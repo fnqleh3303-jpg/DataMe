@@ -6,8 +6,8 @@ import com.b204.datame.persona.repository.PersonaChatRedisRepository;
 import com.b204.datame.persona.repository.PersonaChatRepository;
 import com.b204.datame.public_chat.domain.PublicChatEntity;
 import com.b204.datame.public_chat.repository.PublicChatRepository;
-import com.b204.datame.public_request.Exception.PublicRequestErrorCode;
-import com.b204.datame.public_request.Exception.PublicRequestException;
+import com.b204.datame.public_request.exception.PublicRequestErrorCode;
+import com.b204.datame.public_request.exception.PublicRequestException;
 import com.b204.datame.public_request.domain.PublicRequestEntity;
 import com.b204.datame.public_request.domain.PublicRequestStatus;
 import com.b204.datame.public_request.dto.req.PublicRequestCreateRequestDto;
@@ -53,7 +53,11 @@ public class PublicRequestService {
                 request.endMessageId()
         );
 
-        PublicChatEntity publicChat = createPublicChat(personaChat, messages);
+        PublicChatEntity publicChat = createPublicChat(
+                personaChat,
+                request.isAnonymous(),
+                messages
+        );
         PublicChatEntity savedPublicChat = publicChatRepository.save(publicChat);
 
         PublicRequestEntity publicRequest = PublicRequestEntity.create(
@@ -193,11 +197,14 @@ public class PublicRequestService {
 
     private PublicChatEntity createPublicChat(
             PersonaChat personaChat,
+            boolean isAnonymous,
             List<PersonaChatMessage> messages
     ) {
         PublicChatEntity publicChat = PublicChatEntity.pending(
                 personaChat.getOwner(),
-                personaChat.getRelationName()
+                personaChat.getVisitor(),
+                personaChat.getRelationName(),
+                isAnonymous
         );
 
         for (int sequence = 0; sequence < messages.size(); sequence++) {

@@ -1,4 +1,4 @@
-package com.b204.datame.public_request.Exception;
+package com.b204.datame.public_request.exception;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

@@ -7,7 +7,7 @@ import com.b204.datame.persona.exception.PersonaException;
 import com.b204.datame.profile.exception.ProfileException;
 import com.b204.datame.profile.share.exception.ProfileShareException;
 import com.b204.datame.analysis.exception.AnalysisException;
-import com.b204.datame.public_request.Exception.PublicRequestException;
+import com.b204.datame.public_request.exception.PublicRequestException;
 import com.b204.datame.user.Exception.UserException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
