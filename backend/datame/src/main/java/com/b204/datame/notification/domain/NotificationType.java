@@ -8,9 +8,15 @@ package com.b204.datame.notification.domain;
  */
 public enum NotificationType {
 
-    // 분석이 끝나 새 프로필이 생겼다.
+    // 채팅 분석이 끝나 새 프로필이 반영됐다.
     ANALYSIS_COMPLETED,
 
     // 분석이 실패했다.
-    ANALYSIS_FAILED
+    ANALYSIS_FAILED,
+
+    // 다른 사용자가 나를 새로 팔로우했다.
+    NEW_FOLLOW,
+
+    // 다른 사용자가 내 AI와 새 대화를 만들었다.
+    PERSONA_CHAT_STARTED
 }

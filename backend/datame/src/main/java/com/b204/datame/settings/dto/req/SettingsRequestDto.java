@@ -9,5 +9,5 @@ public class SettingsRequestDto {
     private Boolean allAlertPermission;
     private Boolean analysisAlert;
     private Boolean chatAlert;
-    private Boolean profileVisitAlert;
+    private Boolean followAlert;
 }
