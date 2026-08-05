@@ -1,5 +1,6 @@
 """분석 워커 검증. 실제 Redis·MySQL·BE 없이 동작한다."""
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -8,8 +9,9 @@ import pytest
 from redis.exceptions import RedisError
 
 from app.analysis.embedding import FakeEmbedder
+from app.analysis.kakao_parser import KakaoChatParser
 from app.analysis.models import Message
-from app.analysis.parser import FakeChatParser
+from app.analysis.parser import ChatParser, FakeChatParser
 from app.analysis.statistics import ChatStatistics
 from app.core.exceptions import (
     AIServiceError,
@@ -399,3 +401,43 @@ async def test_큐_조회_실패는_무시한다(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(consumer, "get_redis", lambda: _StubRedis(error=True))
 
     assert await consumer.recover_orphans() == 0
+
+# --- 워커 배선 ---
+
+
+@pytest.mark.anyio
+async def test_기본_파서는_실제_카카오_파서(
+    monkeypatch: pytest.MonkeyPatch, stub_redis: _StubRedis
+) -> None:
+    """fake 가 기본값이면 워커를 켜는 순간부터 전건이 파싱 실패로 끝난다."""
+    used: list[ChatParser] = []
+
+    async def _consume_once(*, parser: ChatParser) -> bool:
+        used.append(parser)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(consumer, "consume_once", _consume_once)
+
+    with pytest.raises(asyncio.CancelledError):
+        await consumer.run_forever()
+
+    assert isinstance(used[0], KakaoChatParser)
+
+
+@pytest.mark.anyio
+async def test_주입한_파서가_우선한다(
+    monkeypatch: pytest.MonkeyPatch, stub_redis: _StubRedis
+) -> None:
+    used: list[ChatParser] = []
+
+    async def _consume_once(*, parser: ChatParser) -> bool:
+        used.append(parser)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(consumer, "consume_once", _consume_once)
+    injected = FakeChatParser()
+
+    with pytest.raises(asyncio.CancelledError):
+        await consumer.run_forever(parser=injected)
+
+    assert used[0] is injected
