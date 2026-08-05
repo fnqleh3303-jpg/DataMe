@@ -331,6 +331,12 @@ public class MirrorChatCommandService {
 
     private void consume(MirrorChatStreamHandler handler, MirrorAiChatRequest aiRequest) {
         try {
+            generationRepository.transition(
+                aiRequest.userMessageId(),
+                MirrorGenerationStatus.PENDING,
+                MirrorGenerationStatus.PROCESSING,
+                Instant.now().toEpochMilli()
+            );  
             aiChatClient.streamAnswer(aiRequest, handler);
         } catch (MirrorAiStreamException exception) {
             handler.fail(exception.getErrorCode(), exception.getMessage());

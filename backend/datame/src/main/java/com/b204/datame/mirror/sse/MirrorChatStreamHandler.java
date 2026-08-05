@@ -4,6 +4,7 @@ import com.b204.datame.mirror.ai.MirrorAiStreamHandler;
 import com.b204.datame.mirror.domain.MirrorChatMessage;
 import com.b204.datame.mirror.domain.MirrorGenerationStatus;
 import com.b204.datame.mirror.domain.MirrorMessageRole;
+import com.b204.datame.mirror.domain.MirrorGeneration;
 import com.b204.datame.mirror.dto.res.MirrorSseEventPayload;
 import com.b204.datame.mirror.repository.MirrorChatRedisRepository;
 import com.b204.datame.mirror.repository.MirrorGenerationRedisRepository;
@@ -60,8 +61,19 @@ public class MirrorChatStreamHandler implements MirrorAiStreamHandler {
         this.chatRepository = chatRepository;
     }
 
+    private boolean streaming = false;   // 필드 추가
+
     @Override
     public void onToken(String delta) {
+        if (!streaming) {
+            streaming = true;
+            generationRepository.transition(
+                    userMessageId,
+                    MirrorGenerationStatus.PROCESSING,
+                    MirrorGenerationStatus.STREAMING,
+                    Instant.now().toEpochMilli()
+            );
+        }
         send(EVENT_TOKEN, MirrorSseEventPayload.token(delta, Instant.now().toEpochMilli()));
     }
 
@@ -122,12 +134,17 @@ public class MirrorChatStreamHandler implements MirrorAiStreamHandler {
 
         long now = Instant.now().toEpochMilli();
         try {
-            generationRepository.transition(
-                    userMessageId,
-                    MirrorGenerationStatus.PENDING,
-                    MirrorGenerationStatus.FAILED,
-                    now
-            );
+            // 실패 시점의 실제 상태를 읽어 전이한다.
+            // PENDING으로 고정하면 PROCESSING·STREAMING에서 실패한 경우 전이가 거부된다.
+            generationRepository.findByUserMessageId(userMessageId)
+                .map(MirrorGeneration::status)
+                .filter(current -> !current.isTerminal())
+                .ifPresent(current -> generationRepository.transition(
+                        userMessageId,
+                        current,
+                        MirrorGenerationStatus.FAILED,
+                        now
+                ));
         } catch (RuntimeException exception) {
             // 대화가 이미 삭제되었거나 취소된 경우다. 상태를 남길 대상이 없으므로 로그만 남긴다.
             log.debug("생성 실패 상태를 기록하지 못했다. userMessageId={}", userMessageId, exception);
