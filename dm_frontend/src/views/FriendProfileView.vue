@@ -16,7 +16,8 @@
     친구는 관계마다 다른 프로필을 공개한다. 왼쪽 프로필의 관계 버튼을 누르면
     · 왼쪽: AI 한마디 · 대표 성향 · 축 점수 · 대화 속 역할이 그 관계 값으로 바뀌고
     · 오른쪽: 그 관계로 공개한 대화만 남는다 (종합은 전부)
-    · 궁합(8-7)도 지금 보고 있는 관계의 점수로 계산된다
+
+  ⚠️ 시안에는 궁합(8-7) 버튼이 있었지만 걷어냈다. 그 기능은 만들지 않는다.
   데이터는 base(종합)에 관계별 덮어쓰기를 얹는 방식이다 — 관계마다 무엇이
   달라지는지가 한눈에 보이고 중복도 없다.
 
@@ -40,76 +41,157 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
-import { useRoute, useRouter } from 'vue-router'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
+import { useRoute, useRouter } from 'vue-router'
 import RelationSetupModal from '@/components/friend/RelationSetupModal.vue'
-import MatchModal from '@/components/friend/MatchModal.vue'
 import * as personaApi from '@/api/personaChat'
 import { useToastStore } from '@/stores/toast'
 import { useFollowStore } from '@/stores/follow'
+import { useAuthStore } from '@/stores/auth'
+import { usePublicConvoStore } from '@/stores/publicConvos'
+import { getPublicProfile } from '@/api/profileShare'
+import { toCloudWords } from '@/utils/wordCloud'
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 const follow = useFollowStore()
+const auth = useAuthStore()
 
 /*
-  ⚠️ 공개 프로필 조회 API 가 아직 없다.
-     예전에는 김민주·김민서·김준형 세 사람을 이 파일에 박아두고, 모르는 id 가
-     들어오면 1번(김민주)으로 대신 보여줬다. 그래서 /friends/31023012 같은
-     주소로도 엉뚱한 사람이 나왔다.
-     지어낸 사람을 보여주느니 비워 두는 편이 맞아 데이터를 걷어냈다.
-     API 가 생기면 여기서 받아 friend 에 담으면 아래 화면은 그대로 동작한다.
+  ── 공개 프로필 ──────────────────────────────
+  GET /users/{userId}/public-profile 로 받아온다. 서버는 주인이 공개한 관계만
+  내려주고, 관계 버튼을 누르면 그 관계로 다시 받는다.
+  화면 부품(FriendProfileCard)은 공유 설정(/share)의 미리보기와 같은 것이라,
+  주인이 미리보기에서 본 모습과 방문자가 보는 모습이 어긋나지 않는다.
 */
-const friend = ref(null)
+const RELATION_LABEL = {
+  overall: '종합',
+  friend: '친구',
+  romantic: '연인',
+  family: '가족',
+  colleague: '동료',
+  other: '기타',
+}
 
-// 궁합 계산에 쓰는 내 축 점수 — 프로필 API 가 붙으면 spectrum 에서 받아온다
-const myAxes = ref([])
+const owner = ref({ name: '', nickname: '', profileImageUrl: '' })
+const relations = ref([])
+const selectedId = ref(null)
+const profile = ref(null)
+const loading = ref(true)
+const loadError = ref('')
+
+// 관계 버튼 — key 를 relationId 로 두면 누를 때 그대로 서버에 넘길 수 있다
+const views = computed(() =>
+  relations.value.map((item) => ({
+    key: String(item.relationId),
+    label: RELATION_LABEL[item.relationType] ?? item.relationType,
+  })),
+)
+
+// 프로필 카드가 쓰는 모양으로 옮긴다 (공유 설정 미리보기와 같은 구조)
+const view = computed(() => ({
+  headline: profile.value?.conversationType ?? '',
+  traitNote: profile.value?.conversationTypeIntro ?? '',
+  axes: (profile.value?.spectrum ?? []).map((metric) => ({
+    label: metric.label,
+    score: metric.score,
+    type: metric.dominantTag?.label ?? '',
+  })),
+  words: toCloudWords(profile.value?.wordCounts ?? []),
+}))
+
+// 카드·버튼을 그릴 수 있는 상태인지 (공개된 관계가 하나도 없으면 못 그린다)
+const hasProfile = computed(() => Boolean(profile.value))
 
 /*
-  좋아요·싫어요를 사람별로 나누는 이름.
-  대화 id 가 사람마다 1,2,3 으로 겹쳐서, 이걸 안 붙이면
-  민주의 1번 대화에 누른 게 준형의 1번 대화에도 켜진다.
-  (friends 객체에는 id 칸이 없어 라우트 값을 쓴다)
+  ── 공개한 대화 ──────────────────────────────
+  ⚠️ 아직 더미다. 공개 프로필 API 는 대화 목록을 주지 않는다.
+     UI 확인용으로 공유 설정(/share) 미리보기와 같은 스토어를 쓰고 있고,
+     공개 대화 API 가 생기면 이 스토어 자리만 갈아끼우면 된다.
+  관계 버튼을 누르면 그 관계로 공개한 대화만 남는다 (종합은 전부).
 */
-const reactionScope = computed(() => `friend-${route.params.id ?? 1}`)
+const publicConvoStore = usePublicConvoStore()
 
-// ── 관계별 보기 ──────────────────────────────
-const activeView = ref('all')
+// 서버 relationType → 대화 더미가 쓰는 key
+const CONVO_KEY = {
+  overall: 'all',
+  friend: 'friend',
+  romantic: 'lover',
+  family: 'family',
+  colleague: 'coworker',
+  other: 'etc',
+}
 
-// base(종합) 위에 고른 관계의 값만 덮어쓴다
-const view = computed(() => {
-  if (!friend.value) return null
-  const picked = friend.value.views.find((item) => item.key === activeView.value)
-  return { ...friend.value.base, ...picked }
+const activeConvoKey = computed(() => {
+  const picked = relations.value.find((item) => item.relationId === selectedId.value)
+  return CONVO_KEY[picked?.relationType] ?? 'all'
 })
 
-// 종합은 전부, 관계 보기는 그 관계로 공개한 대화만
-const visibleConvos = computed(() => {
-  const convos = friend.value?.convos ?? []
-  return activeView.value === 'all'
-    ? convos
-    : convos.filter((convo) => convo.view === activeView.value)
-})
+const visibleConvos = computed(() =>
+  activeConvoKey.value === 'all'
+    ? publicConvoStore.convos
+    : publicConvoStore.convos.filter((convo) => convo.view === activeConvoKey.value),
+)
+
+// 누른 대화 (null 이면 상세가 닫힌 상태)
+const pickedConvo = ref(null)
+
+// 좋아요·싫어요를 사람별로 나눈다 (대화 id 가 사람마다 겹친다)
+const reactionScope = computed(() => `friend-${route.params.id}`)
+
+// 지금 보고 있는 관계 이름 (관계 설정 상자에 넘긴다)
+const relationLabel = computed(
+  () => views.value.find((item) => item.key === String(selectedId.value))?.label ?? '',
+)
+
+async function load(relationId = null) {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const data = await getPublicProfile(route.params.id, relationId)
+    owner.value = data?.owner ?? owner.value
+    relations.value = data?.visibleRelations ?? []
+    selectedId.value = data?.selectedRelation?.relationId ?? null
+    profile.value = data?.profile ?? null
+  } catch (error) {
+    // 404(없는 사용자) · 403(공개 안 함) 모두 서버 메시지를 그대로 보여준다
+    loadError.value = error?.message ?? '공개 프로필을 불러오지 못했어요.'
+    profile.value = null
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => load())
+// 주소의 id 가 바뀌면 (다른 사람으로 이동) 처음부터 다시 받는다
+watch(
+  () => route.params.id,
+  () => load(),
+)
+
+function pickRelation(key) {
+  const id = Number(key)
+  if (!id || id === selectedId.value) return
+  load(id)
+}
 
 /*
   8-4 · 8-5 · 8-7 은 페이지가 아니라 가운데 뜨는 모달이다.
   뒤 배경은 그대로 두고 그 위에 상자만 띄운다.
 */
-const picked = ref(null)
 const setupOpen = ref(false)
-const matchOpen = ref(false)
 
+// 사람이 바뀌거나 관계를 바꾸면 열려 있던 모달을 닫는다
+watch([() => route.params.id, selectedId], () => {
+  pickedConvo.value = null
+  setupOpen.value = false
 /*
   친구가 바뀌면(주소 이동) 보기와 열려 있던 모달을 되돌린다.
   단, 홈의 "친구의 공유 대화"에서 특정 대화를 눌러 들어온 경우(?convo=3)는
   그 대화를 바로 열어 준다.
 */
-watch(friend, () => {
-  activeView.value = 'all'
-  setupOpen.value = false
-  matchOpen.value = false
 
   const wanted = Number(route.query.convo)
   picked.value = wanted
@@ -117,10 +199,6 @@ watch(friend, () => {
     : null
 })
 
-// 관계를 바꾸면 그 관계에 없는 대화가 열려 있을 수 있으니 상세를 닫는다
-watch(activeView, () => {
-  picked.value = null
-})
 
 /*
   ── 팔로우 ───────────────────────────────────
@@ -132,7 +210,9 @@ const ownerId = computed(() => Number(route.params.id) || null)
 const isFollowing = computed(() => follow.followingIds.has(ownerId.value))
 const followPending = computed(() => follow.pendingIds.has(ownerId.value))
 
-onMounted(() => follow.ensureLoaded())
+onMounted(() => {
+  if (auth.isLoggedIn) follow.ensureLoaded()
+})
 
 async function onFollow() {
   if (!ownerId.value) return
@@ -142,7 +222,7 @@ async function onFollow() {
     if (result.message) toast.show(result.message)
     return
   }
-  const name = friend.value?.name ?? '상대'
+  const name = owner.value.name || '상대'
   toast.show(wasFollowing ? `${name} 팔로우를 취소했어요.` : `${name}을 팔로우했어요.`)
 }
 
@@ -194,25 +274,27 @@ async function startChat({ relationName, isCustom, isAnonymous }) {
 <template>
   <div class="page">
     <div class="container">
-      <!-- 공개 프로필 조회 API 가 붙기 전까지는 보여줄 게 없다 -->
-      <p v-if="!friend" class="notice">
-        아직 다른 사용자의 공개 프로필을 볼 수 없어요.
-        <span class="notice-sub">공개 프로필 기능이 준비되면 여기에서 확인할 수 있어요.</span>
+      <p v-if="loading" class="notice">불러오는 중이에요…</p>
+      <p v-else-if="loadError" class="notice">{{ loadError }}</p>
+      <p v-else-if="!hasProfile" class="notice">
+        아직 공개된 프로필이 없어요.
+        <span class="notice-sub">주인이 공개 설정을 바꾸면 여기에서 볼 수 있어요.</span>
       </p>
 
       <div v-else class="body">
         <!-- ── 왼쪽: 8-2 프로필 박스 (9번 공유 설정 화면과 같은 부품) ── -->
         <FriendProfileCard
           class="profile"
-          :name="friend.name"
-          :image-url="friend.imageUrl"
-          :nickname="friend.nickname"
-          :badge="friend.relation"
+          :name="owner.name"
+          :image-url="owner.profileImageUrl || ''"
+          :nickname="owner.nickname"
           :view="view"
-          :views="friend.views"
-          v-model:active-view="activeView"
+          :views="views"
+          :active-view="String(selectedId ?? '')"
+          @update:active-view="pickRelation"
         >
-          <template #actions>
+          <!-- 로그인한 사람만 팔로우·메시지를 쓸 수 있다 (공유 링크는 비로그인도 열린다) -->
+          <template v-if="auth.isLoggedIn" #actions>
             <!--
               시안 Add(친구 추가) 자리 — 기능이 팔로우로 바뀌어 문구만 갈았다.
               색은 시안 그대로 #eef7f0 바탕 + #53a66f 보더 (이 화면의 초록 계열)
@@ -253,56 +335,39 @@ async function startChat({ relationName, isCustom, isAnonymous }) {
               메시지 전송
             </button>
           </template>
-
-          <template #footer>
-            <!-- 누르면 8-7. 궁합 상자가 가운데 뜬다 -->
-            <button type="button" class="match-btn" @click="matchOpen = true">
-              나와 {{ friend.name }}의 궁합 보기
-            </button>
-          </template>
         </FriendProfileCard>
 
-        <!-- ── 오른쪽: 8-3 공개 대화 목록 박스 ────── -->
+        <!-- ── 오른쪽: 공개한 대화 목록 (/share 미리보기와 같은 부품) ── -->
         <PublicConvoList
           class="convo-panel"
           :scope="reactionScope"
-          :name="friend.name"
+          :name="owner.name"
           :convos="visibleConvos"
-          :view-label="activeView === 'all' ? '' : view.label"
-          @open="picked = $event"
+          :view-label="activeConvoKey === 'all' ? '' : relationLabel"
+          @open="pickedConvo = $event"
         />
       </div>
     </div>
 
     <!-- 아래 세 개는 모두 페이지를 옮기지 않고 뒤 배경 위에 가운데 뜬다 -->
-    <template v-if="friend">
+    <template v-if="hasProfile">
       <!-- 8-4. 공개 대화 상세 -->
       <PublicConvoDetail
-        :convo="picked"
+        :convo="pickedConvo"
         :scope="reactionScope"
-        :name="friend.name"
-        :relation="friend.relation"
-        @close="picked = null"
+        :name="owner.name"
+        :relation="relationLabel || '종합'"
+        @close="pickedConvo = null"
       />
 
       <!-- 8-5. 친구와 대화 (관계 설정) -->
       <RelationSetupModal
         :open="setupOpen"
-        :name="friend.name"
-        :relation="friend.relation"
+        :name="owner.name"
+        :relation="relationLabel"
         :starting="starting"
         @close="setupOpen = false"
         @start="startChat"
-      />
-
-      <!-- 8-7. 친구와의 궁합 — 지금 보고 있는 관계의 점수로 계산된다 -->
-      <MatchModal
-        :open="matchOpen"
-        :name="friend.name"
-        :friend-axes="view.axes"
-        :my-axes="myAxes"
-        :summary="view.matchNote"
-        @close="matchOpen = false"
       />
     </template>
   </div>
@@ -416,38 +481,10 @@ async function startChat({ relationName, isCustom, isAnonymous }) {
   filter: brightness(0.95) saturate(1.1);
 }
 
-/* ── 궁합 버튼 ─────────────────────────────── */
-.match-btn {
-  margin-top: 8px;
-  width: 100%;
-  padding: 12px 16px;
-  border: none;
-  border-radius: 10px;
-  background: var(--dm-gradient-brand);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: var(--dm-lh-tight);
-  color: #fff;
-  cursor: pointer;
-  transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.24s ease;
-}
-.match-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(0.95) saturate(1.1);
-}
-.match-btn:active {
-  transform: scale(0.98);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .match-btn,
   .mini {
     transition: none;
   }
-  .match-btn:hover,
-  .match-btn:active,
   .mini:hover,
   .mini:active {
     transform: none;
