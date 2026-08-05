@@ -1,4 +1,5 @@
 """DataMe AI 서버 진입점."""
+
 import asyncio
 import logging
 from collections.abc import AsyncIterator
@@ -17,6 +18,7 @@ from app.infra.qdrant_client import ensure_collection
 from app.worker.consumer import run_forever
 
 logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -50,7 +52,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             except asyncio.CancelledError:
                 pass
 
+
 app = FastAPI(title="DataMe AI", lifespan=lifespan)
+
 
 @app.exception_handler(AIServiceError)
 async def handle_ai_service_error(
@@ -71,6 +75,7 @@ async def handle_ai_service_error(
 # /internal 전체에 내부 인증을 적용한다. /health 와 /docs 는 대상이 아니다.
 app.include_router(mirror_router, dependencies=[Depends(verify_internal_api_key)])
 app.include_router(persona_router, dependencies=[Depends(verify_internal_api_key)])
+
 
 @app.get("/health")
 def health() -> dict[str, str]:

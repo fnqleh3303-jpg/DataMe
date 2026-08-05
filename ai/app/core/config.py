@@ -21,7 +21,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
-    
+
     openai_api_key: SecretStr | None = None
     internal_api_key: SecretStr | None = None
     log_level: LogLevel = "INFO"
@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     openai_base_url: str | None = None
     gemini_base_url: str | None = None
-    
+
     gemini_model: str = "gemini-2.5-flash-lite"
     openai_model: str = "gpt-4o-mini"
     provider_max_retries: int = Field(default=2, ge=0, le=5)
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # BE-AI
     be_base_url: str = "http://localhost:8080"
     callback_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
-    
+
     # Redis
     redis_host: str = "localhost"
     redis_port: int = Field(default=6379, gt=0, le=65535)
@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     embedding_dimension: int = Field(default=1536, gt=0)
     embedding_batch_size: int = Field(default=100, gt=0, le=2048)
     representative_sample_limit: int = Field(default=20, gt=0)
-    
+
     # RSA
     rsa_private_key_path: str = "keys/private-key.pem"
 

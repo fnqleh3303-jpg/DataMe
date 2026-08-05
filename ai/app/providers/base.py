@@ -73,8 +73,8 @@ class LLMProvider(ABC):
             OutputContractError: 응답이 output_model 을 만족하지 않음.
             ProviderError: 그 밖의 provider 오류.
 
-        temperature: 
-            응답 다양성. 낮을수록 결정적이다. 미지정 시 모델 기본값.    
+        temperature:
+            응답 다양성. 낮을수록 결정적이다. 미지정 시 모델 기본값.
         """
 
     @abstractmethod

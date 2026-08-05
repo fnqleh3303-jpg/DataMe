@@ -18,6 +18,7 @@ class StrictModel(BaseModel):
 
 Score = Annotated[int, Field(ge=0, le=100)]
 
+
 def _reject_neutral(value: int) -> int:
     """성향 5축은 중립값 50을 허용하지 않는다."""
     if value == 50:

@@ -7,6 +7,7 @@ ownerId 로 검색하고 relationIds 로 접근 범위를 제한한다.
 않는다. 필터를 풀면 비공개 관계에서 나온 지식이 제3자에게 노출되어
 주인의 공개 설정이 무력화되기 때문이다.
 """
+
 import logging
 import re
 from dataclasses import dataclass
@@ -115,9 +116,9 @@ _SENSITIVE_PATTERN: Final = re.compile(
 
 def _is_sensitive(text: str) -> bool:
     return bool(_SENSITIVE_PATTERN.search(text))
+
+
 @dataclass(frozen=True)
-
-
 class PersonaKnowledge:
     """검색된 지식 한 건.
 
@@ -189,7 +190,6 @@ async def retrieve(
     if len(filtered) < len(knowledge):
         logger.info("민감 지식 %d건을 제외했습니다", len(knowledge) - len(filtered))
 
-    
     return PersonaContext(
         knowledge=tuple(
             PersonaKnowledge(
@@ -205,7 +205,7 @@ async def retrieve(
         ),
         representative=tuple(representative),
     )
-    
+
 
 def build_user_content(
     request: PersonaChatMessageRequest, context: PersonaContext
@@ -230,7 +230,9 @@ def build_user_content(
             f"참여도 {spectrum.participation_rate}, "
             f"표현력 {spectrum.expression}"
         ),
-        as_data_block("관계", (f"상대는 자신을 이렇게 밝혔다: {request.relation.relation_name}",)),
+        as_data_block(
+            "관계", (f"상대는 자신을 이렇게 밝혔다: {request.relation.relation_name}",)
+        ),
     ]
 
     if persona.word_habits:
@@ -268,6 +270,7 @@ def build_user_content(
 
     return "\n\n".join(lines)
 
+
 router = APIRouter(prefix="/internal", tags=["persona"])
 
 
@@ -294,4 +297,3 @@ async def create_persona_chat_message(
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )
-

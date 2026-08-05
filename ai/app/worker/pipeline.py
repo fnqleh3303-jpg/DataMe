@@ -3,8 +3,6 @@
 큐 메시지 하나를 받아 조회부터 결과 콜백까지 수행한다. 단계마다 상태를
 BE 에 알리고, 실패하면 해당 단계에 대응하는 errorCode 로 FAILED 를 보낸다.
 
-복호화·파싱과 LLM 분석은 아직 stub 이다. 각각 BE 암호화 방식 확정과
-S15P11B204-151 에서 교체된다.
 """
 
 import logging
@@ -65,15 +63,15 @@ async def _notify_failure(job_id: int, error: AIServiceError, progress: int) -> 
     except AIServiceError:
         logger.error("FAILED 상태 콜백에 실패했습니다: jobId=%s", job_id)
 
+
 def decrypt(job: AnalysisJob) -> str:
     """암호문을 평문으로 되돌린다.
 
     평문은 반환값으로만 오가며 파일이나 로그에 남기지 않는다.
     """
     aes_key = unwrap_aes_key(job.aes_key)
-    return decrypt_chat(
-        job.crypt_text, aes_key=aes_key, iv=job.iv, job_id=job.job_id
-    )
+    return decrypt_chat(job.crypt_text, aes_key=aes_key, iv=job.iv, job_id=job.job_id)
+
 
 async def analyze_with_llm(
     conversation: Conversation,
@@ -93,6 +91,7 @@ async def analyze_with_llm(
         analysis, statistics
     )
     return profile, attachment, observation, ai_analysis, facts
+
 
 def _build_result(
     job: AnalysisJob,
@@ -177,7 +176,6 @@ async def run(
             relation_id=job.relation_id,
             embedder=embedder or OpenAIEmbedder(),
         )
-
 
         await send_result(
             _build_result(

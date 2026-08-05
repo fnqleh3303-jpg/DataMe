@@ -22,6 +22,7 @@ from app.providers.base import (
 
 _ZERO_USAGE = TokenUsage(input=0, output=0)
 
+
 @dataclass
 class FakeCall:
     """provider 에 전달된 호출 인자."""

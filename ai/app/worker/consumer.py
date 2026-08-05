@@ -99,7 +99,11 @@ async def consume_once(*, parser: ChatParser) -> bool:
     redis = get_redis()
 
     raw = await redis.blmove(
-        QUEUE_PENDING, QUEUE_PROCESSING, timeout=_BLOCK_TIMEOUT, src="RIGHT", dest="LEFT"
+        QUEUE_PENDING,
+        QUEUE_PROCESSING,
+        timeout=_BLOCK_TIMEOUT,
+        src="RIGHT",
+        dest="LEFT",
     )
 
     if raw is None:
@@ -146,7 +150,9 @@ async def run_forever(*, parser: ChatParser | None = None) -> None:
             logger.info("분석 워커를 종료합니다")
             raise
         except RedisError:
-            logger.error("큐 연결에 실패했습니다. %.0f초 후 재시도합니다", _ERROR_BACKOFF)
+            logger.error(
+                "큐 연결에 실패했습니다. %.0f초 후 재시도합니다", _ERROR_BACKOFF
+            )
             await asyncio.sleep(_ERROR_BACKOFF)
         except Exception:
             logger.exception("워커 루프에서 예기치 못한 오류")

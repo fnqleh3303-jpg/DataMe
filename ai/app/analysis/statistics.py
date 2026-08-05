@@ -7,6 +7,7 @@
 성향 점수는 중립값 50 을 반환하지 않는다. 계약에서 금지하고 있으며,
 어느 쪽으로든 기울어야 프로필 표현이 성립하기 때문이다.
 """
+
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -66,6 +67,7 @@ _EMPATHY_PATTERN: Final = re.compile(
 # ㅋ 와 ㅎ 는 뉘앙스가 달라 따로 센다
 _LMAO_PATTERN: Final = re.compile(r"ㅋ{2,}")
 _LOL_PATTERN: Final = re.compile(r"ㅎ{2,}")
+
 
 @dataclass(frozen=True)
 class ChatStatistics:
@@ -171,6 +173,7 @@ def _participation_by_length(conversation: Conversation, expected: float) -> int
     score = (own_length / total_length) / (expected * 2) * 100
     return _clamp(score)
 
+
 _kiwi: Kiwi | None = None
 
 
@@ -180,6 +183,7 @@ def _tokenizer() -> Kiwi:
     if _kiwi is None:
         _kiwi = Kiwi()
     return _kiwi
+
 
 def _name_variants(name: str) -> set[str]:
     """호칭으로 쓰이는 이름 변형.
@@ -196,12 +200,15 @@ def _name_variants(name: str) -> set[str]:
 
     return variants
 
+
 # ㅋㅋㅋ 와 ㅋㅋㅋㅋㅋ 는 같은 표현이므로 하나로 모은다
 _REPEAT_PATTERN: Final = re.compile(r"([ㄱ-ㅎㅏ-ㅣ])\1{1,}")
+
 
 def _normalize_repeats(form: str) -> str:
     """반복되는 자모를 두 글자로 줄인다."""
     return _REPEAT_PATTERN.sub(r"\1\1", form)
+
 
 def _excluded_words(conversation: Conversation) -> set[str]:
     excluded = set(_STOPWORDS)
@@ -210,6 +217,7 @@ def _excluded_words(conversation: Conversation) -> set[str]:
         excluded |= {variant.lower() for variant in _name_variants(sender)}
 
     return excluded
+
 
 def word_count(conversation: Conversation) -> tuple[tuple[str, int], ...]:
     """본인 발화에서 자주 쓴 표현 상위 N 개를 센다.
@@ -231,7 +239,7 @@ def word_count(conversation: Conversation) -> tuple[tuple[str, int], ...]:
             if form.lower() in excluded:
                 continue
 
-            form = _normalize_repeats(form)    
+            form = _normalize_repeats(form)
             counter[form] += 1
 
     return tuple(
@@ -278,6 +286,7 @@ def lol_rate(conversation: Conversation) -> int:
     own = conversation.own_messages
     matched = sum(1 for m in own if _LOL_PATTERN.search(m.content))
     return _rate(matched, len(own))
+
 
 def collect(conversation: Conversation) -> ChatStatistics:
     """규칙 기반 지표를 한 번에 산출한다.
