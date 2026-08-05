@@ -46,6 +46,6 @@ public class PersonaChatStartedNotificationListener {
         if (event.anonymous()) {
             return ANONYMOUS_CONTENT;
         }
-        return NAMED_CONTENT_FORMAT.formatted(event.visitorNickname());
+        return NAMED_CONTENT_FORMAT.formatted(event.visitorName());
     }
 }

@@ -5,6 +5,6 @@ public record FollowCreatedEvent(
         Long followId,
         Long followerUserId,
         Long targetUserId,
-        String followerNickname
+        String followerName
 ) {
 }

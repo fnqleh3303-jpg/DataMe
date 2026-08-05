@@ -219,6 +219,7 @@ public class UserAuthService {
                 .analysisAlert(true)
                 .chatAlert(true)
                 .followAlert(true)
+                .publicRequestAlert(true)
                 .build();
     }
 }

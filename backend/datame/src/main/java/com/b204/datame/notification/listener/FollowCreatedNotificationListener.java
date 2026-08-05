@@ -27,7 +27,7 @@ public class FollowCreatedNotificationListener {
                     event.targetUserId(),
                     NotificationType.NEW_FOLLOW,
                     TITLE,
-                    CONTENT_FORMAT.formatted(event.followerNickname()),
+                    CONTENT_FORMAT.formatted(event.followerName()),
                     LINK_FORMAT.formatted(event.followerUserId())
             );
         } catch (RuntimeException e) {

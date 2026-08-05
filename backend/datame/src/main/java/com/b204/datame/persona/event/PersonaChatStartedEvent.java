@@ -5,7 +5,7 @@ public record PersonaChatStartedEvent(
         Long personaChatId,
         Long ownerUserId,
         Long visitorUserId,
-        String visitorNickname,
+        String visitorName,
         boolean anonymous
 ) {
 }

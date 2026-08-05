@@ -153,7 +153,7 @@ public class UserService {
                     follow.getFollowId(),
                     source.getUserId(),
                     target.getUserId(),
-                    source.getNickname()
+                    source.getName()
             ));
         } catch (DataIntegrityViolationException e) {
             if (isFollowUniqueConstraintViolation(e)) {

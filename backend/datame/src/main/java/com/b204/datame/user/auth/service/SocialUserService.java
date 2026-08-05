@@ -61,6 +61,7 @@ public class SocialUserService {
                 .analysisAlert(true)
                 .chatAlert(true)
                 .followAlert(true)
+                .publicRequestAlert(true)
                 .build());
 
         user.addSocialLogin(SocialLoginEntity.builder()

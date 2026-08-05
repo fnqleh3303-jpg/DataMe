@@ -76,7 +76,7 @@ public class PersonaChatCommandService {
                 savedChat.getPersonaChatId(),
                 owner.getUserId(),
                 visitor.getUserId(),
-                visitor.getNickname(),
+                visitor.getName(),
                 savedChat.isAnonymous()
         ));
         return PersonaChatCreatedResponse.from(savedChat);
