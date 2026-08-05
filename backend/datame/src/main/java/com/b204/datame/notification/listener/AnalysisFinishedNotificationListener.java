@@ -25,7 +25,7 @@ public class AnalysisFinishedNotificationListener {
     private static final String FAILED_TITLE = "분석에 실패했어요";
     private static final String FAILED_FALLBACK_CONTENT = "잠시 후 다시 시도해주세요.";
 
-    private static final String ANALYSIS_REVIEW_LINK = "/analysis-review";
+    private static final String PROFILE_LINK = "/profile";
     private static final String ANALYSIS_LINK = "/upload";
 
     private final NotificationCommandService notificationCommandService;
@@ -50,7 +50,7 @@ public class AnalysisFinishedNotificationListener {
                     NotificationType.ANALYSIS_COMPLETED,
                     COMPLETED_TITLE,
                     COMPLETED_CONTENT,
-                    ANALYSIS_REVIEW_LINK
+                    PROFILE_LINK
             );
         } catch (RuntimeException e) {
             // 알림이 실패해도 분석 상태는 이미 저장됐다. 되돌리지 않고 기록만 남긴다.
