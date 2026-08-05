@@ -5,7 +5,7 @@ FastAPI 기반 분석·거울자아 AI 서버
 ## 실행
 
 uv sync
-uv run uvicorn app.main:app --reload
+uv run hypercorn app.main:app --reload
 
 ## 구조
 

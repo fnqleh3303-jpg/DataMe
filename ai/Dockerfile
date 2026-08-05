@@ -10,4 +10,4 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 
 EXPOSE 8000
-CMD ["/app/.venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/app/.venv/bin/hypercorn", "app.main:app", "--bind", "0.0.0.0:8000"]
