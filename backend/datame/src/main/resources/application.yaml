@@ -124,6 +124,9 @@ datame:
   oauth2:
     success-url: ${FRONTEND_OAUTH_SUCCESS_URL}
     failure-url: ${FRONTEND_OAUTH_FAILURE_URL}
+    request-cookie-path: ${OAUTH2_REQUEST_COOKIE_PATH:/auth/oauth}
+    cookie-name: ${OAUTH2_COOKIE_NAME}
+    expires: ${OAUTH2_EXPIRES}
 
 crypto:
   rsa:

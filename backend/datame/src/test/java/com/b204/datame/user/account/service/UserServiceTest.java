@@ -4,6 +4,7 @@ import com.b204.datame._util.storage.dto.FileUploadResult;
 import com.b204.datame._util.storage.service.StorageFileService;
 import com.b204.datame._util.storage.service.StorageService;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
+import com.b204.datame.user.account.repository.FollowRepository;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserImageEntity;
 import com.b204.datame.user.repository.UserRepository;
@@ -28,8 +29,9 @@ class UserServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final StorageService storageService = mock(StorageService.class);
     private final StorageFileService storageFileService = new StorageFileService();
+    private final FollowRepository followRepository = mock(FollowRepository.class);
     private final UserService userService =
-            new UserService(userRepository, storageService, storageFileService);
+            new UserService(userRepository, storageService, storageFileService, followRepository);
 
     @AfterEach
     void clearTransactionSynchronization() {
