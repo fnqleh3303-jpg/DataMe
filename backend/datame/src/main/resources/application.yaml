@@ -100,6 +100,27 @@ datame:
       stream-timeout: ${MIRROR_AI_STREAM_TIMEOUT:PT3M}
       # 동시에 진행할 수 있는 답변 생성 수다. 초과 요청은 대기하지 않고 즉시 거절된다.
       max-concurrent-streams: ${MIRROR_AI_MAX_CONCURRENT_STREAMS:32}
+  persona:
+    redis:
+      # 대화당 진행 중인 응답 임대의 수명이다. 서버가 죽어 임대를 못 지운 경우의 자동 해제선이며
+      # stream-timeout 보다 충분히 길어야 한다. 스트림 도중 임대가 풀리면 답변을 저장할 수 없다.
+      active-generation-ttl: ${PERSONA_ACTIVE_GENERATION_TTL:PT15M}
+      # 같은 Idempotency-Key 재요청을 재시도로 판정하는 기간이다.
+      idempotency-ttl: ${PERSONA_IDEMPOTENCY_TTL:P1D}
+    ai:
+      # 이 값은 localhost 기준이라 컨테이너 네트워크에서는 http://ai:8000 으로 덮어쓴다.
+      base-url: ${PERSONA_AI_BASE_URL:http://localhost:8000}
+      # 내부 콜백과 같은 고정 키다. 방향만 반대일 뿐 서버 대 서버 구간은 같은 비밀을 공유한다.
+      api-key: ${INTERNAL_API_KEY}
+      connect-timeout: ${PERSONA_AI_CONNECT_TIMEOUT:PT3S}
+      # 응답 헤더까지의 대기 시간이다. 친구 AI는 지식과 말투를 각각 검색하고 결과가 없으면
+      # 관계 필터를 빼고 재검색하므로 나와의 AI보다 첫 토큰이 늦다. 그래서 30초가 아니라 45초다.
+      read-timeout: ${PERSONA_AI_READ_TIMEOUT:PT45S}
+      # 첫 토큰부터 done까지 방문자 연결을 열어둘 총 시간이다.
+      stream-timeout: ${PERSONA_AI_STREAM_TIMEOUT:PT3M}
+      # 나와의 AI와 별도 한도다. 공유 링크로 들어온 방문자 트래픽이 사용자 본인의 대화를
+      # 밀어내지 않도록 스레드 풀을 나눠 둔다.
+      max-concurrent-streams: ${PERSONA_AI_MAX_CONCURRENT_STREAMS:16}
   oauth2:
     success-url: ${FRONTEND_OAUTH_SUCCESS_URL}
     failure-url: ${FRONTEND_OAUTH_FAILURE_URL}
