@@ -132,6 +132,34 @@ export const useNotificationStore = defineStore('notifications', () => {
   const analysis = ref({ running: false, progress: 0 })
 
   /*
+    마지막으로 분석이 끝난 시각(ms). 홈 화면의 분석 카드가 이걸 보고
+    "결과 보기"(갓 끝났을 때)와 "새 대화 올리기"(하루 지났을 때)를 가른다.
+    새로고침해도 유지되도록 localStorage 에 남긴다.
+  */
+  const FINISHED_KEY = 'dm.analysisFinishedAt'
+
+  function readFinishedAt() {
+    try {
+      const saved = Number(localStorage.getItem(FINISHED_KEY))
+      return Number.isFinite(saved) && saved > 0 ? saved : null
+    } catch {
+      return null
+    }
+  }
+
+  const analysisFinishedAt = ref(readFinishedAt())
+
+  function rememberFinishedAt(at) {
+    analysisFinishedAt.value = at
+    try {
+      if (at) localStorage.setItem(FINISHED_KEY, String(at))
+      else localStorage.removeItem(FINISHED_KEY)
+    } catch {
+      // 시크릿 모드 등 — 이번 세션에서만 유지된다
+    }
+  }
+
+  /*
     진행률은 서버 상태(JobStatus)를 3초마다 물어 정한다.
     단계마다 목표 퍼센트가 있고, 다음 단계를 기다리는 동안에는 목표 직전까지만
     조금씩 채운다. 그러지 않으면 오래 걸리는 ANALYZING 구간에서 숫자가 멈춰
@@ -277,6 +305,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     stopTicking()
     rememberJob(null)
     analysis.value = { running: false, progress: 100 }
+    rememberFinishedAt(Date.now())
     /*
       분석이 끝나면 서버가 ANALYSIS_COMPLETED 알림을 만든다 → 목록을 다시 가져온다.
       (아직 서버 알림이 안 만들어졌을 때를 대비해 임시 줄을 먼저 끼워 둔다.
@@ -306,6 +335,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     markAllRead,
     remove,
     analysis,
+    analysisFinishedAt,
     startAnalysis,
     resumeAnalysis,
     setProgress,

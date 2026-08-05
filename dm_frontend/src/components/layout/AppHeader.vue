@@ -10,10 +10,9 @@
   메인 화면(랜딩)도 이 헤더를 쓴다.
   스크롤을 내려도 메뉴가 사라지지 않도록 헤더는 위에 붙어 있는다(sticky).
 
-  첫 메뉴 "내 프로필 만들기" 는 이름이 어디서든 같고, 언제나 메인 화면의
-  대화 분석 구역(#analyze)으로 데려간다. 채팅 업로드는 그 한 곳에서만 한다.
-  (예전에는 /upload 라는 업로드 전용 페이지가 따로 있었고 메뉴 이름도
-   화면에 따라 "정보 업데이트"로 바뀌었는데, 둘 다 없앴다)
+  ⚠️ 예전에는 첫 메뉴가 "내 프로필 만들기"(대화 분석 구역으로 가는 버튼)였는데
+     없앴다. 홈의 분석 현황·완성도 카드와 맨 아래 업로드 구역이 그 일을
+     대신하므로 헤더에까지 둘 필요가 없었다.
 -->
 <script setup>
 import { ref, watch } from 'vue'
@@ -22,7 +21,6 @@ import NotificationDropdown from '@/components/layout/NotificationDropdown.vue'
 import SettingsModal from '@/components/layout/SettingsModal.vue'
 import UserSearchModal from '@/components/search/UserSearchModal.vue'
 import { useAuthStore } from '@/stores/auth'
-import { scrollToId } from '@/utils/scroll'
 import iconSearch from '@/assets/icons/search.svg'
 import iconBell from '@/assets/icons/bell.svg'
 import iconSetting from '@/assets/icons/setting.svg'
@@ -34,6 +32,8 @@ const auth = useAuthStore()
 
 // 메뉴 목록 (to: 라우터 경로 / 없으면 준비중 메뉴)
 const navItems = [
+  // 로그인 후 기준이 되는 메인 화면
+  { label: '홈', to: '/home' },
   { label: '내 AI', to: '/chat' },
   { label: '내 프로필', to: '/profile' },
   // 친구 → 팔로우 기능으로 바뀌어 이름만 갈았다 (경로는 그대로 /friends)
@@ -42,19 +42,6 @@ const navItems = [
 ]
 
 const isActive = (item) => item.to && route.path.startsWith(item.to)
-
-/*
-  "내 프로필 만들기" — 채팅 업로드는 메인 화면의 분석 구역에서만 한다.
-  메인에 있으면 그 구역으로 스크롤하고, 다른 화면이면 메인으로 옮긴 뒤
-  라우터의 scrollBehavior 가 #analyze 로 내려준다.
-*/
-function goCreateProfile() {
-  if (route.path === '/') {
-    scrollToId('analyze')
-    return
-  }
-  router.push({ path: '/', hash: '#analyze' })
-}
 
 // 8-8 사용자 검색 상자
 const searchOpen = ref(false)
@@ -103,11 +90,6 @@ async function onLogout() {
         (v-if 라 DOM 에서 아예 빠진다 — 숨기기만 하면 키보드로 눌러버릴 수 있다)
       -->
       <template v-if="auth.isLoggedIn">
-        <!-- 채팅 업로드로 가는 유일한 입구 (메인 화면의 분석 구역) -->
-        <button type="button" class="nav-item nav-btn" @click="goCreateProfile">
-          내 프로필 만들기
-        </button>
-
         <template v-for="item in navItems" :key="item.label">
           <RouterLink
             v-if="item.to"
@@ -206,13 +188,6 @@ async function onLogout() {
 }
 .nav-item:not(.primary):hover {
   color: var(--dm-brand-purple);
-}
-/* 구역으로 내려가는 메뉴는 button 이라 기본 모양을 지워 링크와 같게 맞춘다 */
-.nav-btn {
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  cursor: pointer;
 }
 
 /* 로그아웃은 button 이라 기본 모양을 지워 링크와 같게 맞춘다 */

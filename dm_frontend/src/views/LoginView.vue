@@ -52,9 +52,10 @@ async function submit() {
 
     /*
       분석하려다 로그인 화면으로 넘어온 경우 원래 있던 곳으로 돌려보낸다.
-      (메인 화면이 ?redirect=/#analyze 를 붙여 보낸다)
+      (인트로가 ?redirect=/#analyze 를 붙여 보낸다)
+      그 밖에는 로그인 후 기준 화면인 홈으로 간다.
     */
-    const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/home'
     router.push(back)
   } catch (error) {
     // 401 은 자격 문제라 고정 안내문, 그 밖(서버 다운 등)은 서버 메시지를 보여준다
