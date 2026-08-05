@@ -197,7 +197,6 @@ async function startAnalysis(payload) {
     <!-- ── 대화 분석 구역 (스크롤 목표) ───────────── -->
     <section id="analyze" class="analyze">
       <header class="analyze-head">
-        <span class="badge">✦ 1단계</span>
         <h2 class="analyze-title">대화를 올리면 분석이 시작돼요</h2>
         <p class="analyze-lead">올린 대화는 프로필을 만드는 데만 쓰이고, 원본은 저장하지 않아요.</p>
       </header>
@@ -620,12 +619,6 @@ async function startAnalysis(payload) {
   align-items: center;
   gap: 14px;
   text-align: center;
-}
-/* 히어로의 badge 와 같은 모양이지만 브랜드 색으로 */
-.analyze-head .badge {
-  margin-bottom: 0;
-  border-color: var(--dm-border-violet-45);
-  color: var(--dm-brand-purple);
 }
 .analyze-title {
   font-size: clamp(26px, 3vw, 36px);
