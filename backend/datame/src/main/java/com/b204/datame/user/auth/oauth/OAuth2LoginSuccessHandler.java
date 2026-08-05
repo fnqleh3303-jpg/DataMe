@@ -1,29 +1,28 @@
 package com.b204.datame.user.auth.oauth;
 
-import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame._util.config.SocialLoginProperties;
 import com.b204.datame.user.auth.dto.res.AuthTokenResult;
 import com.b204.datame.user.auth.service.AuthTokenService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
     private final AuthTokenService authTokenService;
     private final RefreshTokenCookieFactory refreshTokenCookieFactory;
-    private final ObjectMapper objectMapper;
+    private final SocialLoginProperties socialLoginProperties;
 
     @Override
     public void onAuthenticationSuccess(
@@ -36,17 +35,12 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         }
 
         AuthTokenResult result = authTokenService.issue(oauth2User.getUserPrincipal());
-        response.setStatus(HttpServletResponse.SC_OK);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.addHeader(
                 HttpHeaders.SET_COOKIE,
                 refreshTokenCookieFactory.create(result.getRefreshToken()).toString()
         );
-        objectMapper.writeValue(
-                response.getOutputStream(),
-                ApiResponse.success(result.toLoginResponse())
-        );
+        log.info("OAuth2 login succeeded; redirecting to {}", socialLoginProperties.successUrl());
+        response.sendRedirect(socialLoginProperties.successUrl());
     }
 }

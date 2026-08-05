@@ -122,8 +122,8 @@ datame:
       # 밀어내지 않도록 스레드 풀을 나눠 둔다.
       max-concurrent-streams: ${PERSONA_AI_MAX_CONCURRENT_STREAMS:16}
   oauth2:
-    success-url: ${FRONTEND_OAUTH_SUCCESS_URL}
-    failure-url: ${FRONTEND_OAUTH_FAILURE_URL}
+    success-url: ${FRONTEND_OAUTH_SUCCESS_URL:http://localhost:5173/}
+    failure-url: ${FRONTEND_OAUTH_FAILURE_URL:http://localhost:5173/login}
     request-cookie-path: ${OAUTH2_REQUEST_COOKIE_PATH:/auth/oauth}
     cookie-name: ${OAUTH2_COOKIE_NAME}
     expires: ${OAUTH2_EXPIRES}
