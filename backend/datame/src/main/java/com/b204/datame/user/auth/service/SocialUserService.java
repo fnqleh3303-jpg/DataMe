@@ -23,7 +23,6 @@ public class SocialUserService {
 
     private static final int NICKNAME_MAX_LENGTH = 40;
     private static final int NICKNAME_SUFFIX_LENGTH = 16;
-    private static final String DEFAULT_SOCIAL_NAME = "소셜 사용자";
 
     private final SocialLoginRepository socialLoginRepository;
     private final UserRepository userRepository;
@@ -94,7 +93,7 @@ public class SocialUserService {
     private String normalizeSocialName(String nickname) {
         return StringUtils.hasText(nickname)
                 ? nickname.strip()
-                : DEFAULT_SOCIAL_NAME;
+                : UUID.randomUUID().toString();
     }
 
     private String truncateByCodePoint(String value, int maxLength) {
