@@ -126,7 +126,7 @@ public class PersonaChatCommandController {
                     content = @io.swagger.v3.oas.annotations.media.Content
             )
     })
-    @PostMapping(value = "/{personaChatId}/messages", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @PostMapping(value = "/{personaChatId}/messages")
     public ResponseEntity<SseEmitter> sendMessage(
             @Parameter(hidden = true)
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
@@ -151,6 +151,7 @@ public class PersonaChatCommandController {
         );
 
         // 프록시 버퍼링을 끄지 않으면 토큰이 모였다가 한 번에 나가 스트리밍 효과가 사라진다.
+        // 프록시 버퍼링을 끄지 않으면 토큰이 모였다가 한 번에 나가 스트리밍 효과가 사라진다.
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_EVENT_STREAM)
                 .cacheControl(CacheControl.noCache())
@@ -158,3 +159,4 @@ public class PersonaChatCommandController {
                 .body(emitter);
     }
 }
+

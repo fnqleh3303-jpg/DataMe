@@ -65,7 +65,7 @@ export async function streamSse(path, body, { onAccepted, onToken, onDone, signa
     signal,
     headers: {
       'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
+      Accept: 'text/event-stream, application/json',
       // 같은 질문이 두 번 저장되지 않게 요청마다 고유한 키를 붙인다
       'Idempotency-Key': crypto.randomUUID(),
       ...authHeader(),
@@ -117,7 +117,7 @@ export async function streamSse(path, body, { onAccepted, onToken, onDone, signa
       } else if (event === 'error') {
         throw new ApiError(
           0,
-          typeof data === 'string' ? data : (data?.message ?? 'AI 답변 생성에 실패했어요'),
+          typeof data === 'string' ? data : (data?.errorMessage ?? 'AI 답변 생성에 실패했어요'),
         )
       }
     }
