@@ -15,9 +15,15 @@ const router = createRouter({
     주소에 #구역이름 이 붙어 있으면 그 구역으로 스크롤한다.
     (로그인 후 /#analyze 로 돌아왔을 때 대화 분석 구역으로 바로 내려가도록)
     그 밖에는 뒤로 가기면 원래 위치, 새 화면이면 맨 위.
+
+    ⚠️ 같은 화면에서 물음표 뒤(query)만 바뀔 때는 움직이지 않는다.
+       화면들이 "지금 보고 있는 상태"를 주소에 남기느라 router.replace 를 부른다
+       (프로필의 관계 탭 ?relation= · 자주 쓰는 단어 개수 ?words= 등).
+       이때도 맨 위로 올려버리면 카드를 눌렀는데 화면이 튀어 올라간다.
   */
   scrollBehavior(to, from, savedPosition) {
     if (to.hash) return { el: to.hash, top: 24, behavior: 'smooth' }
+    if (to.path === from.path) return false
     if (savedPosition) return savedPosition
     return { top: 0 }
   },
