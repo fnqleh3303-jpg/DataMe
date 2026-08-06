@@ -279,7 +279,7 @@ def test_계약_제약을_만족한다() -> None:
 
     assert len(analysis.conversation_type) <= 30
     assert len(analysis.conversation_type_intro) <= 100
-    assert len(analysis.observation) <= 50
+    assert len(analysis.observation) <= 150
     assert analysis.preference_energy != 50
 
 
@@ -304,8 +304,8 @@ def test_점수_제약_위반은_거부된다() -> None:
     [
         ("conversationType", 30),
         ("conversationTypeIntro", 100),
-        ("observation", 50),
-        ("aiAnalysis", 50),
+        ("observation", 150),
+        ("aiAnalysis", 150),
     ],
 )
 def test_길이_초과는_절삭된다(field: str, limit: int) -> None:
@@ -325,8 +325,8 @@ def test_길이_초과는_절삭된다(field: str, limit: int) -> None:
 
     assert len(profile.conversation_type) <= 30
     assert len(profile.conversation_type_intro) <= 100
-    assert len(observation) <= 50
-    assert len(ai_analysis) <= 50
+    assert len(observation) <= 150
+    assert len(ai_analysis) <= 150
 
 
 # --- 지식 문장 ---

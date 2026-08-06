@@ -95,8 +95,8 @@ class WordAnalysis(StrictModel):
     empathy_day_avg: Score
     lmao_rate: Score
     lol_rate: Score
-    observation: str = Field(max_length=50)
-    ai_analysis: str = Field(max_length=50)
+    observation: str = Field(max_length=150)
+    ai_analysis: str = Field(max_length=150)
 
 
 class WordCountItem(StrictModel):
