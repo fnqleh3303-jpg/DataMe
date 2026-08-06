@@ -27,7 +27,7 @@ function unwrap(response) {
   화면끼리는 ?relation=friend 같은 key 로 오가고, 서버는 relationId 를 쓴다.
   상세 화면들이 각자 관계 목록을 받지 않도록 여기서 한 번만 받아 재사용한다.
 */
-const KEY_BY_TYPE = {
+export const KEY_BY_TYPE = {
   overall: 'all',
   friend: 'friend',
   romantic: 'lover',

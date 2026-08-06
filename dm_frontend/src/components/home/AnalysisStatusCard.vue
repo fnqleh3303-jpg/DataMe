@@ -12,10 +12,12 @@
   버튼을 누르면 그 구역이 펼쳐지며 화면이 그 자리로 내려간다.
   (시안은 카드 안에 합치는 안이었는데, 폼이 본문 흐름을 끊어 되돌렸다)
 
-  진행률·완료 시각은 알림 스토어가 들고 있다 (헤더 드롭다운과 같은 값).
+  진행률·완료 시각·방금 분석한 관계는 알림 스토어가 들고 있다 (헤더 드롭다운과 같은 값).
+  "결과 보기" 는 방금 분석한 관계의 내 프로필로 간다.
 -->
 <script setup>
 import { computed } from 'vue'
+import { KEY_BY_TYPE, RELATION_LABELS } from '@/api/profile'
 import { useNotificationStore } from '@/stores/notifications'
 
 const emit = defineEmits(['upload'])
@@ -42,6 +44,18 @@ const remainText = computed(() => {
   const left = Math.ceil(((100 - progress.value) / 100) * TOTAL_MIN)
   return `약 ${Math.max(1, left)}분 남음`
 })
+
+/*
+  결과 보기 — 방금 분석한 관계의 내 프로필로 간다.
+  관계를 알면 버튼에 관계 이름을 넣어 어디로 가는지 미리 알려준다.
+*/
+const resultTo = computed(() => store.analysisResultTo)
+const resultRelation = computed(() => KEY_BY_TYPE[store.analysisRelationType] ?? 'all')
+const resultLabel = computed(() =>
+  resultRelation.value === 'all'
+    ? '결과 보기'
+    : `${RELATION_LABELS[resultRelation.value]} 프로필 보기`,
+)
 
 // 완료가 며칠 전인지 (3번 상태의 부제)
 const sinceText = computed(() => {
@@ -88,7 +102,7 @@ const sinceText = computed(() => {
       <p class="note">새로 만들어진 프로필을 확인해 보세요.</p>
 
       <div class="cta-row">
-        <RouterLink to="/analysis-done" class="btn primary">결과 보기</RouterLink>
+        <RouterLink :to="resultTo" class="btn primary">{{ resultLabel }}</RouterLink>
         <RouterLink to="/history" class="btn ghost">무엇이 바뀌었나요?</RouterLink>
       </div>
     </template>

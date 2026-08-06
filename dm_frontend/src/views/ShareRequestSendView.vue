@@ -10,8 +10,10 @@
   공개 요청 목록(보낸 요청)으로 이동한다.
 
   들어올 때 쿼리로 받는 값
-    ?chat=12&approver=77&friend=민서   (메시지함이 붙여 보낸다)
+    ?chat=12&friend=민서   (메시지함이 붙여 보낸다)
   chat 이 있으면 그 대화의 실제 메시지를 불러와 범위를 고른다.
+  익명이 걸린 대화는 ?anonymous=1 이 붙어 오고, 실명 공개를 잠근다.
+  승인자는 보내지 않는다 — 서버가 대화의 주인·방문자 중 내가 아닌 쪽으로 잡는다.
 
   ⚠️ 기간(날짜)별 대화량 막대는 아직 더미다. 요청 API 가 기간을 날짜가 아니라
      메시지 id 범위로 받기 때문에, 기간을 골라도 그 구간의 첫·끝 메시지 id 로 보낸다.
@@ -31,10 +33,13 @@ const toast = useToastStore()
 
 // 어느 대화의 무엇을 공개할지 — 메시지함이 넘겨준다
 const chatId = Number(route.query.chat) || null
-const approverId = Number(route.query.approver) || null
 
 const userName = ref('나')
 const friendName = String(route.query.friend ?? '상대')
+// 상대가 익명이면 "익명님" 이 아니라 "익명 방문자" 로 부른다
+const friendTitle = computed(() =>
+  friendName === '익명' ? '익명 방문자' : `${friendName}님`,
+)
 // 내가 익명으로 진행한 대화 — 실명 공개를 고를 수 없고 익명으로만 공개된다
 const isAnonymousChat = route.query.anonymous === '1'
 
@@ -169,8 +174,8 @@ function pickedRange() {
 }
 
 async function send() {
-  if (!chatId || !approverId) {
-    toast.show('어느 대화를 누구에게 요청할지 알 수 없어요. 메시지함에서 다시 시도해 주세요.')
+  if (!chatId) {
+    toast.show('어느 대화를 공개할지 알 수 없어요. 메시지함에서 다시 시도해 주세요.')
     return
   }
   const range = pickedRange()
@@ -183,14 +188,13 @@ async function send() {
 
   try {
     await createPublicRequest(chatId, {
-      approverId,
       scopeType: scopeTab.value === 'messages' ? 'message' : 'period',
       // 익명 대화는 실명을 고를 수 없어 항상 익명이다
       isAnonymous: isAnonymousChat || nameMode.value === 'anonymous',
       startMessageId: range.start,
       endMessageId: range.end,
     })
-    toast.show(`${friendName}님에게 공개 요청을 보냈어요.`)
+    toast.show(`${friendTitle.value}에게 공개 요청을 보냈어요.`)
     router.push('/share-requests')
   } catch (error) {
     toast.show(
@@ -240,7 +244,7 @@ async function send() {
         </span>
         <ProfileAvatar :size="44" />
         <div class="req-info">
-          <p class="req-title">{{ friendName }}님에게 요청을 보내요</p>
+          <p class="req-title">{{ friendTitle }}에게 요청을 보내요</p>
           <p class="req-sub">이 대화를 공개해도 되는지 상대방의 동의를 먼저 구해요.</p>
         </div>
       </div>
@@ -388,10 +392,8 @@ async function send() {
       <!-- 내 이름 공개 여부 (245:1063) -->
       <section class="sec">
         <h2 class="sec-title">내 이름 공개 여부</h2>
-        <!-- 익명으로 시작한 대화는 실명 공개를 잠근다 -->
-        <p v-if="isAnonymousChat" class="hint">
-          익명으로 진행한 대화는 익명으로만 공개할 수 있어요.
-        </p>
+        <!-- 익명이 걸린 대화(내가 익명으로 갔거나 익명으로 찾아온 대화)는 실명 공개를 잠근다 -->
+        <p v-if="isAnonymousChat" class="hint">익명이 걸린 대화라 익명으로만 공개할 수 있어요.</p>
 
         <label
           class="name-option"
@@ -423,7 +425,7 @@ async function send() {
 
       <!-- 안내 (245:1076) -->
       <div class="note">
-        {{ friendName }}님이 요청을 승인해야 실제로 공개돼요. 승인 전까지는 나에게만 보여요.
+        {{ friendTitle }}이 요청을 승인해야 실제로 공개돼요. 승인 전까지는 나에게만 보여요.
       </div>
     </div>
 
@@ -432,7 +434,7 @@ async function send() {
       <button
         type="button"
         class="cta"
-        :disabled="sending || !messages.length || !chatId || !approverId"
+        :disabled="sending || !messages.length || !chatId"
         @click="send"
       >
         {{ sending ? '보내는 중…' : '공개 요청 보내기' }}

@@ -194,6 +194,8 @@ function start() {
     source: selectedSource.value.key,
     // 서버로 보낼 값과 화면에 보여줄 값을 같이 넘긴다
     relationId: selectedRelation.value?.relationId ?? null,
+    // 분석이 끝난 뒤 그 관계 프로필로 보내려면 서버 코드(friend/romantic…)가 필요하다
+    relationType: selectedRelation.value?.relationType ?? '',
     relation: selectedRelation.value?.label ?? '',
     // File 원본만 뽑아 넘긴다 (암호화할 때 .text() 로 읽는다)
     files: files.value.map((file) => file.raw),
