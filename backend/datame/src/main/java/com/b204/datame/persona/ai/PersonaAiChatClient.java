@@ -71,7 +71,11 @@ public class PersonaAiChatClient {
                 .body(request)
                 .exchange((clientRequest, response) -> {
                     if (!response.getStatusCode().is2xxSuccessful()) {
-                        // 요청 스키마 위반도 여기로 온다. 어떤 필드가 문제인지는 AI 로그에만 남는다.
+                        log.error(
+                                "AI 요청이 거부되었다. status={}, body={}",
+                                response.getStatusCode().value(),
+                                readErrorBody(response)
+                        );
                         throw new PersonaAiStreamException(
                                 UNAVAILABLE_CODE,
                                 "AI 서버가 " + response.getStatusCode().value() + " 를 반환했습니다."
@@ -154,4 +158,26 @@ public class PersonaAiChatClient {
             throw new PersonaAiStreamException(INVALID_STREAM_CODE, "AI 이벤트 형식이 올바르지 않습니다.", exception);
         }
     }
+
+    /**
+     * 실패 응답의 본문을 로그용으로 읽는다.
+     *
+     * <p>FastAPI가 422와 함께 어떤 필드가 왜 거부됐는지 detail에 담아 보낸다. 이 값을 읽지 않으면
+     * 원인이 AI 서버 로그에만 남아 BE 쪽에서 추적할 수 없다.</p>
+     *
+     * <p>본문을 읽다 실패해도 예외를 올리지 않는다. 진단용 정보라서, 이걸 읽으려다 원래의
+     * 실패 원인을 덮으면 안 된다.</p>
+     */
+    private String readErrorBody(RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse response) {
+        try (InputStream body = response.getBody()) {
+            if (body == null) {
+                return "(본문 없음)";
+            }
+            return new String(body.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException exception) {
+            return "(본문을 읽지 못했다: " + exception.getClass().getSimpleName() + ")";
+        }
+    }
+
 }
+
