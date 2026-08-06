@@ -11,6 +11,7 @@ import com.b204.datame.public_request.exception.PublicRequestException;
 import com.b204.datame.user.Exception.UserException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -26,6 +27,7 @@ public class GlobalExceptionHandler {
         log.warn("잘못된 요청: {}", e.getMessage());
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(400, e.getMessage()));
     }
 
@@ -97,9 +99,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(PersonaException.class)
     public ResponseEntity<ApiResponse<Void>> handlePersonaException(PersonaException e) {
-        log.warn("친구 AI 대화 요청 실패: {}", e.getMessage());
+        log.warn("친구 AI 대화 요청 실패: {}", e.getErrorCode().getMessage());
         return ResponseEntity
                 .status(e.getErrorCode().getStatus())
+                // SSE 엔드포인트는 Accept 가 text/event-stream 이라 협상에 맡기면 JSON 을 쓸 수 없다.
+                // 형식을 직접 지정해 협상을 건너뛴다.
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(e.getErrorCode().getStatus().value(), e.getErrorCode().getMessage()));
     }
 
