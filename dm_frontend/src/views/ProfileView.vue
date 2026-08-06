@@ -31,6 +31,7 @@ import WordHabitCard from '@/components/review/WordHabitCard.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
+import { useAuthStore } from '@/stores/auth'
 import { subjectParticle } from '@/utils/korean'
 
 /*
@@ -60,6 +61,8 @@ const VALID_KEYS = new Set(Object.values(RELATION_VIEW).map((item) => item.key))
 
 const route = useRoute()
 const router = useRouter()
+// 공개 대화를 받아올 때 "내 userId" 가 필요하다 (로그인 때 받아둔 값)
+const auth = useAuthStore()
 
 /*
   ?snapshot=152 로 들어오면 그 시점의 기록을 보여준다 (이전 기록 화면에서 넘어온 경우).
@@ -232,6 +235,13 @@ onMounted(async () => {
   } catch {
     // 이름을 못 받아와도 아래 프로필 데이터는 그대로 보여준다
   }
+
+  /*
+    내가 공개한 대화 — 프로필 주인이 나이므로 내 userId 로 받는다.
+    (/users/me 응답에는 userId 가 없어서 로그인 때 받아둔 값을 쓴다)
+    실패해도 목록 안에서 안내하므로 위 프로필은 그대로 보여준다.
+  */
+  publicConvoStore.load(auth.userId)
 
   try {
     const list = await fetchRelations()
@@ -424,6 +434,13 @@ const visibleConvos = computed(() =>
 
 // 누른 대화 (null 이면 상세가 닫힌 상태)
 const pickedConvo = ref(null)
+
+// 상세를 열 때 그 대화의 메시지를 받아온다 (목록 응답에는 메시지가 없다)
+async function openConvo(convo) {
+  pickedConvo.value = convo
+  await publicConvoStore.loadMessages(convo)
+}
+
 // 관계를 바꾸면 목록이 달라지므로 열려 있던 상세는 닫는다
 watch(activeTab, () => {
   pickedConvo.value = null
@@ -507,7 +524,9 @@ watch(activeTab, () => {
           :name="me.name"
           :convos="visibleConvos"
           :view-label="isAll ? '' : current.name"
-          @open="pickedConvo = $event"
+          :loading="publicConvoStore.loading"
+          :error="publicConvoStore.error"
+          @open="openConvo"
         />
       </div>
     </div>
@@ -517,6 +536,7 @@ watch(activeTab, () => {
       :convo="pickedConvo"
       :name="me.name"
       :relation="isAll ? '종합' : current.name"
+      ai-label="내 AI"
       @close="pickedConvo = null"
     />
   </div>

@@ -107,14 +107,13 @@ const hasProfile = computed(() => Boolean(profile.value))
 
 /*
   ── 공개한 대화 ──────────────────────────────
-  ⚠️ 아직 더미다. 공개 프로필 API 는 대화 목록을 주지 않는다.
-     UI 확인용으로 공유 설정(/share) 미리보기와 같은 스토어를 쓰고 있고,
-     공개 대화 API 가 생기면 이 스토어 자리만 갈아끼우면 된다.
+  이 사람이 승인한 대화를 받아온다 (GET /users/{id}/public-chats).
+  공개 프로필 API 와 별개라서 스토어에서 따로 받는다.
   관계 버튼을 누르면 그 관계로 공개한 대화만 남는다 (종합은 전부).
 */
 const publicConvoStore = usePublicConvoStore()
 
-// 서버 relationType → 대화 더미가 쓰는 key
+// 서버 relationType → 공개 대화가 쓰는 관계 key
 const CONVO_KEY = {
   overall: 'all',
   friend: 'friend',
@@ -137,6 +136,12 @@ const visibleConvos = computed(() =>
 
 // 누른 대화 (null 이면 상세가 닫힌 상태)
 const pickedConvo = ref(null)
+
+// 상세를 열 때 그 대화의 메시지를 받아온다 (목록 응답에는 메시지가 없다)
+async function openConvo(convo) {
+  pickedConvo.value = convo
+  await publicConvoStore.loadMessages(convo)
+}
 
 // 지금 보고 있는 관계 이름 (관계 설정 상자에 넘긴다)
 const relationLabel = computed(
@@ -169,15 +174,18 @@ async function load(relationId = null) {
      처리하면, 주소에 ?convo= 가 남아 있는 동안 관계를 바꿀 때마다 같은 대화가
      다시 열린다. 그래서 처음 받아온 직후에만 연다.
 */
-function openConvoFromQuery() {
+async function openConvoFromQuery() {
   const wanted = Number(route.query.convo)
   if (!wanted) return
-  pickedConvo.value = visibleConvos.value.find((convo) => convo.id === wanted) ?? null
+  const found = visibleConvos.value.find((convo) => convo.id === wanted)
+  if (!found) return
+  pickedConvo.value = found
+  await publicConvoStore.loadMessages(found)
 }
 
 onMounted(async () => {
-  // 대화 목록은 관계 정보가 온 뒤에야 걸러지므로 받아온 다음에 연다
-  await load()
+  // 대화 목록은 관계 정보가 온 뒤에야 걸러지므로 둘을 같이 받아온다
+  await Promise.all([load(), publicConvoStore.load(route.params.id)])
   /*
     ⚠️ nextTick 이 필요하다.
        load() 안에서 selectedId 가 채워지면 아래 watcher(모달 닫기)가 예약된다.
@@ -186,13 +194,16 @@ onMounted(async () => {
        예약된 watcher 를 먼저 흘려보낸 다음에 연다.
   */
   await nextTick()
-  openConvoFromQuery()
+  await openConvoFromQuery()
 })
 
 // 주소의 id 가 바뀌면 (다른 사람으로 이동) 처음부터 다시 받는다
 watch(
   () => route.params.id,
-  () => load(),
+  (id) => {
+    load()
+    publicConvoStore.load(id)
+  },
 )
 
 function pickRelation(key) {
@@ -356,7 +367,9 @@ async function startChat({ relationName, isCustom, isAnonymous }) {
           :name="owner.name"
           :convos="visibleConvos"
           :view-label="activeConvoKey === 'all' ? '' : relationLabel"
-          @open="pickedConvo = $event"
+          :loading="publicConvoStore.loading"
+          :error="publicConvoStore.error"
+          @open="openConvo"
         />
       </div>
     </div>

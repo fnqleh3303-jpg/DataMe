@@ -22,10 +22,13 @@ import { subjectParticle } from '@/utils/korean'
 
 defineProps({
   name: { type: String, required: true },
-  // [{ id, icon, tone, kind, title, desc, time }]
+  // [{ id, icon, tone, title, desc, time }]
   convos: { type: Array, required: true },
   // 왼쪽 프로필에서 고른 관계 이름 (종합이면 빈 값)
   viewLabel: { type: String, default: '' },
+  // 목록을 받아오는 중인지 / 못 받아왔으면 그 사유
+  loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
 })
 
 defineEmits(['open'])
@@ -38,7 +41,7 @@ defineEmits(['open'])
         <h2 class="title">공개 대화</h2>
         <!-- 왼쪽에서 관계를 고르면 그 관계로 공개한 대화만 남는다 -->
         <span v-if="viewLabel" class="view-tag">{{ viewLabel }}</span>
-        <p class="count">● {{ convos.length }}개 공개 중</p>
+        <p v-if="!loading && !error" class="count">● {{ convos.length }}개 공개 중</p>
       </div>
       <!-- 이름에 받침이 있으면 "이", 없으면 "가" (홍길동가 → 홍길동이) -->
       <p class="lead">
@@ -47,8 +50,11 @@ defineEmits(['open'])
       </p>
     </header>
 
+    <p v-if="loading" class="empty">공개 대화를 불러오는 중이에요…</p>
+    <p v-else-if="error" class="empty error">{{ error }}</p>
+
     <!-- 누르면 8-4. 공개 대화 상세가 가운데 모달로 뜬다 (페이지는 그대로) -->
-    <ul v-if="convos.length" class="items">
+    <ul v-else-if="convos.length" class="items">
       <li v-for="convo in convos" :key="convo.id">
         <button
           type="button"
@@ -60,7 +66,7 @@ defineEmits(['open'])
           <span class="body">
             <span class="row">
               <span class="item-title">{{ convo.title }}</span>
-              <span class="time">{{ convo.time }}</span>
+              <span v-if="convo.time" class="time">{{ convo.time }}</span>
             </span>
             <span class="desc">{{ convo.desc }}</span>
             <span class="more" aria-hidden="true">
@@ -252,6 +258,9 @@ defineEmits(['open'])
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
   text-align: center;
+}
+.empty.error {
+  color: var(--dm-red-62);
 }
 
 @media (prefers-reduced-motion: reduce) {
