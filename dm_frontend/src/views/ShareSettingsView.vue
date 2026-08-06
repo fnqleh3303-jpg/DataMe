@@ -35,6 +35,7 @@ import FriendProfileCard from '@/components/friend/FriendProfileCard.vue'
 import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { getMyInfo } from '@/api/user'
 import { getMyShareSettings, updateMyShareSettings } from '@/api/profileShare'
@@ -42,6 +43,8 @@ import { fetchProfileBundle } from '@/api/profile'
 import { toCloudWords } from '@/utils/wordCloud'
 
 const publicConvoStore = usePublicConvoStore()
+// 미리보기에 넣을 공개 대화를 받아올 때 "내 userId" 가 필요하다
+const auth = useAuthStore()
 const toast = useToastStore()
 
 // 서버의 관계 코드 → 화면에 쓰는 이름 (다른 화면과 같은 표기)
@@ -102,6 +105,8 @@ onMounted(async () => {
   } catch {
     // 이름을 못 받아와도 아래 공개 설정은 그대로 쓸 수 있다
   }
+  // 미리보기 오른쪽에 넣을 "내가 공개한 대화" (상대가 보는 것과 같은 목록)
+  publicConvoStore.load(auth.userId)
   await loadSettings()
 })
 
@@ -247,6 +252,12 @@ const picked = ref(null)
 watch(activeId, () => {
   picked.value = null
 })
+
+// 상세를 열 때 그 대화의 메시지를 받아온다 (목록 응답에는 메시지가 없다)
+async function openConvo(convo) {
+  picked.value = convo
+  await publicConvoStore.loadMessages(convo)
+}
 
 // ── 공유 링크 ────────────────────────────────
 // 서버가 준 상대 경로(/u/123) 앞에 지금 접속한 주소를 붙인다
@@ -414,7 +425,9 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
             :name="me.name"
             :convos="visibleConvos"
             :view-label="isOverall ? '' : relationLabel"
-            @open="picked = $event"
+            :loading="publicConvoStore.loading"
+            :error="publicConvoStore.error"
+            @open="openConvo"
           />
         </div>
       </section>
@@ -446,6 +459,7 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
       :convo="picked"
       :name="me.name"
       :relation="isOverall ? '종합' : relationLabel"
+      ai-label="내 AI"
       @close="picked = null"
     />
   </div>

@@ -13,18 +13,36 @@
      말풍선 배치·간격은 내 구성이다.
 -->
 <script setup>
+import { computed } from 'vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import RelationBadge from '@/components/friend/RelationBadge.vue'
-import { subjectParticle } from '@/utils/korean'
+import { subjectParticle, withParticle } from '@/utils/korean'
 
-defineProps({
+const props = defineProps({
   // null 이면 닫힌 상태
   convo: { type: Object, default: null },
   name: { type: String, required: true },
   relation: { type: String, required: true },
+  /*
+    AI 답변 쪽에 붙는 이름. 내 화면에서는 "내 AI" 처럼 넘긴다.
+    안 넘기면 주인 이름으로 "민주의 AI" 가 된다.
+  */
+  aiLabel: { type: String, default: '' },
 })
 
 defineEmits(['close'])
+
+// 이 대화는 주인의 AI 와 찾아간 사람 사이의 것이다 (주인 본인은 글을 쓰지 않는다)
+const aiName = computed(() => props.aiLabel || `${props.name}의 AI`)
+
+// '민주와 나눈 대화' — 익명이면 서버가 이미 '누군가'로 가려서 준다
+const visitorPhrase = computed(() => {
+  const visitor = props.convo?.visitor
+  return visitor ? `${visitor}${withParticle(visitor)} 나눈 대화` : props.name
+})
+
+// 대화를 어느 관계로 나눴는지는 대화 자신이 알고 있다 (없으면 지금 보고 있는 관계)
+const badgeRelation = computed(() => props.convo?.relationName || props.relation)
 </script>
 
 <template>
@@ -35,33 +53,41 @@ defineEmits(['close'])
         <div class="titles">
           <h2 :id="titleId" class="title">{{ convo.title }}</h2>
           <p class="sub">
-            <span>{{ name }}</span>
-            <RelationBadge :relation="relation" />
-            <span class="time">{{ convo.time }}</span>
+            <span>{{ visitorPhrase }}</span>
+            <RelationBadge :relation="badgeRelation" />
+            <span v-if="convo.time" class="time">{{ convo.time }}</span>
           </p>
         </div>
       </div>
     </template>
 
     <template v-if="convo">
-      <p class="summary">{{ convo.desc }}</p>
+      <p v-if="convo.desc" class="summary">{{ convo.desc }}</p>
 
-      <!-- 시안 ChatBody (#f7f7f7) — 내 말은 어두운 말풍선 + 흰 글자였다 -->
+      <!--
+        시안 ChatBody (#f7f7f7) — AI 답변은 어두운 말풍선 + 흰 글자였다.
+        메시지는 목록 응답에 없어서 이 상자를 열 때 따로 받아온다.
+      -->
       <div class="chat">
-        <div
-          v-for="(msg, index) in convo.messages"
-          :key="index"
-          class="line"
-          :class="{ mine: msg.me }"
-        >
-          <span class="who">{{ msg.me ? '나' : name }}</span>
-          <span class="bubble">{{ msg.text }}</span>
-          <span class="at">{{ msg.at }}</span>
-        </div>
+        <p v-if="convo.loadingMessages" class="chat-note">대화를 불러오는 중이에요…</p>
+        <p v-else-if="convo.messagesError" class="chat-note error">{{ convo.messagesError }}</p>
+        <p v-else-if="!convo.messages?.length" class="chat-note">보여줄 대화가 없어요.</p>
+        <template v-else>
+          <div
+            v-for="(msg, index) in convo.messages"
+            :key="index"
+            class="line"
+            :class="{ mine: msg.me }"
+          >
+            <span class="who">{{ msg.me ? aiName : convo.visitor }}</span>
+            <span class="bubble">{{ msg.text }}</span>
+            <span class="at">{{ msg.at }}</span>
+          </div>
+        </template>
       </div>
 
       <footer class="foot">
-        <ul class="tags">
+        <ul v-if="convo.tags.length" class="tags">
           <li v-for="tag in convo.tags" :key="tag" class="tag">#{{ tag }}</li>
         </ul>
         <!-- 이름에 받침이 있으면 "이", 없으면 "가" -->
@@ -143,9 +169,23 @@ defineEmits(['close'])
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* 대화가 길어도 상자가 화면을 넘지 않게 안에서 굴린다 */
+  max-height: 340px;
+  overflow-y: auto;
   padding: 16px;
   border-radius: 12px;
   background: var(--dm-surface-violet-8);
+}
+/* 불러오는 중 · 실패 · 빈 대화 안내 */
+.chat-note {
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-muted);
+  text-align: center;
+}
+.chat-note.error {
+  color: var(--dm-red-62);
 }
 .line {
   display: flex;
