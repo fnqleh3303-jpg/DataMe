@@ -57,10 +57,10 @@ public class WordAnalysisEntity {
     @Column(name = "lol_rate", nullable = false)
     private int lolRate;
 
-    @Column(name = "observation", length = 50, nullable = false)
+    @Column(name = "observation", length = 150, nullable = false)
     private String observation;
 
-    @Column(name = "ai_analysis", length = 50, nullable = false)
+    @Column(name = "ai_analysis", length = 150, nullable = false)
     private String aiAnalysis;
 
     @Builder

@@ -1,6 +1,7 @@
 package com.b204.datame.public_chat.controller;
 
 import com.b204.datame._util.response.ApiResponse;
+import com.b204.datame._util.security.principal.AuthenticatedUserPrincipal;
 import com.b204.datame.public_chat.dto.res.PublicChatListItemResponseDto;
 import com.b204.datame.public_chat.dto.res.PublicChatMessageResponseDto;
 import com.b204.datame.public_chat.service.PublicChatQueryService;
@@ -9,10 +10,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -44,5 +43,15 @@ public class PublicChatController {
         List<PublicChatMessageResponseDto> response = publicChatQueryService
                 .getApprovedPublicChatMessages(userId, publicChatId);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+    @Operation(summary = "공개 대화 메시지 삭제")
+    @DeleteMapping("/{publicChatId}")
+    public ResponseEntity<ApiResponse<Void>> deletePublicChatMessages(
+            @PathVariable Long userId,
+            @PathVariable Long publicChatId,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal
+            ) {
+        publicChatQueryService.deletePublicChatMessages(principal.getUserId(), userId, publicChatId);
+        return ResponseEntity.ok(ApiResponse.success("공개 대화 삭제 성공했습니다."));
     }
 }
