@@ -162,7 +162,9 @@ public class PersonaChatMessageService {
         if (personaChat.isAnonymous()) {
             return PersonaAiChatRequest.Visitor.anonymous();
         }
-        return PersonaAiChatRequest.Visitor.named(personaChat.getVisitor().getNickname());
+        return personaChat.getVisitor() != null
+                ? PersonaAiChatRequest.Visitor.named(personaChat.getVisitor().getNickname())
+                : PersonaAiChatRequest.Visitor.anonymous();
     }
 
     /** 접수 결과가 CREATED가 아니면 스트림을 열지 않고 HTTP 오류로 끝낸다. */

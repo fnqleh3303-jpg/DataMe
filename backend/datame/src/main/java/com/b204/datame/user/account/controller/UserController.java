@@ -6,8 +6,10 @@ import com.b204.datame.user.account.dto.req.NicknameRequestDto;
 import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
 import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
 import com.b204.datame.user.account.service.UserService;
+import com.b204.datame.user.auth.oauth.RefreshTokenCookieFactory;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
+    private final RefreshTokenCookieFactory refreshTokenCookieFactory;
 
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserInfoResponseDto>> getMyInfo(
@@ -55,9 +58,9 @@ public class UserController {
             @AuthenticationPrincipal AuthenticatedUserPrincipal principal
     ) {
         userService.deleteUser(principal.getUserId());
-        return ResponseEntity.ok(
-                ApiResponse.success("회원 탈퇴에 성공했습니다.")
-        );
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookieFactory.expire().toString())
+                .body(ApiResponse.success("회원 탈퇴에 성공했습니다."));
     }
 
     @DeleteMapping("/me/image")
