@@ -44,7 +44,7 @@ public class PublicRequestService {
                 .orElseThrow(() -> new PublicRequestException(PublicRequestErrorCode.CHAT_NOT_FOUND));
 
         UserEntity requester = resolveRequester(personaChat, requesterId);
-        UserEntity approver = resolveApprover(personaChat, requesterId, request.approverId());
+        UserEntity approver = resolveApprover(personaChat, requesterId);
         if (personaChat.isAnonymous() && !request.isAnonymous()) {
             throw new PublicRequestException(PublicRequestErrorCode.ANONYMITY_REQUIRED);
         }
@@ -175,6 +175,14 @@ public class PublicRequestService {
                 : personaChat.getVisitor();
     }
 
+    private UserEntity resolveApprover(PersonaChat personaChat, Long requesterId) {
+        UserEntity expectedApprover = personaChat.getOwnerId().equals(requesterId)
+                ? personaChat.getVisitor()
+                : personaChat.getOwner();
+
+        return expectedApprover;
+    }
+
     private List<PersonaChatMessage> findMessageRange(
             Long chatId,
             Long startMessageId,
@@ -228,14 +236,4 @@ public class PublicRequestService {
         publicChatRepository.delete(publicChat);
     }
 
-    private UserEntity resolveApprover(PersonaChat personaChat, Long requesterId, Long approverId) {
-        UserEntity expectedApprover = personaChat.getOwnerId().equals(requesterId)
-                ? personaChat.getVisitor()
-                : personaChat.getOwner();
-
-        if (!expectedApprover.getUserId().equals(approverId)) {
-            throw new PublicRequestException(PublicRequestErrorCode.INVALID_APPROVER);
-        }
-        return expectedApprover;
-    }
 }
