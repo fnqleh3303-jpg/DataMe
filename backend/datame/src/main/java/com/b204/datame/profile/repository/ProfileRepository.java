@@ -116,4 +116,24 @@ public interface ProfileRepository extends JpaRepository<ProfileEntity, Long> {
             WHERE profile.user.userId = :userId
             """)
     List<Long> findDistinctRelationIdsByUserId(@Param("userId") Long userId);
+
+    /**
+     * 종합 프로필 집계 대상. 과거 이력을 모두 포함한다.
+     * 종합 프로필 자신을 넣으면 값이 계속 누적되므로 반드시 제외한다.
+     *
+     * <p>애착 점수와 말습관은 프로필과 한 트랜잭션으로 저장되므로 항상 존재한다.
+     * 매 프로필마다 다시 조회하지 않도록 JOIN FETCH로 한 번에 가져온다.</p>
+     */
+    @Query("""
+            SELECT profile
+            FROM ProfileEntity profile
+            JOIN FETCH profile.attachmentScore
+            JOIN FETCH profile.wordAnalysis
+            WHERE profile.user.userId = :userId
+              AND profile.relation.relationType <> :overallRelationType
+            """)
+    List<ProfileEntity> findAggregationTargets(
+            @Param("userId") Long userId,
+            @Param("overallRelationType") String overallRelationType
+    );
 }
