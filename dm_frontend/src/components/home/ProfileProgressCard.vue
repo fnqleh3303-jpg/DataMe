@@ -127,6 +127,8 @@ function onUpload() {
   flex-wrap: wrap;
   gap: 6px 14px;
   list-style: none;
+  /* ul 의 브라우저 기본 왼쪽 패딩(40px)을 지운다 */
+  padding-left: 0;
 }
 .relation {
   display: flex;

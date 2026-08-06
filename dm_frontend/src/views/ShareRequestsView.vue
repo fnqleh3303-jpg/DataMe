@@ -6,140 +6,218 @@
   - 보낸 요청: 내가 남에게 보낸 대화 공개 요청 (대기중/승인됨/거절됨 + 취소·보기)
   - 받은 요청: 남이 나에게 보낸 요청 (승인/거절)
 
-  ⚠️ 시안(1.4배 스케일)을 채팅 화면과 같은 기준으로 축소해서 구현했다.
-  데이터는 아직 백엔드가 없어서 시안 속 더미다.
+  백엔드 연결 (public-request-controller)
+    · GET    /public-requests/sent · received
+    · POST   /public-requests/{id}/approve · reject
+    · DELETE /public-requests/{id}                  (보낸 요청 취소)
+
+  ⚠️ 요청 응답에는 상대 "이름" 이 없다 (requesterId · approverId 만 온다).
+     그래서 친구 AI 대화 목록(GET /persona-chats)을 함께 받아
+     personaChatId 로 맞춰 이름·사진을 채운다.
+
+  ⚠️ 공개하려는 대화 내용도 요청 응답에 없다. 카드를 열 때
+     GET /persona-chats/{id} 로 받아 요청 범위(start~end)만 잘라 보여준다.
 -->
 <script setup>
-import { ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import iconMessage from '@/assets/icons/message.svg'
+import * as requestApi from '@/api/publicRequest'
+import * as personaApi from '@/api/personaChat'
+import { useToastStore } from '@/stores/toast'
 
-const route = useRoute()
 const router = useRouter()
-
-// ── 더미 데이터 (API 연결 시 교체)
-// 보낸 요청: status = 'pending' | 'approved' | 'rejected'
-const sentRequests = ref([
-  {
-    id: 1,
-    name: '김민서',
-    desc: '익명으로 30+개의 메시지 공개 요청',
-    status: 'pending',
-    dateLine: '7월 20일에 요청',
-  },
-  {
-    id: 2,
-    name: '이순신',
-    desc: '7/18 ~ 7/20 대화 공개 요청',
-    status: 'approved',
-    dateLine: '7월 18일에 요청 · 7월 19일 승인됨',
-    message: '이순신님이 공개를 승인했어요. 아래 대화가 공개돼 있어요.',
-    /*
-      공개된 대화 (승인된 요청만 볼 수 있다) — ⚠️ 더미
-      내가 보낸 요청이므로 "나" 와 "상대의 AI" 가 나눈 대화다.
-    */
-    messages: [
-      { mine: true, text: '요즘 고민이 하나 있는데 물어봐도 될까요?', time: '19:40' },
-      { mine: false, text: '네, 편하게 말해보세요.', time: '19:41' },
-      { mine: true, text: '결정을 자꾸 미루는 편인데 이유를 잘 모르겠어요.', time: '19:43' },
-      { mine: false, text: '고르고 나서 후회할까 봐 미루는 경우가 많아요.', time: '19:45' },
-      { mine: true, text: '맞아요. 그 말이 정확한 것 같네요.', time: '19:47' },
-      { mine: false, text: '작은 것부터 정해보면 조금씩 편해져요.', time: '19:48' },
-    ],
-  },
-  {
-    id: 3,
-    name: '박지수',
-    desc: '20+개의 메시지 공개 요청',
-    status: 'rejected',
-    dateLine: '7월 15일에 요청 · 7월 16일 거절됨',
-  },
-])
-
-// 받은 요청: isNew = 아직 확인 안 한 요청 (이름 옆 점)
-const receivedRequests = ref([
-  {
-    id: 11,
-    name: '최유진',
-    title: '최유진님의 요청',
-    desc: '메시지 5개 공개 요청',
-    timeAgo: '32분 전 요청',
-    message: '최유진님이 나의 디지털 AI와 나눈 대화를 공개하고 싶어해요.',
-    // 공개하려는 대화 (상세 상자에서 읽고 판단한다) — ⚠️ 더미
-    messages: [
-      { mine: false, text: '요즘 어떻게 지내? 연락 못 한 지 오래됐네.', time: '10:12' },
-      { mine: true, text: '잘 지내요. 요즘은 일이 좀 몰려서 정신없었어요.', time: '10:20' },
-      { mine: false, text: '그럴 때 있지. 무리하지 말고.', time: '10:21' },
-      { mine: true, text: '고마워요. 그렇게 말해주니 좀 낫네요.', time: '10:22' },
-      { mine: false, text: '조만간 얼굴 보자. 밥은 내가 살게.', time: '10:24' },
-      { mine: true, text: '좋아요. 다음 주 편한 날 알려줘요.', time: '10:25' },
-    ],
-    isNew: true,
-  },
-  {
-    id: 12,
-    name: '익명',
-    title: '익명의 요청',
-    desc: '7/12 ~ 7/14 대화 공개 요청',
-    timeAgo: '3시간 전 요청',
-    message: '누군가가 대화 내용만 공개하고 싶어해요.',
-    messages: [
-      { mine: false, text: '이거 물어봐도 되나 싶어서 계속 망설였어요.', time: '21:02' },
-      { mine: true, text: '괜찮아요. 편하게 물어보세요.', time: '21:03' },
-      {
-        mine: false,
-        text: '사람들한테 먼저 말 붙이는 게 원래 그렇게 어려운 건가요?',
-        time: '21:05',
-      },
-      { mine: true, text: '어려운 사람도 많아요. 저도 먼저 꺼내는 편은 아니에요.', time: '21:06' },
-      { mine: false, text: '그렇게 말해주니까 좀 마음이 놓이네요.', time: '21:08' },
-      { mine: true, text: '천천히 해도 돼요. 급할 것 없어요.', time: '21:09' },
-      { mine: false, text: '고마워요. 오늘 대화 기억해둘게요.', time: '21:11' },
-    ],
-    isNew: true,
-  },
-  {
-    id: 13,
-    name: '오세훈',
-    title: '오세훈님의 요청',
-    desc: '메시지 3개 공개 요청',
-    timeAgo: '어제 요청',
-    message: '실명으로 표시하고 대화를 공개하고 싶어해요.',
-    messages: [
-      { mine: false, text: '어제 그 얘기 다시 생각해봤는데 네 말이 맞았어.', time: '09:31' },
-      { mine: true, text: '그렇게 말해줘서 고마워요.', time: '09:34' },
-      { mine: false, text: '이 대화 남겨두고 싶어서 공개 요청 보냈어.', time: '09:36' },
-    ],
-    isNew: false,
-  },
-])
+const toast = useToastStore()
 
 const activeTab = ref('sent') // 'sent' | 'received'
+const loading = ref(true)
+const loadError = ref('')
 
-// 공개 요청 보내기 화면에서 방금 보낸 요청 (?newTo=이름&newDesc=내용)
-// 목록 맨 위에 대기중 카드로 쌓아 보낸 게 바로 보이게 한다 (API 연결 시 교체)
-if (route.query.newTo) {
-  sentRequests.value.unshift({
-    id: Date.now(),
-    name: String(route.query.newTo),
-    desc: String(route.query.newDesc ?? '대화 공개 요청'),
-    status: 'pending',
-    dateLine: '방금 요청',
-  })
-  activeTab.value = 'sent'
-}
+const sentRequests = ref([])
+const receivedRequests = ref([])
 
 const statusLabel = { pending: '대기중', approved: '승인됨', rejected: '거절됨' }
 
-// 받은 요청 탭에 새 요청이 있으면 토글에 표시해줄 수도 있게 계산해 둔다
+// ── 표기 도우미 ──────────────────────────────
+// 이름 표시 — 익명에는 "님"을 붙이지 않는다 ("익명님" 은 어색하다)
+function withHonorific(name) {
+  if (!name) return ''
+  return name === '익명' ? name : `${name}님`
+}
+
+function formatDate(iso) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`
+}
+
+function formatAgo(iso) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+  if (minutes < 1) return '방금 요청'
+  if (minutes < 60) return `${minutes}분 전 요청`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}시간 전 요청`
+  const days = Math.floor(hours / 24)
+  if (days === 1) return '어제 요청'
+  return `${formatDate(iso)}에 요청`
+}
+
+// 무엇을 공개하려는 요청인지 한 줄로
+function scopeText(req) {
+  const prefix = req.anonymous ? '익명으로 ' : ''
+  return req.scopeType === 'period'
+    ? `${prefix}기간 내 대화 공개 요청`
+    : `${prefix}대화 일부 공개 요청`
+}
+
+/*
+  ── 목록 불러오기 ────────────────────────────
+  요청 두 목록과 대화 두 목록을 함께 받아 이름을 붙인다.
+    보낸 요청  → 내가 방문자인 대화(type=send)   의 partner = 승인자
+    받은 요청  → 내가 주인인 대화(type=receive) 의 partner = 요청자
+*/
+async function load() {
+  loading.value = true
+  loadError.value = ''
+
+  const [sent, received, sendChats, receiveChats] = await Promise.all([
+    requestApi.getSentRequests().catch(() => null),
+    requestApi.getReceivedRequests().catch(() => null),
+    personaApi.getChats('send', undefined, 50).catch(() => ({ items: [] })),
+    personaApi.getChats('receive', undefined, 50).catch(() => ({ items: [] })),
+  ])
+
+  if (!sent && !received) {
+    loading.value = false
+    loadError.value = '공개 요청을 불러오지 못했어요.'
+    return
+  }
+
+  // personaChatId → 상대 정보
+  const partnerOf = (items) =>
+    new Map(
+      (items ?? []).map((chat) => [
+        chat.personaChatId,
+        { name: chat.partner?.nickname || '익명', imageUrl: chat.partner?.userImageUrl || '' },
+      ]),
+    )
+  const sendPartners = partnerOf(sendChats?.items)
+  const receivePartners = partnerOf(receiveChats?.items)
+
+  sentRequests.value = (sent ?? []).map((req) => {
+    const partner = sendPartners.get(req.personaChatId)
+    const respondedText =
+      req.status === 'approved'
+        ? ` · ${formatDate(req.respondedAt)} 승인됨`
+        : req.status === 'rejected'
+          ? ` · ${formatDate(req.respondedAt)} 거절됨`
+          : ''
+    return {
+      id: req.requestId,
+      chatId: req.personaChatId,
+      name: partner?.name ?? '상대',
+      imageUrl: partner?.imageUrl ?? '',
+      desc: scopeText(req),
+      status: req.status,
+      dateLine: `${formatDate(req.requestedAt)}에 요청${respondedText}`,
+      message:
+        req.status === 'approved'
+          ? `${withHonorific(partner?.name)}이 공개를 승인했어요. 아래 대화가 공개돼 있어요.`
+          : '',
+      startMessageId: req.startMessageId,
+      endMessageId: req.endMessageId,
+    }
+  })
+
+  receivedRequests.value = (received ?? []).map((req) => {
+    const partner = receivePartners.get(req.personaChatId)
+    const name = partner?.name ?? '익명'
+    return {
+      id: req.requestId,
+      chatId: req.personaChatId,
+      name,
+      imageUrl: partner?.imageUrl ?? '',
+      title: `${withHonorific(name)}의 요청`,
+      desc: scopeText(req),
+      timeAgo: formatAgo(req.requestedAt),
+      message:
+        name === '익명'
+          ? '누군가가 나의 디지털 AI와 나눈 대화를 공개하고 싶어해요.'
+          : `${withHonorific(name)}이 나의 디지털 AI와 나눈 대화를 공개하고 싶어해요.`,
+      status: req.status,
+      startMessageId: req.startMessageId,
+      endMessageId: req.endMessageId,
+      // 서버에 "확인했는지" 표시가 없어, 아직 답하지 않은 요청을 새 요청으로 본다
+      isNew: req.status === 'pending',
+    }
+  })
+
+  // 답해야 할 요청이 있으면 그 탭부터 보여준다
+  if (receivedRequests.value.some((req) => req.status === 'pending')) activeTab.value = 'received'
+
+  loading.value = false
+}
+
+onMounted(load)
+
+// 받은 요청 탭에 새 요청이 있으면 토글에 점을 찍는다
 const hasNewReceived = computed(() => receivedRequests.value.some((r) => r.isNew))
 
-function cancelRequest(req) {
-  // 보낸 요청 취소 → 목록에서 제거
-  sentRequests.value = sentRequests.value.filter((r) => r.id !== req.id)
-  // TODO: 요청 취소 API 연결
+/*
+  ── 요청 상세 ────────────────────────────────
+  같은 상자를 두 곳에서 쓴다.
+    'received' — 남이 나에게 보낸 요청. 읽고 나서 수락·거절한다
+    'sent'     — 내가 보낸 요청이 승인된 경우. 공개된 대화만 본다 (버튼 없음)
+*/
+const picked = ref(null)
+const pickedKind = ref('received')
+// 열어 본 대화의 메시지 (요청 범위만 잘라 담는다)
+const pickedMessages = ref([])
+const messagesLoading = ref(false)
+const acting = ref(false)
+
+/*
+  요청이 가리키는 구간만 잘라 온다.
+  mine = 내 쪽 말풍선.
+    받은 요청: 내 AI 답변(ai)이 내 쪽 — 상대가 내 AI 와 나눈 대화라서
+    보낸 요청: 내가 보낸 질문(user)이 내 쪽 — 내가 상대의 AI 와 나눈 대화라서
+*/
+async function loadPickedMessages(req, kind) {
+  pickedMessages.value = []
+  messagesLoading.value = true
+  try {
+    const detail = await personaApi.getChat(req.chatId)
+    const all = detail.messages ?? []
+    const startIndex = all.findIndex((m) => m.messageId === req.startMessageId)
+    const endIndex = all.findIndex((m) => m.messageId === req.endMessageId)
+    const sliced =
+      startIndex >= 0 && endIndex >= startIndex ? all.slice(startIndex, endIndex + 1) : all
+
+    pickedMessages.value = sliced.map((m) => ({
+      mine: kind === 'sent' ? m.role === 'user' : m.role === 'ai',
+      text: m.content,
+      time: new Date(m.createdAt).toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }),
+    }))
+  } catch {
+    pickedMessages.value = []
+  } finally {
+    messagesLoading.value = false
+  }
+}
+
+function openRequest(req) {
+  picked.value = req
+  pickedKind.value = 'received'
+  req.isNew = false
+  loadPickedMessages(req, 'received')
 }
 
 /*
@@ -149,25 +227,12 @@ function cancelRequest(req) {
 function viewSharedChat(req) {
   picked.value = req
   pickedKind.value = 'sent'
+  loadPickedMessages(req, 'sent')
 }
 
-/*
-  ── 받은 요청 상세 ───────────────────────────
-  목록 카드에는 버튼을 두지 않고, 카드를 누르면 가운데 상자가 뜬다.
-  수락 · 거절은 그 상자 위쪽에서 한다. (내용을 읽고 나서 고르게 하려고)
-*/
-const picked = ref(null)
-/*
-  같은 상자를 두 곳에서 쓴다.
-    'received' — 남이 나에게 보낸 요청. 읽고 나서 수락·거절한다
-    'sent'     — 내가 보낸 요청이 승인된 경우. 공개된 대화만 본다 (버튼 없음)
-*/
-const pickedKind = ref('received')
-
-// 이름 표시 — 익명에는 "님"을 붙이지 않는다 ("익명님" 은 어색하다)
-function withHonorific(name) {
-  if (!name) return ''
-  return name === '익명' ? name : `${name}님`
+function closeDetail() {
+  picked.value = null
+  pickedMessages.value = []
 }
 
 /*
@@ -192,26 +257,44 @@ const themLabel = computed(() =>
   pickedKind.value === 'sent' ? `${picked.value?.name}의 AI` : (picked.value?.name ?? ''),
 )
 
-function openRequest(req) {
-  picked.value = req
-  pickedKind.value = 'received'
-  // 열어봤으면 "새 요청" 표시를 지운다
-  req.isNew = false
+// ── 응답 (승인 · 거절 · 취소) ────────────────
+async function respond(req, kind) {
+  if (acting.value) return
+  acting.value = true
+  try {
+    if (kind === 'approve') await requestApi.approveRequest(req.id)
+    else await requestApi.rejectRequest(req.id)
+
+    receivedRequests.value = receivedRequests.value.filter((r) => r.id !== req.id)
+    closeDetail()
+    toast.show(kind === 'approve' ? '대화 공개를 승인했어요.' : '요청을 거절했어요.')
+  } catch (error) {
+    toast.show(error?.message ?? '처리하지 못했어요.')
+  } finally {
+    acting.value = false
+  }
 }
 
-function approve(req) {
-  receivedRequests.value = receivedRequests.value.filter((r) => r.id !== req.id)
-  picked.value = null
-  // TODO: 승인 API 연결
-}
+const approve = (req) => respond(req, 'approve')
+const decline = (req) => respond(req, 'reject')
 
-function decline(req) {
-  receivedRequests.value = receivedRequests.value.filter((r) => r.id !== req.id)
-  picked.value = null
-  // TODO: 거절 API 연결
+async function cancelRequest(req) {
+  if (acting.value) return
+  acting.value = true
+
+  const before = sentRequests.value
+  sentRequests.value = sentRequests.value.filter((r) => r.id !== req.id)
+  try {
+    await requestApi.cancelRequest(req.id)
+    toast.show('요청을 취소했어요.')
+  } catch (error) {
+    sentRequests.value = before
+    toast.show(error?.message ?? '요청을 취소하지 못했어요.')
+  } finally {
+    acting.value = false
+  }
 }
 </script>
-
 <template>
   <div class="page">
     <div class="column">
@@ -265,6 +348,7 @@ function decline(req) {
             v-if="r.status === 'pending'"
             type="button"
             class="btn ghost-violet"
+            :disabled="acting"
             @click="cancelRequest(r)"
           >
             요청 취소
@@ -279,7 +363,9 @@ function decline(req) {
           </button>
         </div>
 
-        <p v-if="sentRequests.length === 0" class="empty">보낸 요청이 없어요</p>
+        <p v-if="loading" class="empty">불러오는 중이에요…</p>
+        <p v-else-if="loadError" class="empty">{{ loadError }}</p>
+        <p v-else-if="sentRequests.length === 0" class="empty">보낸 요청이 없어요</p>
       </div>
 
       <!--
@@ -315,7 +401,9 @@ function decline(req) {
           <p class="message">{{ r.message }}</p>
         </div>
 
-        <p v-if="receivedRequests.length === 0" class="empty">받은 요청이 없어요</p>
+        <p v-if="loading" class="empty">불러오는 중이에요…</p>
+        <p v-else-if="loadError" class="empty">{{ loadError }}</p>
+        <p v-else-if="receivedRequests.length === 0" class="empty">받은 요청이 없어요</p>
       </div>
     </div>
 
@@ -324,7 +412,7 @@ function decline(req) {
       받은 요청이면 수락(왼쪽) · 거절(오른쪽)이 대화 위에 붙는다.
       내가 보낸 요청이 승인된 경우에는 이미 정해졌으니 버튼 없이 대화만 보여준다.
     -->
-    <BaseModal :open="!!picked" :width="680" @close="picked = null">
+    <BaseModal :open="!!picked" :width="680" @close="closeDetail">
       <template v-if="picked" #head="{ titleId }">
         <div class="detail-head">
           <span class="detail-icon" aria-hidden="true">📨</span>
@@ -342,8 +430,12 @@ function decline(req) {
       <template v-if="picked">
         <!-- 수락(초록) 왼쪽 · 거절(빨강) 오른쪽 — 받은 요청에서만 -->
         <div v-if="pickedKind === 'received'" class="decide-row">
-          <button type="button" class="decide accept" @click="approve(picked)">수락</button>
-          <button type="button" class="decide reject" @click="decline(picked)">거절</button>
+          <button type="button" class="decide accept" :disabled="acting" @click="approve(picked)">
+            수락
+          </button>
+          <button type="button" class="decide reject" :disabled="acting" @click="decline(picked)">
+            거절
+          </button>
         </div>
 
         <!--
@@ -352,8 +444,13 @@ function decline(req) {
           길어지면 이 안에서만 스크롤된다.
         -->
         <div class="detail-chat">
+          <p v-if="messagesLoading" class="detail-loading">대화를 불러오는 중이에요…</p>
+          <p v-else-if="!pickedMessages.length" class="detail-loading">
+            공개하려는 대화를 불러오지 못했어요.
+          </p>
+
           <div
-            v-for="(m, index) in picked.messages ?? []"
+            v-for="(m, index) in pickedMessages"
             :key="index"
             class="msg-row"
             :class="m.mine ? 'mine' : 'them'"
@@ -712,6 +809,14 @@ function decline(req) {
 .decide:active {
   transform: scale(0.98);
 }
+/* 처리 중에는 두 번 눌리지 않게 잠근다 */
+.decide:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.decide:disabled:active {
+  transform: none;
+}
 
 /*
   수락 = 초록 / 거절 = 빨강.
@@ -752,6 +857,13 @@ function decline(req) {
   padding: 16px;
   border-radius: 12px;
   background: var(--dm-surface-violet-8);
+}
+/* 대화를 받아오는 중 · 못 받았을 때 */
+.detail-loading {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dm-text-muted);
+  text-align: center;
 }
 
 .msg-row {

@@ -28,6 +28,12 @@ defineProps({
   tone: { type: String, default: 'violet' },
   // 오른쪽 레일에 놓이는 카드 (패딩이 조금 좁다)
   rail: { type: Boolean, default: false },
+  /*
+    줄이 여러 개 쌓이는 목록 카드 (친구의 공유 대화 · 친구 프로필 갱신).
+    좌우 여백을 줄여 항목이 카드 가장자리에 가깝게 붙는다.
+    (다른 카드와 같은 26px 을 주면 아바타가 벽에서 너무 떨어져 보인다)
+  */
+  list: { type: Boolean, default: false },
 })
 </script>
 
@@ -36,7 +42,7 @@ defineProps({
     :is="to ? 'RouterLink' : 'section'"
     :to="to || undefined"
     class="card"
-    :class="{ link: to, rail }"
+    :class="{ link: to, rail, list }"
   >
     <header v-if="title || actionLabel || $slots.action" class="head">
       <p class="kicker" :class="tone">{{ title }}</p>
@@ -73,6 +79,11 @@ defineProps({
 .card.rail {
   gap: 12px;
   padding: 20px 22px;
+}
+/* 목록 카드는 좌우를 더 좁게 (rail 뒤에 두어 레일에서도 이 값이 이긴다) */
+.card.list {
+  padding-left: 14px;
+  padding-right: 14px;
 }
 .card.link {
   transition:
