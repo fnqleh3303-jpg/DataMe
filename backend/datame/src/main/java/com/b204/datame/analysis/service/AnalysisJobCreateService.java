@@ -9,6 +9,7 @@ import com.b204.datame.analysis.exception.AnalysisException;
 import com.b204.datame.analysis.messaging.AnalysisQueueMessage;
 import com.b204.datame.analysis.messaging.AnalysisQueuePublisher;
 import com.b204.datame.analysis.repository.AnalysisJobRepository;
+import com.b204.datame.relation.domain.RelationEntity;
 import com.b204.datame.relation.repository.RelationTypeRepository;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.repository.UserRepository;
@@ -30,6 +31,9 @@ public class AnalysisJobCreateService {
 
     // 큐 스키마가 ownerName을 required로 요구하므로 이름과 닉네임이 모두 없을 때 쓴다.
     private static final String DEFAULT_OWNER_NAME = "사용자";
+
+    // '전체'는 조회 전용이다. 서버가 관계별 결과를 합쳐 만든다.
+    private static final String OVERALL_RELATION_TYPE = "overall";
 
     private final AnalysisJobRepository analysisJobRepository;
     private final RelationTypeRepository relationTypeRepository;
@@ -67,8 +71,13 @@ public class AnalysisJobCreateService {
             throw new AnalysisException(AnalysisErrorCode.JOB_ALREADY_SUBMITTED);
         }
 
-        if (!relationTypeRepository.existsById(request.getRelationId())) {
-            throw new AnalysisException(AnalysisErrorCode.RELATION_NOT_FOUND);
+        RelationEntity relation = relationTypeRepository.findById(request.getRelationId())
+                .orElseThrow(() -> new AnalysisException(AnalysisErrorCode.RELATION_NOT_FOUND));
+
+        // 종합 프로필로 직접 업로드하면 집계 대상에 섞여 평균이 오염된다.
+        // 프론트에서도 목록에서 빼두지만 API를 직접 호출할 수 있으므로 여기서 막는다.
+        if (OVERALL_RELATION_TYPE.equals(relation.getRelationType())) {
+            throw new AnalysisException(AnalysisErrorCode.OVERALL_RELATION_NOT_ALLOWED);
         }
 
         byte[] cryptText = decodeBase64(request.getCryptText());

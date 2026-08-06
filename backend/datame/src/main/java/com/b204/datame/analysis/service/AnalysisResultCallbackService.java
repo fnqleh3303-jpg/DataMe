@@ -7,6 +7,7 @@ import com.b204.datame.analysis.exception.AnalysisErrorCode;
 import com.b204.datame.analysis.exception.AnalysisException;
 import com.b204.datame.analysis.repository.AnalysisJobRepository;
 import com.b204.datame.profile.dto.req.ProfileCreateCommand;
+import com.b204.datame.profile.service.OverallProfileAggregator;
 import com.b204.datame.profile.service.ProfileCommandService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class AnalysisResultCallbackService {
 
     private final AnalysisJobRepository analysisJobRepository;
     private final ProfileCommandService profileCommandService;
+    private final OverallProfileAggregator overallProfileAggregator;
     private final ApplicationEventPublisher eventPublisher;
 
     // 분석 결과를 프로필로 저장하고 작업을 종료한다.
@@ -47,6 +49,10 @@ public class AnalysisResultCallbackService {
 
         Long profileId = profileCommandService.create(toCommand(request));
 
+        // 관계 프로필과 같은 트랜잭션에서 종합 프로필을 만든다.
+        // markCompleted() 전에 실행해야, 집계가 실패했을 때 작업이 종료 상태로 굳지 않는다.
+        Long overallProfileId = aggregateOverall(jobId, job.getUserId(), profileId);
+
         warnUnexpectedFields(request);
 
         job.markCompleted();
@@ -55,7 +61,23 @@ public class AnalysisResultCallbackService {
                 AnalysisFinishedEvent.completed(job.getId(), job.getUserId())
         );
 
-        log.info("분석 결과 반영 완료. jobId={}, profileId={}", jobId, profileId);
+        log.info("분석 결과 반영 완료. jobId={}, profileId={}, overallProfileId={}",
+                jobId, profileId, overallProfileId);
+    }
+
+    /*
+      집계가 실패하면 관계 프로필 저장까지 함께 롤백된다.
+      job이 종료 상태가 되지 않으므로 워커 재시도 대상으로 남는다.
+      의도한 동작이지만 원인을 놓치지 않도록 롤백 경로를 남긴다.
+    */
+    private Long aggregateOverall(Long jobId, Long userId, Long profileId) {
+        try {
+            return overallProfileAggregator.aggregate(userId, profileId);
+        } catch (RuntimeException e) {
+            log.error("종합 프로필 집계 실패로 분석 결과를 롤백한다. jobId={}, userId={}, profileId={}",
+                    jobId, userId, profileId, e);
+            throw e;
+        }
     }
 
     // 워커가 다른 작업의 결과를 밀어 넣는 것을 막는다.
