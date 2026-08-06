@@ -58,20 +58,24 @@ public class PersonaSnapshotFactory {
                 .limit(MAX_WORD_HABITS)
                 .toList();
 
-        return new PersonaSnapshot(
-                profile.getConversationType(),
-                new PersonaSnapshot.Spectrum(
-                        profile.getStableRelationship(),
-                        profile.getPreferenceEnergy(),
-                        profile.getReaction(),
-                        profile.getReplySpeed(),
-                        profile.getParticipationRate(),
-                        profile.getExpression()
-                ),
-                wordHabits
-        );
+        try {
+            return new PersonaSnapshot(
+                    profile.getConversationType(),
+                    new PersonaSnapshot.Spectrum(
+                            profile.getStableRelationship(),
+                            profile.getPreferenceEnergy(),
+                            profile.getReaction(),
+                            profile.getReplySpeed(),
+                            profile.getParticipationRate(),
+                            profile.getExpression()
+                    ),
+                    wordHabits
+            );
+        } catch (IllegalArgumentException exception) {
+            // 대화 유형이 비어 있으면 주인의 분석이 덜 끝난 상태다. 방문자 잘못이 아니므로 422로 알린다.
+            throw new PersonaException(PersonaErrorCode.OWNER_PROFILE_NOT_FOUND, exception);
+        }
     }
-
     /**
      * 주인의 최신 종합 프로필을 읽는다.
      *
