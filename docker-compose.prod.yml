@@ -53,6 +53,8 @@ services:
       REDIS_HOST: redis
       # 나와의 AI 채팅은 FastAPI를 직접 호출한다. ai 는 외부에 노출되지 않아 내부 주소로만 닿는다
       MIRROR_AI_BASE_URL: http://ai:8000
+      PERSONA_AI_BASE_URL: http://ai:8000
+      PUBLIC_CHAT_AI_BASE_URL: http://ai:8000
       # nginx 가 넘겨주는 X-Forwarded-* 를 신뢰해 절대 URL을 https://도메인/api 로 생성
       # (Swagger UI 가 이 값으로 설정·API 문서를 불러온다)
       SERVER_FORWARD_HEADERS_STRATEGY: framework
