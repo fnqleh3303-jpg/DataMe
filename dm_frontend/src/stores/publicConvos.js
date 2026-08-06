@@ -16,7 +16,7 @@
 
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { fetchPublicChats, fetchPublicChatMessages } from '@/api/publicChat'
+import { deletePublicChat, fetchPublicChats, fetchPublicChatMessages } from '@/api/publicChat'
 
 /*
   관계 이름 → 관계 탭 키 (view)
@@ -204,5 +204,30 @@ export const usePublicConvoStore = defineStore('publicConvos', () => {
     }
   }
 
-  return { ownerId, convos, loading, error, load, loadMessages, reset }
+  /*
+    공개 취소 — 내 대화만 지울 수 있다 (서버가 로그인한 사람과 ownerId 를 비교).
+    기다리게 하지 않으려고 먼저 목록에서 지우고 API 를 보내고, 실패하면 되돌린다.
+
+    @returns {Promise<string>} 빈 문자열이면 성공, 아니면 안내할 사유
+  */
+  async function remove(convoId) {
+    const id = Number(convoId)
+    const index = convos.value.findIndex((convo) => convo.id === id)
+    if (index < 0) return ''
+
+    const [removed] = convos.value.splice(index, 1)
+    const owner = ownerId.value
+
+    try {
+      await deletePublicChat(owner, id)
+      return ''
+    } catch (caught) {
+      // 되돌린다 (원래 자리 그대로)
+      if (ownerId.value === owner) convos.value.splice(index, 0, removed)
+      if (caught?.status === 403) return '내가 공개한 대화만 내릴 수 있어요.'
+      return caught?.message ?? '공개를 취소하지 못했어요.'
+    }
+  }
+
+  return { ownerId, convos, loading, error, load, loadMessages, remove, reset }
 })

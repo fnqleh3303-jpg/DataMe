@@ -32,6 +32,7 @@ import PublicConvoList from '@/components/friend/PublicConvoList.vue'
 import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
 import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { subjectParticle } from '@/utils/korean'
 import { DEFAULT_WORD_LIMIT, WORD_LIMITS } from '@/utils/wordCloud'
 
@@ -403,6 +404,7 @@ const types = computed(() =>
   위 관계 탭을 따라가서, 관계를 고르면 그 관계로 공개한 대화만 남는다.
 */
 const publicConvoStore = usePublicConvoStore()
+const toast = useToastStore()
 
 const visibleConvos = computed(() =>
   isAll.value
@@ -417,6 +419,17 @@ const pickedConvo = ref(null)
 async function openConvo(convo) {
   pickedConvo.value = convo
   await publicConvoStore.loadMessages(convo)
+}
+
+/*
+  공개 내리기 — 스토어가 먼저 목록에서 지우고 API 를 보낸다.
+  열려 있던 상세가 그 대화면 같이 닫는다.
+*/
+async function removeConvo(convo) {
+  if (pickedConvo.value?.id === convo.id) pickedConvo.value = null
+
+  const failed = await publicConvoStore.remove(convo.id)
+  toast.show(failed || '공개를 내렸어요.')
 }
 
 // 관계를 바꾸면 목록이 달라지므로 열려 있던 상세는 닫는다
@@ -498,6 +511,7 @@ watch(activeTab, () => {
           ⚠️ 과거 기록을 볼 때는 감춘다. 공개 목록은 "지금" 공개 중인 대화라서
              과거 프로필 아래에 두면 그때 공개했던 것처럼 보인다.
         -->
+        <!-- 내 목록이라 공개를 내릴 수 있다 (deletable) -->
         <PublicConvoList
           v-if="!snapshotId"
           :name="me.name"
@@ -505,7 +519,9 @@ watch(activeTab, () => {
           :view-label="isAll ? '' : current.name"
           :loading="publicConvoStore.loading"
           :error="publicConvoStore.error"
+          deletable
           @open="openConvo"
+          @remove="removeConvo"
         />
       </div>
     </div>

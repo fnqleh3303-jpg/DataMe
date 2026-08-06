@@ -18,9 +18,10 @@
      정하고, 이 박스는 받은 목록을 그대로 다 보여준다.
 -->
 <script setup>
+import { ref, watch } from 'vue'
 import { subjectParticle } from '@/utils/korean'
 
-defineProps({
+const props = defineProps({
   name: { type: String, required: true },
   // [{ id, icon, tone, title, desc, time }]
   convos: { type: Array, required: true },
@@ -29,9 +30,38 @@ defineProps({
   // 목록을 받아오는 중인지 / 못 받아왔으면 그 사유
   loading: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  /*
+    내 목록일 때만 true — 항목마다 공개를 내리는 버튼이 붙는다.
+    (남의 공개 대화는 내릴 수 없다. 서버도 403 으로 막는다)
+  */
+  deletable: { type: Boolean, default: false },
 })
 
-defineEmits(['open'])
+const emit = defineEmits(['open', 'remove'])
+
+/*
+  공개 취소는 되돌릴 수 없어서 한 번 더 묻는다.
+  창을 띄우는 대신 그 줄에서 "내릴까요? 취소 / 내리기" 로 바꿔 물어본다.
+  (목록 위에 모달이 겹치면 어느 대화를 내리는지 알기 어렵다)
+*/
+const askingId = ref(null)
+
+function ask(convo) {
+  askingId.value = askingId.value === convo.id ? null : convo.id
+}
+
+function confirmRemove(convo) {
+  askingId.value = null
+  emit('remove', convo)
+}
+
+// 목록이 바뀌면(내려갔거나 다른 사람 화면으로 옮겼거나) 묻던 것을 닫는다
+watch(
+  () => props.convos,
+  () => {
+    askingId.value = null
+  },
+)
 </script>
 
 <template>
@@ -55,7 +85,7 @@ defineEmits(['open'])
 
     <!-- 누르면 8-4. 공개 대화 상세가 가운데 모달로 뜬다 (페이지는 그대로) -->
     <ul v-else-if="convos.length" class="items">
-      <li v-for="convo in convos" :key="convo.id">
+      <li v-for="convo in convos" :key="convo.id" class="row-wrap">
         <button
           type="button"
           class="item"
@@ -77,6 +107,27 @@ defineEmits(['open'])
             </span>
           </span>
         </button>
+
+        <!-- 내 목록일 때만: 공개 내리기 (한 번 더 물어본다) -->
+        <template v-if="deletable">
+          <div v-if="askingId === convo.id" class="confirm">
+            <span class="confirm-text">공개를 내리면 다시 되돌릴 수 없어요.</span>
+            <button type="button" class="confirm-btn ghost" @click="askingId = null">그대로</button>
+            <button type="button" class="confirm-btn danger" @click="confirmRemove(convo)">
+              내리기
+            </button>
+          </div>
+          <button
+            v-else
+            type="button"
+            class="remove"
+            :aria-label="`${convo.title} 공개 내리기`"
+            title="공개 내리기"
+            @click="ask(convo)"
+          >
+            ✕
+          </button>
+        </template>
       </li>
     </ul>
     <p v-else class="empty">
@@ -144,6 +195,15 @@ defineEmits(['open'])
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/*
+  한 줄 = 대화 카드 + (내 목록이면) 공개 내리기 버튼.
+  버튼은 카드 위 오른쪽에 겹쳐 놓는다. 카드 안에 넣으면 대화 열기 버튼 안의
+  버튼이 되어 눌리는 곳이 겹친다.
+*/
+.row-wrap {
+  position: relative;
 }
 
 /* 시안 ConvoItem — 마우스를 올리면 다른 화면들처럼 살짝 커지며 떠오른다 */
@@ -252,6 +312,90 @@ defineEmits(['open'])
   transform: translateX(2px);
 }
 
+/* ── 공개 내리기 (내 목록에서만) ───────────── */
+/* 카드 오른쪽 위에 겹쳐 두고, 줄에 마우스를 올렸을 때만 진하게 보인다 */
+.remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--dm-text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    background 0.2s,
+    color 0.2s;
+}
+.row-wrap:hover .remove,
+.remove:focus-visible {
+  opacity: 1;
+}
+.remove:hover {
+  background: var(--dm-white-90);
+  color: var(--dm-red-62);
+}
+
+/* 되돌릴 수 없는 일이라 한 번 더 묻는다 (그 줄 위에 겹쳐 뜬다) */
+.confirm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--dm-white-90);
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-50);
+}
+.confirm-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-heading);
+  word-break: keep-all;
+}
+.confirm-btn {
+  flex-shrink: 0;
+  padding: 7px 13px;
+  border: none;
+  border-radius: var(--dm-radius-pill);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: var(--dm-lh-tight);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    filter 0.2s;
+}
+.confirm-btn.ghost {
+  box-shadow: inset 0 0 0 1px var(--dm-border-violet-45);
+  background: transparent;
+  color: var(--dm-text-heading);
+}
+.confirm-btn.ghost:hover {
+  background: var(--dm-surface-white-60);
+}
+.confirm-btn.danger {
+  background: var(--dm-red-62);
+  color: #fff;
+}
+.confirm-btn.danger:hover {
+  filter: brightness(1.08);
+}
+
 .empty {
   padding: 24px 0;
   font-size: 13px;
@@ -266,7 +410,8 @@ defineEmits(['open'])
 @media (prefers-reduced-motion: reduce) {
   .item,
   .more,
-  .more svg {
+  .more svg,
+  .remove {
     transition: none;
   }
   .item:hover {
