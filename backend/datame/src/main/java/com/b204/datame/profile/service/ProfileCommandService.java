@@ -6,6 +6,8 @@ import com.b204.datame.profile.domain.WordAnalysisEntity;
 import com.b204.datame.profile.domain.WordCountEntity;
 import com.b204.datame.profile.dto.req.ProfileCreateCommand;
 import com.b204.datame.profile.repository.ProfileRepository;
+import com.b204.datame.profile_update_log.domain.ProfileUpdateLogEntity;
+import com.b204.datame.profile_update_log.repository.ProfileUpdateLogRepository;
 import com.b204.datame.relation.repository.RelationTypeRepository;
 import com.b204.datame.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
@@ -25,7 +27,7 @@ public class ProfileCommandService {
     private final UserRepository userRepository;
     private final RelationTypeRepository relationTypeRepository;
     private final StableRelationshipCalculator stableRelationshipCalculator;
-
+    private final ProfileUpdateLogRepository profileUpdateLogRepository;
     // 분석 결과로 프로필과 딸린 세 테이블을 저장한다.
     // 한 트랜잭션으로 묶어야 애착 점수 없는 프로필 같은 반쪽 상태가 남지 않는다.
     @Transactional
@@ -36,6 +38,20 @@ public class ProfileCommandService {
         profile.setWordAnalysis(toWordAnalysis(profile, command.wordHabit()));
         addWords(profile, command.words());
 
+        ProfileUpdateLogEntity logEntity = ProfileUpdateLogEntity.builder()
+                .user(profile.getUser())
+                .relation(profile.getRelation())
+
+                .build();
+        profileRepository.findFirstByUser_UserIdAndRelation_IdOrderByCreatedAtDescProfileIdDesc(profile.getUser().getUserId(), command.relationId())
+                .ifPresentOrElse((profileEntity) -> {
+                    logEntity.setLog(String.format("%s 님이 (%s) 관계가 갱신됐어요.", profile.getUser().getName(),
+                            profile.getRelation().getRelationType()));
+                }, () -> {
+                    logEntity.setLog(String.format("%s 님이 새 관계(%s)를 채웠어요.", profile.getUser().getName(),
+                            profile.getRelation().getRelationType()));
+                });
+        profileUpdateLogRepository.save(logEntity);
         return profileRepository.save(profile).getProfileId();
     }
 
