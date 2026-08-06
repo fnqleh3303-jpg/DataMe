@@ -8,6 +8,7 @@ import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { SOCIAL_PROVIDERS } from '@/api/auth'
 import FormField from '@/components/common/FormField.vue'
 import BaseButton from '@/components/common/BaseButton.vue'
 import BaseCheckbox from '@/components/common/BaseCheckbox.vue'
@@ -21,7 +22,11 @@ const form = ref({
   password: '',
 })
 const autoLogin = ref(false)
-// 소셜 로그인 클릭 시 어떤 제공자를 눌렀는지 보관 (API 연결 전 임시)
+/*
+  소셜 로그인을 눌러 화면이 넘어가기 시작하면 채워진다.
+  브라우저가 카카오로 이동하기까지 잠깐 틈이 있어, 그 사이 연타로
+  인가 요청이 두 번 나가지 않도록 버튼을 잠그는 데 쓴다.
+*/
 const pendingProvider = ref(null)
 
 // Figma 206:648 — 소셜 로그인 3종
@@ -65,9 +70,26 @@ async function submit() {
   }
 }
 
+/*
+  소셜 로그인 — 화면을 통째로 넘긴다 (fetch 가 아니다).
+  카카오 동의 화면을 거쳐 백엔드 콜백까지 다녀와야 쿠키가 심어지므로,
+  이 함수를 부르면 이 탭은 여기서 끝나고 돌아온 뒤 main.js 가 이어받는다.
+
+  네이버·구글은 시안에만 있고 백엔드에 등록돼 있지 않다. 눌러도 아무 일이
+  없으면 고장으로 보이므로 준비 중임을 알린다.
+*/
 function loginWith(provider) {
+  if (!SOCIAL_PROVIDERS.includes(provider)) {
+    toast.show('아직 준비 중이에요. 카카오로 로그인해주세요')
+    return
+  }
+
+  if (pendingProvider.value) return
   pendingProvider.value = provider
-  // TODO: 소셜 로그인(OAuth) 연결 — provider: 'kakao' | 'naver' | 'google'
+
+  // 분석하려다 로그인 화면으로 넘어온 경우 돌아갈 곳을 쪽지에 함께 남긴다
+  const back = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  auth.startSocialLogin(provider, back)
 }
 </script>
 
@@ -125,6 +147,7 @@ function loginWith(provider) {
           class="social"
           :class="s.key"
           :aria-label="s.label"
+          :disabled="!!pendingProvider"
           @click="loginWith(s.key)"
         >
           <img :src="s.icon" alt="" class="social-icon" width="24" height="24" />
@@ -260,8 +283,13 @@ function loginWith(provider) {
   cursor: pointer;
   transition: filter 0.2s;
 }
-.social:hover {
+.social:hover:not(:disabled) {
   filter: brightness(0.96);
+}
+/* 카카오로 넘어가는 중 — 눌러도 다시 안 나가게 잠근다 */
+.social:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 .social.kakao {
   background: var(--dm-kakao);

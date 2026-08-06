@@ -76,3 +76,16 @@ export function followUser(userId) {
 export function unfollowUser(userId) {
   return api.delete(`/users/${userId}/follow`)
 }
+
+/**
+ * 팔로워 삭제 — DELETE /users/{userId}/follow/ban
+ *
+ * 그 사람이 나를 팔로우한 관계를 지운다. 언팔로우와 방향이 반대다.
+ *   · unfollowUser(3) — 내가 3번을 팔로우한 것을 지운다
+ *   · banFollower(3)  — 3번이 나를 팔로우한 것을 지운다
+ *
+ * 상대가 이미 나를 팔로우하지 않으면 400("이미 언팔로우한 사용자입니다.")이 온다.
+ */
+export function banFollower(userId) {
+  return api.delete(`/users/${userId}/follow/ban`)
+}

@@ -17,13 +17,14 @@
      · 카드를 누르면 공개 프로필(8-2)로 간다
 
   목록은 GET /users/me/following · /users/me/followers 로 받는다.
-  오른쪽 X(팔로우 취소)는 DELETE /users/{userId}/follow 를 보낸다.
-  "팔로워 삭제"는 백엔드에 API 가 없어 팔로잉 탭에서만 버튼을 보여준다.
+  오른쪽 X 는 탭에 따라 다른 곳으로 간다 (지우는 관계의 방향이 반대다).
+    · 팔로잉 탭 — 팔로우 취소 : DELETE /users/{userId}/follow
+    · 팔로워 탭 — 팔로워 삭제 : DELETE /users/{userId}/follow/ban
 -->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FriendCard from '@/components/friend/FriendCard.vue'
-import { withParticle } from '@/utils/korean'
+import { objectParticle, withParticle } from '@/utils/korean'
 import { getFollowers, getFollowing } from '@/api/user'
 import { useToastStore } from '@/stores/toast'
 import { useFollowStore } from '@/stores/follow'
@@ -145,10 +146,19 @@ watch(activeTab, () => {
 })
 
 /*
-  팔로우 취소. 목록에서 먼저 지우고 요청을 보내며, 실패하면 되돌린다.
+  ── 오른쪽 X ─────────────────────────────────
+  두 탭 모두 X 를 보여주지만 지우는 관계의 방향이 반대다.
+    · 팔로잉 탭 — 내가 그 사람을 팔로우한 것을 지운다 (팔로우 취소)
+    · 팔로워 탭 — 그 사람이 나를 팔로우한 것을 지운다 (팔로워 삭제)
+
+  둘 다 목록에서 먼저 지우고 요청을 보내며, 실패하면 되돌린다.
   (버튼을 눌렀는데 아무 반응이 없으면 먹지 않은 것처럼 보이기 때문)
-  ⚠️ "팔로워 삭제" 는 백엔드에 해당 API 가 없어 팔로잉 탭에서만 버튼을 보여준다.
 */
+function removePerson(person) {
+  if (activeTab.value === 'following') return cancelFollow(person)
+  return removeFollower(person)
+}
+
 async function cancelFollow(person) {
   const before = following.value
   following.value = following.value.filter((item) => item.userId !== person.userId)
@@ -159,6 +169,19 @@ async function cancelFollow(person) {
   } else {
     following.value = before
     toast.show(result.message ?? '팔로우 취소에 실패했어요.')
+  }
+}
+
+async function removeFollower(person) {
+  const before = followers.value
+  followers.value = followers.value.filter((item) => item.userId !== person.userId)
+
+  const result = await follow.removeFollower(person.userId)
+  if (result.ok) {
+    toast.show(`${person.name}${objectParticle(person.name)} 팔로워에서 지웠어요.`)
+  } else {
+    followers.value = before
+    toast.show(result.message ?? '팔로워 삭제에 실패했어요.')
   }
 }
 </script>
@@ -244,9 +267,9 @@ async function cancelFollow(person) {
           :handle="person.nickname"
           :badge="person.mutual ? '맞팔' : ''"
           :to="`/friends/${person.userId}`"
-          cancel-label="팔로우 취소"
-          :cancellable="activeTab === 'following'"
-          @cancel="cancelFollow(person)"
+          :cancel-label="activeTab === 'following' ? '팔로우 취소' : '팔로워 삭제'"
+          :busy="follow.pendingIds.has(person.userId)"
+          @cancel="removePerson(person)"
         />
       </ul>
       <p v-else class="empty">
