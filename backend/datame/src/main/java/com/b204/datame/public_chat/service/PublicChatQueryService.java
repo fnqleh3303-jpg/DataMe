@@ -5,6 +5,8 @@ import com.b204.datame.public_chat.dto.res.PublicChatListItemResponseDto;
 import com.b204.datame.public_chat.dto.res.PublicChatMessageResponseDto;
 import com.b204.datame.public_chat.repository.PublicChatMessageRepository;
 import com.b204.datame.public_chat.repository.PublicChatRepository;
+import com.b204.datame.user.Exception.UserErrorCode;
+import com.b204.datame.user.Exception.UserException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,9 +56,17 @@ public class PublicChatQueryService {
                 .toList();
     }
 
+    @Transactional
+    public void deletePublicChatMessages(Long userId, Long targetId, Long publicChatId) {
+        if(!userId.equals(targetId))
+            throw new UserException(UserErrorCode.FORBIDDEN);
+        publicChatRepository.deleteById(publicChatId);
+    }
+
     private void validatePositiveId(Long value, String field) {
         if (value == null || value <= 0) {
             throw new IllegalArgumentException(field + "는 양수여야 합니다.");
         }
     }
+
 }
