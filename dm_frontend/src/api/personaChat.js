@@ -77,12 +77,13 @@ export async function createChat({ ownerId, relationName, isCustom = true, isAno
  * @param {string}   options.question
  * @param {function} [options.onAccepted] - (data) 저장된 메시지 식별자
  * @param {function} [options.onToken]    - (text) 답변 조각
+ * @param {function} [options.onDone]     - ({content, messageId}) 답변 전문
  * @param {AbortSignal} [options.signal]
  */
-export function streamQuestion({ personaChatId, question, onAccepted, onToken, signal }) {
+export function streamQuestion({ personaChatId, question, onAccepted, onToken, onDone, signal }) {
   return streamSse(
     `/persona-chats/${personaChatId}/messages`,
     { question },
-    { onAccepted, onToken, signal },
+    { onAccepted, onToken, onDone, signal },
   )
 }
