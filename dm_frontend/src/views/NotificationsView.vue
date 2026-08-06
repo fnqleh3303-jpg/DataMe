@@ -79,6 +79,8 @@ function onCardClick(item) {
             <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
             <span class="text-col">
               <span class="card-title">{{ n.title }}</span>
+              <!-- 제목이 "무슨 일", content 가 "누가·무엇을" 이다. 여기서는 다 보여준다 -->
+              <span v-if="n.content" class="card-content">{{ n.content }}</span>
               <span class="card-time">{{ n.time }}</span>
             </span>
             <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
@@ -97,6 +99,8 @@ function onCardClick(item) {
             <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
             <span class="text-col">
               <span class="card-title">{{ n.title }}</span>
+              <!-- 제목이 "무슨 일", content 가 "누가·무엇을" 이다. 여기서는 다 보여준다 -->
+              <span v-if="n.content" class="card-content">{{ n.content }}</span>
               <span class="card-time">{{ n.time }}</span>
             </span>
             <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
@@ -288,6 +292,9 @@ function onCardClick(item) {
 .icon-circle.mint {
   background: rgba(153, 229, 199, 0.2);
 }
+.icon-circle.blue {
+  background: var(--dm-blue-81-22);
+}
 .icon-circle.coral {
   background: rgba(250, 148, 140, 0.2);
 }
@@ -304,6 +311,13 @@ function onCardClick(item) {
   font-weight: 500;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
+}
+/* 여기는 읽는 화면이라 자르지 않고 줄바꿈으로 다 보여준다 */
+.card-content {
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--dm-text-muted);
+  overflow-wrap: anywhere;
 }
 .card-time {
   font-size: 13px;

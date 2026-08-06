@@ -20,12 +20,45 @@ import { defineStore } from 'pinia'
 import * as notificationApi from '@/api/notification'
 import * as analysisApi from '@/api/analysis'
 
-// 알림 종류별 아이콘·색 (서버 type 기준 — 새 종류가 생기면 여기만 추가)
+/*
+  알림 종류별 아이콘·색 — 백엔드 NotificationType 7종과 1:1 이다.
+  새 종류가 생기면 여기만 추가하면 된다 (없으면 아래 기본값으로 떨어진다).
+
+  색은 세 갈래로만 쓴다. 아이콘이 주된 구분이고 색은 결만 잡아준다.
+    mint   — 잘 풀린 일   coral — 실패·거절   violet/blue — 그 밖의 소식
+*/
 const TYPE_META = {
   ANALYSIS_COMPLETED: { icon: '📊', tone: 'violet' },
   ANALYSIS_FAILED: { icon: '⚠️', tone: 'coral' },
+  // 답해야 할 일이라 눈에 띄는 색으로 둔다
+  PUBLIC_REQUEST_PENDING: { icon: '📨', tone: 'blue' },
+  PUBLIC_REQUEST_APPROVE: { icon: '✅', tone: 'mint' },
+  PUBLIC_REQUEST_REJECT: { icon: '🚫', tone: 'coral' },
+  NEW_FOLLOW: { icon: '👋', tone: 'violet' },
+  PERSONA_CHAT_STARTED: { icon: '💬', tone: 'blue' },
 }
 const DEFAULT_META = { icon: '✦', tone: 'violet' }
+
+/*
+  백엔드가 보내는 link 를 이 앱의 실제 주소로 맞춘다.
+
+  대부분은 그대로 쓴다 (/profile · /friends/{id} · /public-requests/*).
+  /public-requests/* 는 라우터에 /share-requests 로 보내는 길을 따로 뒀다.
+  여기서는 그 길로도 안 풀리는 두 가지만 바로잡는다.
+*/
+function toRoute(link) {
+  if (!link) return null
+
+  /*
+    분석 실패 알림이 가리키는 /upload 는 없어진 화면이다.
+    다시 올려보라는 뜻이므로 분석 구역으로 보낸다.
+    (성공 알림은 백엔드가 이미 /profile 을 보내므로 손댈 게 없다)
+  */
+  if (link === '/upload') return '/#analyze'
+
+  // 친구 AI 대화 알림 — 백엔드는 chatId, /messages 는 chat 으로 읽는다
+  return link.replace(/([?&])chatId=/, '$1chat=')
+}
 
 // createdAt(ISO) → "방금 / n분 전 / n시간 전 / 어제 / n일 전 / 날짜"
 function formatTime(createdAt) {
@@ -65,10 +98,13 @@ function toItem(dto) {
     content: dto.content,
     time: formatTime(dto.createdAt),
     group: isToday(dto.createdAt) ? 'today' : 'earlier',
-    // ⚠️ 명세(NotificationResponseDto)에 읽음 여부 필드가 없다.
-    //    응답에 isRead/read 가 실려 오면 그대로 쓰고, 없으면 안 읽음으로 본다.
+    /*
+      DTO 필드는 boolean isRead 인데, Jackson 이 boolean 게터를 직렬화하면
+      보통 read 로 나간다. 서버 설정에 따라 둘 중 무엇이 올지 갈리므로
+      양쪽을 다 받고, 아무것도 없으면 안 읽음으로 본다.
+    */
     unread: !(dto.isRead ?? dto.read ?? false),
-    to: dto.link || null,
+    to: toRoute(dto.link),
   }
 }
 

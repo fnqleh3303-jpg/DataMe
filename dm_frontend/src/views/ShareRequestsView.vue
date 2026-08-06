@@ -20,7 +20,7 @@
 -->
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import iconMessage from '@/assets/icons/message.svg'
@@ -28,10 +28,17 @@ import * as requestApi from '@/api/publicRequest'
 import * as personaApi from '@/api/personaChat'
 import { useToastStore } from '@/stores/toast'
 
+const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 
-const activeTab = ref('sent') // 'sent' | 'received'
+/*
+  알림에서 넘어오면 어느 탭을 볼지 주소에 실려 온다 (?tab=received).
+  (백엔드는 /public-requests/received 로 보내고, 라우터가 여기로 바꿔 준다)
+*/
+const activeTab = ref(route.query.tab === 'received' ? 'received' : 'sent')
+// 주소로 탭을 정해서 들어왔으면 아래 자동 선택이 그걸 덮어쓰지 않게 한다
+const tabFromQuery = !!route.query.tab
 const loading = ref(true)
 const loadError = ref('')
 
@@ -156,8 +163,10 @@ async function load() {
     }
   })
 
-  // 답해야 할 요청이 있으면 그 탭부터 보여준다
-  if (receivedRequests.value.some((req) => req.status === 'pending')) activeTab.value = 'received'
+  // 답해야 할 요청이 있으면 그 탭부터 보여준다 (주소로 정해 들어왔으면 그대로 둔다)
+  if (!tabFromQuery && receivedRequests.value.some((req) => req.status === 'pending')) {
+    activeTab.value = 'received'
+  }
 
   loading.value = false
 }

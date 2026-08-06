@@ -107,6 +107,22 @@ const router = createRouter({
       meta: { layout: 'app' },
     },
     {
+      /*
+        알림이 보내는 주소를 받아 준다.
+        백엔드 PublicRequestNotificationListener 가 /public-requests/sent ·
+        /public-requests/received 로 알려 오는데, 이 앱의 화면 이름은
+        /share-requests 다. 이름을 맞추는 대신 길을 하나 더 놓았다.
+        (이미 나간 알림들도 여기로 들어와야 하므로 프론트에서 받는 편이 안전하다)
+
+        붙어 온 sent / received 는 그대로 탭으로 넘긴다.
+      */
+      path: '/public-requests/:tab(sent|received)?',
+      redirect: (to) => ({
+        path: '/share-requests',
+        query: to.params.tab ? { tab: to.params.tab } : {},
+      }),
+    },
+    {
       path: '/share-request',
       name: 'share-request-send',
       // 공개 요청 보내기 (메시지함 상세의 "공개 요청하기")
