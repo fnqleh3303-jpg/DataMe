@@ -41,8 +41,8 @@ import java.util.Objects;
 public class PublicChatEntity {
 
     private static final int MAX_RELATION_NAME_LENGTH = 100;
-    private static final int MAX_TITLE_LENGTH = 100;
-    private static final int MAX_SUMMARY_LENGTH = 500;
+    private static final int MAX_TITLE_LENGTH = 40;
+    private static final int MAX_SUMMARY_LENGTH = 120;
     private static final int MAX_VISITOR_NAME_LENGTH = 40;
     private static final int MAX_VISITOR_NICKNAME_LENGTH = 40;
     private static final String ANONYMOUS_VISITOR_NAME = "누군가";
@@ -69,20 +69,31 @@ public class PublicChatEntity {
     @Column(name = "visitor_nickname", nullable = false, length = MAX_VISITOR_NICKNAME_LENGTH)
     private String visitorNickname;
 
+    /** 공개 요청 당시 방문자 익명 여부를 보존한다. */
     @Column(name = "is_anonymous", nullable = false)
     private boolean isAnonymous;
 
-    /** 승인 전에는 없고, 승인과 동시에 채워진다. */
+    /** AI 제목·요약 생성에 성공하기 전에는 없고, 공개 승인 전환과 동시에 채워진다. */
     @Column(name = "title", length = MAX_TITLE_LENGTH)
     private String title;
 
-    /** 승인 전에는 없고, 승인과 동시에 채워지는 공개 대화 요약이다. */
+    /** AI 제목·요약 생성에 성공하기 전에는 없고, 공개 승인 전환과 동시에 채워진다. */
     @Column(name = "summary", length = MAX_SUMMARY_LENGTH)
     private String summary;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private PublicChatStatus status;
+
+    @Column(name = "summary_started_at")
+    private LocalDateTime summaryStartedAt;
+
+    @Column(name = "summary_processed_at")
+    private LocalDateTime summaryProcessedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "summary_error_code", length = 50)
+    private PublicChatSummaryFailureCode summaryErrorCode;
 
     /** 이 공개 대화가 삭제되면 요청 시 복사한 메시지도 함께 삭제된다. */
     @OneToMany(
@@ -164,18 +175,49 @@ public class PublicChatEntity {
         return message;
     }
 
-    /** 제목과 요약을 확정하고 공개 조회가 가능한 상태로 전환한다. */
-    public void approve(String title, String summary) {
+    /** 사람의 공개 승인이 끝난 뒤 AI 제목·요약 생성을 시작한다. */
+    public void startSummaryGeneration() {
         if (status != PublicChatStatus.PENDING) {
-            throw new IllegalStateException("승인 대기 중인 공개 대화만 승인할 수 있습니다.");
+            throw new IllegalStateException("승인 대기 중인 공개 대화만 요약 생성을 시작할 수 있습니다.");
         }
         if (messages.isEmpty()) {
-            throw new IllegalStateException("메시지가 없는 공개 대화는 승인할 수 없습니다.");
+            throw new IllegalStateException("메시지가 없는 공개 대화는 요약을 생성할 수 없습니다.");
         }
 
-        this.title = requireText(title, MAX_TITLE_LENGTH, "title");
-        this.summary = requireText(summary, MAX_SUMMARY_LENGTH, "summary");
+        this.status = PublicChatStatus.PROCESSING;
+        this.summaryStartedAt = LocalDateTime.now();
+        this.summaryProcessedAt = null;
+        this.summaryErrorCode = null;
+    }
+
+    /** AI 제목과 요약을 확정하고 공개 조회가 가능한 상태로 전환한다. */
+    public void approve(String title, String summary) {
+        if (status != PublicChatStatus.PROCESSING) {
+            throw new IllegalStateException("요약 생성 중인 공개 대화만 승인할 수 있습니다.");
+        }
+
+        String validatedTitle = requireGeneratedText(title, MAX_TITLE_LENGTH, "title");
+        String validatedSummary = requireGeneratedText(summary, MAX_SUMMARY_LENGTH, "summary");
+
+        this.title = validatedTitle;
+        this.summary = validatedSummary;
         this.status = PublicChatStatus.APPROVED;
+        this.summaryProcessedAt = LocalDateTime.now();
+        this.summaryErrorCode = null;
+    }
+
+    /** AI 호출 또는 응답 검증이 최종 실패했음을 기록한다. */
+    public void failSummaryGeneration(PublicChatSummaryFailureCode errorCode) {
+        if (status != PublicChatStatus.PROCESSING) {
+            throw new IllegalStateException("요약 생성 중인 공개 대화만 실패 처리할 수 있습니다.");
+        }
+
+        PublicChatSummaryFailureCode validatedErrorCode =
+                Objects.requireNonNull(errorCode, "errorCode는 필수입니다.");
+
+        this.status = PublicChatStatus.FAILED;
+        this.summaryProcessedAt = LocalDateTime.now();
+        this.summaryErrorCode = validatedErrorCode;
     }
 
     /** 연관관계는 엔티티 내부에서만 변경되도록 읽기 전용으로 노출한다. */
@@ -197,5 +239,15 @@ public class PublicChatEntity {
             throw new IllegalArgumentException(field + "은 " + maxLength + "자를 초과할 수 없습니다.");
         }
         return normalized;
+    }
+
+    private static String requireGeneratedText(String value, int maxLength, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + "은 필수입니다.");
+        }
+        if (value.codePointCount(0, value.length()) > maxLength) {
+            throw new IllegalArgumentException(field + "은 " + maxLength + "자를 초과할 수 없습니다.");
+        }
+        return value;
     }
 }
