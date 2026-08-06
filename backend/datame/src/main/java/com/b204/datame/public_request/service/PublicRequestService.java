@@ -5,6 +5,7 @@ import com.b204.datame.persona.domain.PersonaChatMessage;
 import com.b204.datame.persona.repository.PersonaChatRedisRepository;
 import com.b204.datame.persona.repository.PersonaChatRepository;
 import com.b204.datame.public_chat.domain.PublicChatEntity;
+import com.b204.datame.public_chat.event.PublicChatSummaryRequestedEvent;
 import com.b204.datame.public_chat.repository.PublicChatRepository;
 import com.b204.datame.public_request.exception.PublicRequestErrorCode;
 import com.b204.datame.public_request.exception.PublicRequestException;
@@ -94,15 +95,14 @@ public class PublicRequestService {
             Long approverId,
             long requestId
     ) {
-        
-        // TODO: 나중에 title과 summary를 얻어와야 함
-        String title="";
-        String summary="";
         PublicRequestEntity publicRequest = findRequestForResponse(requestId, approverId);
-        publicRequest.getPublicChat().approve(title, summary);
+        publicRequest.getPublicChat().startSummaryGeneration();
         publicRequest.approve();
         PublicRequestInfoResponseDto response = PublicRequestInfoResponseDto.from(publicRequest);
         publishNotificationEvent(publicRequest, publicRequest.getApprover(), publicRequest.getRequester());
+        eventPublisher.publishEvent(new PublicChatSummaryRequestedEvent(
+                publicRequest.getPublicRequestId()
+        ));
         return response;
     }
 

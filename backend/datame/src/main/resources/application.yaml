@@ -121,6 +121,14 @@ datame:
       # 나와의 AI와 별도 한도다. 공유 링크로 들어온 방문자 트래픽이 사용자 본인의 대화를
       # 밀어내지 않도록 스레드 풀을 나눠 둔다.
       max-concurrent-streams: ${PERSONA_AI_MAX_CONCURRENT_STREAMS:16}
+  public-chat:
+    ai:
+      # 공개 요청 승인과 분리해 동기 JSON으로 제목·요약 하나를 받는다.
+      base-url: ${PUBLIC_CHAT_AI_BASE_URL:http://localhost:8000}
+      api-key: ${INTERNAL_API_KEY}
+      connect-timeout: ${PUBLIC_CHAT_AI_CONNECT_TIMEOUT:PT3S}
+      # AI provider 내부 재시도와 길이 초과 1회 재생성을 모두 수용한다.
+      read-timeout: ${PUBLIC_CHAT_AI_READ_TIMEOUT:PT210S}
   oauth2:
     success-url: ${FRONTEND_OAUTH_SUCCESS_URL:http://localhost:5173/}
     failure-url: ${FRONTEND_OAUTH_FAILURE_URL:http://localhost:5173/login}
