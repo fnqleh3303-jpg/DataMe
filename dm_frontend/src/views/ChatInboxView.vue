@@ -16,7 +16,7 @@
 -->
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import InboxSidebar from '@/components/chat/InboxSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
@@ -54,6 +54,19 @@ const listLoading = ref(false)
 */
 const isReadOnly = computed(() => (current.value ? current.value.viewerRole !== 'visitor' : true))
 
+/*
+  머리글의 프사·이름을 누르면 그 사람의 공개 프로필(8-2)로 간다.
+
+  ⚠️ 익명으로 찾아온 방문자는 링크를 걸지 않는다. 누구인지 밝히지 않기로
+     하고 들어온 사람이라 서버도 userId 를 주지 않는다.
+     (공개 요청을 보낼 때 실명을 못 고르게 막는 것과 같은 이유다)
+*/
+const partnerTo = computed(() => {
+  const chat = current.value
+  if (!chat || chat.anonymous || !chat.partnerId) return null
+  return `/friends/${chat.partnerId}`
+})
+
 // 왼쪽(상대) 말풍선에 붙는 이름: 받은 대화 = 사람, 보낸 대화 = 그 사람의 AI
 const themName = computed(() =>
   current.value ? (isReadOnly.value ? current.value.name : `${current.value.name}의 AI`) : '',
@@ -66,13 +79,44 @@ const streaming = ref(false)
 
 // 화면을 떠나면 진행 중이던 스트림을 끊는다
 let aborter = null
-onUnmounted(() => aborter?.abort())
 
-// 자동 스크롤
+// ── 자동 스크롤 ──────────────────────────────
 const chatWrapEl = ref(null)
+
+// 스크롤이 맨 아래에 붙어 있는지 (조금 여유를 둔다)
+function isAtBottom() {
+  const el = chatWrapEl.value
+  // 아직 안 그려졌으면 새로 여는 것이니 아래로 본다
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
+
+// 마지막으로 아래까지 따라간 대화 — 대화를 갈아끼우면 무조건 아래에서 시작한다
+let scrolledChatId = null
+
+/*
+  새 말풍선이 생기면 아래로 따라간다.
+
+  ⚠️ 위쪽 기록을 읽고 있는 중에는 끌어내리지 않는다. 새 메시지가 뒤에서
+     도착할 수 있게 되면서(아래 따라잡기) 읽던 자리를 잃는 일이 생긴다.
+     내가 보낸 직후에는 이미 맨 아래에 있으므로 이 규칙으로도 그대로 따라간다.
+
+  watch 는 DOM 이 바뀌기 전에 돌기 때문에, 여기서 읽는 위치는 "새 말풍선이
+  붙기 전" 위치다. 그래서 판단이 맞다.
+*/
 watch([() => current.value?.messages.length, aiTyping], async () => {
+  const changedChat = selectedId.value !== scrolledChatId
+  const follow = changedChat || isAtBottom()
+
   await nextTick()
-  chatWrapEl.value?.scrollTo({ top: chatWrapEl.value.scrollHeight, behavior: 'smooth' })
+  scrolledChatId = selectedId.value
+  if (!follow || !chatWrapEl.value) return
+
+  chatWrapEl.value.scrollTo({
+    top: chatWrapEl.value.scrollHeight,
+    // 대화를 새로 열 때 긴 기록을 훑으며 내려가면 어지럽다
+    behavior: changedChat ? 'auto' : 'smooth',
+  })
 })
 
 // ── 시간 표기 ────────────────────────────────
@@ -151,17 +195,26 @@ function toDetail(dto) {
 }
 
 // ── 목록·상세 불러오기 ───────────────────────
-async function loadList(tab) {
+/**
+ * @param {string} tab 'received' | 'sent'
+ * @param {boolean} [quiet] 뒤에서 따라잡는 조회인지.
+ *   true 면 "불러오는 중" 표시도, 실패 안내도 내지 않는다.
+ *   (몇 초마다 도는 조회라 그때마다 알리면 화면이 시끄럽다)
+ */
+async function loadList(tab, quiet = false) {
   const target = tab === 'received' ? receivedChats : sentChats
-  listLoading.value = true
+  if (!quiet) listLoading.value = true
   try {
     const { items } = await personaApi.getChats(TAB_TYPE[tab])
+    // 기다리는 동안 탭을 옮겼으면 받아온 값을 버린다
+    if (quiet && activeTab.value !== tab) return
     target.value = items.map(toRow)
   } catch (error) {
+    if (quiet) return // 조용히 넘기고 다음 차례에 다시 받는다
     target.value = []
     if (error.status !== 401) toast.show(error.message)
   } finally {
-    listLoading.value = false
+    if (!quiet) listLoading.value = false
   }
 }
 
@@ -201,6 +254,101 @@ onMounted(async () => {
     return
   }
   if (chats.value[0]) openChat(chats.value[0])
+})
+
+/*
+  ── 새 메시지 따라잡기 ───────────────────────
+  ⚠️ 서버에는 "새 메시지가 왔다"고 알려주는 통로가 없다. SSE 는 내가 보낸
+     질문의 답변을 흘려보낼 때만 열리고 끝나면 닫힌다. 그래서 열려 있는
+     대화와 목록을 주기적으로 다시 물어 따라잡는다.
+
+  이게 없으면 새로고침할 때까지 안 보이는 것들:
+    · 받은 대화 — 남이 내 AI 와 이야기하는 중이라 내가 아무것도 안 해도 늘어난다
+    · 보낸 대화 — 다른 창·다른 기기에서 이어 나눈 대화
+    · 목록 — 방금 새로 생긴 대화
+
+  화면이 보이지 않는 동안에는 쉬고, 다시 보이면 기다리지 않고 한 번 받아온다.
+  (탭을 오래 켜 두고 돌아왔을 때 6초를 더 기다리지 않게)
+*/
+const POLL_MS = 6000
+let pollTimer = null
+// 앞 조회가 아직 안 끝났으면 겹쳐 보내지 않는다
+let polling = false
+
+async function refreshOpenChat() {
+  const id = selectedId.value
+  if (!id || !current.value) return
+
+  let detail
+  try {
+    detail = toDetail(await personaApi.getChat(id))
+  } catch {
+    return // 조용히 넘긴다 (다음 차례에 다시 받는다)
+  }
+
+  // 기다리는 동안 다른 대화로 옮겼거나 닫았으면 버린다
+  if (selectedId.value !== id || !current.value) return
+
+  /*
+    서버 쪽에 더 있을 때만 갈아끼운다. 같으면 그대로 두어야 스크롤 위치와
+    화면 상태를 건드리지 않는다.
+
+    ⚠️ 화면에는 아직 서버에 없는 임시 말풍선(local-N)이 섞여 있을 수 있어
+       (스트리밍이 실패한 경우 등) 개수를 그냥 비교하면 안 된다.
+       서버에서 온 것만 세서 비교한다.
+  */
+  const shownFromServer = current.value.messages.filter(
+    (msg) => !String(msg.id).startsWith('local-'),
+  ).length
+  if (detail.messages.length <= shownFromServer) return
+
+  current.value = detail
+}
+
+async function catchUp() {
+  /*
+    답변을 받는 중에는 건드리지 않는다. 스트리밍으로 한 글자씩 자라는
+    말풍선을 서버 응답으로 덮어쓰면 글자가 사라지거나 되돌아간다.
+  */
+  if (polling || streaming.value || document.visibilityState !== 'visible') return
+
+  polling = true
+  try {
+    await Promise.all([refreshOpenChat(), loadList(activeTab.value, true)])
+  } finally {
+    polling = false
+  }
+}
+
+function startCatchUp() {
+  stopCatchUp()
+  pollTimer = setInterval(catchUp, POLL_MS)
+}
+
+function stopCatchUp() {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = null
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    catchUp()
+    startCatchUp()
+  } else {
+    stopCatchUp()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  startCatchUp()
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  stopCatchUp()
+  // 진행 중이던 스트림도 끊는다
+  aborter?.abort()
 })
 
 // ── 질문 전송 (SSE 스트리밍) ─────────────────
@@ -247,6 +395,26 @@ async function send() {
         aiMessage.text += token
         chatWrapEl.value?.scrollTo({ top: chatWrapEl.value.scrollHeight })
       },
+      /*
+        done 은 답변 전문과 저장된 messageId 를 함께 준다.
+        조각을 하나도 못 받은 경우에도 답변이 사라지지 않게 여기서 채운다.
+      */
+      onDone({ content, messageId }) {
+        if (!content && !aiMessage) return
+        if (!aiMessage) {
+          aiTyping.value = false
+          chat.messages.push({
+            id: `local-${nextLocalId++}`,
+            from: 'them',
+            text: '',
+            time: formatTime(),
+            date: formatDate(),
+          })
+          aiMessage = chat.messages[chat.messages.length - 1]
+        }
+        if (content) aiMessage.text = content
+        if (messageId) aiMessage.id = messageId
+      },
     })
   } catch (error) {
     if (error.name !== 'AbortError') {
@@ -257,6 +425,12 @@ async function send() {
   } finally {
     streaming.value = false
     aiTyping.value = false
+    /*
+      스트리밍으로 그린 말풍선은 화면용 임시 id(local-N)를 갖고 있다.
+      끝난 직후 한 번 따라잡아 서버가 매긴 id 로 맞춰 둔다.
+      (그래야 위 refreshOpenChat 의 "서버에서 온 것만 세기" 가 어긋나지 않는다)
+    */
+    catchUp()
   }
 }
 
@@ -370,13 +544,25 @@ async function confirmLeave() {
     <div v-if="current" class="detail">
       <!-- PHead (240:939) -->
       <div class="p-head">
-        <ProfileAvatar :size="44" :src="current.imageUrl" />
-        <div class="p-title">
-          <p class="p-name">{{ current.name }}</p>
-          <p class="p-sub">
-            {{ isReadOnly ? '내 디지털 AI와의 대화' : `${current.name}님의 AI와의 대화` }}
-          </p>
-        </div>
+        <!--
+          프사·이름을 누르면 그 사람의 공개 프로필로 간다.
+          익명 방문자는 갈 곳이 없어 링크가 아닌 평범한 상자로 그린다.
+        -->
+        <component
+          :is="partnerTo ? RouterLink : 'div'"
+          :to="partnerTo ?? undefined"
+          class="p-who"
+          :class="{ linked: !!partnerTo }"
+          :aria-label="partnerTo ? `${current.name} 공개 프로필 보기` : undefined"
+        >
+          <ProfileAvatar :size="44" :src="current.imageUrl" />
+          <div class="p-title">
+            <p class="p-name">{{ current.name }}</p>
+            <p class="p-sub">
+              {{ isReadOnly ? '내 디지털 AI와의 대화' : `${current.name}님의 AI와의 대화` }}
+            </p>
+          </div>
+        </component>
         <!-- 받은/보낸 대화 어느 쪽이든 재밌는 구간을 공개 요청할 수 있다 -->
         <button type="button" class="cta" @click="requestShare">공개 요청하기</button>
       </div>
@@ -517,6 +703,31 @@ async function confirmLeave() {
   padding: 18px 28px;
   border-bottom: 1px solid var(--dm-border-grey);
 }
+/*
+  프사 + 이름 묶음. 원래 .p-head 가 직접 들고 있던 두 요소를 감싼 것이라
+  같은 gap 을 그대로 쓴다 (머리글 배치는 바뀌지 않는다).
+*/
+.p-who {
+  flex: 1 0 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+/* 누를 수 있을 때만 손가락 커서와 강조 (익명 방문자는 링크가 없다) */
+.p-who.linked {
+  cursor: pointer;
+  border-radius: 12px;
+  transition: background 0.2s ease;
+}
+.p-who.linked:hover {
+  background: var(--dm-surface-violet-12);
+}
+.p-who.linked:hover .p-name {
+  color: var(--dm-brand-purple);
+}
+
 .p-title {
   flex: 1 0 0;
   min-width: 0;
@@ -529,6 +740,7 @@ async function confirmLeave() {
   font-weight: 700;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
+  transition: color 0.2s ease;
 }
 .p-sub {
   font-size: 12px;

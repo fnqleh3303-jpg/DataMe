@@ -32,6 +32,20 @@ function parseSseBlock(block) {
   return { event, data }
 }
 
+/*
+  token 이벤트에서 글자 조각을 꺼낸다.
+
+  ⚠️ 백엔드는 조각을 delta 에 담아 보낸다.
+     (MirrorStreamEvent.token(delta, …) · PersonaSseEventPayload.token(delta, …))
+     예전에 token 이라는 이름으로 읽고 있었는데 그런 필드가 없어서 항상 빈
+     문자열이 됐고, 그래서 AI 답변 말풍선이 아예 그려지지 않았다.
+  문자열로 그냥 오는 경우도 있어 둘 다 받는다.
+*/
+function readDelta(data) {
+  if (typeof data === 'string') return data
+  return data?.delta ?? data?.token ?? ''
+}
+
 /**
  * 질문을 POST 로 보내고 답변 스트림을 끝까지 읽는다.
  *
@@ -40,10 +54,11 @@ function parseSseBlock(block) {
  * @param {object}   handlers
  * @param {function} [handlers.onAccepted] - (data) 접수 이벤트 (대화·메시지 식별자)
  * @param {function} [handlers.onToken]    - (text) 답변 조각이 올 때마다
+ * @param {function} [handlers.onDone]     - ({content, messageId}) 답변 전문과 저장된 id
  * @param {AbortSignal} [handlers.signal]  - 중단용 (화면을 떠날 때 등)
  * @returns {Promise<void>} done 이벤트가 오면 끝난다. error 면 ApiError 를 던진다.
  */
-export async function streamSse(path, body, { onAccepted, onToken, signal } = {}) {
+export async function streamSse(path, body, { onAccepted, onToken, onDone, signal } = {}) {
   const response = await fetch(`${env.apiBaseUrl}${path}`, {
     method: 'POST',
     credentials: 'include',
@@ -87,9 +102,19 @@ export async function streamSse(path, body, { onAccepted, onToken, signal } = {}
 
       const { event, data } = parseSseBlock(block)
       if (event === 'accepted') onAccepted?.(data)
-      else if (event === 'token') onToken?.(typeof data === 'string' ? data : (data?.token ?? ''))
-      else if (event === 'done') return
-      else if (event === 'error') {
+      else if (event === 'token') onToken?.(readDelta(data))
+      else if (event === 'done') {
+        /*
+          done 은 답변 전문(content)과 저장된 messageId 를 함께 준다.
+          조각을 하나라도 놓쳤거나(중간 끊김) 조각이 통째로 안 왔을 때도
+          이걸로 화면을 맞출 수 있어서 그대로 넘겨준다.
+        */
+        onDone?.({
+          content: typeof data === 'string' ? data : (data?.content ?? ''),
+          messageId: typeof data === 'object' ? (data?.messageId ?? null) : null,
+        })
+        return
+      } else if (event === 'error') {
         throw new ApiError(
           0,
           typeof data === 'string' ? data : (data?.message ?? 'AI 답변 생성에 실패했어요'),

@@ -42,10 +42,11 @@ export function deleteChat(mirrorChatId) {
  * @param {string}   options.question
  * @param {function} [options.onAccepted] - (data) 새 대화 식별자 이벤트
  * @param {function} [options.onToken]    - (text) 답변 조각이 올 때마다
+ * @param {function} [options.onDone]     - ({content, messageId}) 답변 전문
  * @param {AbortSignal} [options.signal]  - 중단용 (화면을 떠날 때 등)
  * @returns {Promise<void>} done 이벤트가 오면 끝난다. error 면 ApiError 를 던진다.
  */
-export function streamQuestion({ mirrorChatId, question, onAccepted, onToken, signal }) {
+export function streamQuestion({ mirrorChatId, question, onAccepted, onToken, onDone, signal }) {
   const path = mirrorChatId ? `/mirror-chats/${mirrorChatId}/messages` : '/mirror-chats'
-  return streamSse(path, { question }, { onAccepted, onToken, signal })
+  return streamSse(path, { question }, { onAccepted, onToken, onDone, signal })
 }

@@ -212,6 +212,28 @@ async function send() {
         // 글자가 자라는 동안에도 맨 아래를 따라간다
         bodyEl.value?.scrollTo({ top: bodyEl.value.scrollHeight })
       },
+      /*
+        done 은 답변 전문과 저장된 messageId 를 함께 준다.
+        · 조각을 하나도 못 받았으면 여기서 말풍선을 만든다 (답변이 사라지지 않게)
+        · 받았으면 전문으로 덮어써 중간에 놓친 조각을 메운다
+        · 화면용 임시 id 를 서버가 매긴 id 로 바꾼다
+      */
+      onDone({ content, messageId }) {
+        if (!content && !aiMessage) return
+        if (!aiMessage) {
+          aiTyping.value = false
+          messages.value.push({
+            id: `local-${nextLocalId++}`,
+            role: 'ai',
+            text: '',
+            time: formatTime(),
+            date: formatDate(),
+          })
+          aiMessage = messages.value[messages.value.length - 1]
+        }
+        if (content) aiMessage.text = content
+        if (messageId) aiMessage.id = messageId
+      },
     })
     // 새 대화였다면 사이드바에 방금 대화가 생겼으니 목록을 새로 맞춘다
     loadHistories()
