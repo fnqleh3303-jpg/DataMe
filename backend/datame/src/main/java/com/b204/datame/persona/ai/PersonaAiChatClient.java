@@ -42,6 +42,7 @@ public class PersonaAiChatClient {
 
     public PersonaAiChatClient(PersonaAiChatProperties properties, ObjectMapper objectMapper) {
         HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(properties.connectTimeout())
                 .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
