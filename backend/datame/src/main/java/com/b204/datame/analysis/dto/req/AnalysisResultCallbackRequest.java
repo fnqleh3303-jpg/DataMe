@@ -158,11 +158,11 @@ public class AnalysisResultCallbackRequest {
         private Integer lolRate;
 
         @NotBlank(message = "observation은 필수 입력 값입니다.")
-        @Size(max = 50, message = "observation은 50자를 넘을 수 없습니다.")
+        @Size(max = 150, message = "observation은 150자를 넘을 수 없습니다.")
         private String observation;
 
         @NotBlank(message = "aiAnalysis는 필수 입력 값입니다.")
-        @Size(max = 50, message = "aiAnalysis는 50자를 넘을 수 없습니다.")
+        @Size(max = 150, message = "aiAnalysis는 150자를 넘을 수 없습니다.")
         private String aiAnalysis;
 
         @JsonAnySetter

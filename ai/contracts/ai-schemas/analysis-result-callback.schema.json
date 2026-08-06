@@ -54,8 +54,8 @@
         },
         "lmaoRate": { "type": "integer", "minimum": 0, "maximum": 100 },
         "lolRate": { "type": "integer", "minimum": 0, "maximum": 100 },
-        "observation": { "type": "string", "maxLength": 50 },
-        "aiAnalysis": { "type": "string", "maxLength": 50 }
+        "observation": { "type": "string", "maxLength": 150 },
+        "aiAnalysis": { "type": "string", "maxLength": 150 }
       }
     },
     "wordCount": {

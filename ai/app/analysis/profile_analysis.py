@@ -245,8 +245,8 @@ _REDUCE_INSTRUCTIONS: Final = """\
   - 근거 없이 동물이나 사물에 빗대지 않는다. 비유를 쓸 거면
     대화에서 드러난 특징과 연결되어야 한다
 - conversationTypeIntro: 대화 방식 설명. 100자 이내, "~해요" 체    
-- observation: 통계에서 드러난 특징. 한 문장, 50자 이내 (공백 포함)
-- aiAnalysis: 그 특징이 의미하는 바. 한 문장, 50자 이내 (공백 포함)
+- observation: 통계에서 드러난 특징. 한 문장, 150자 이내 (공백 포함)
+- aiAnalysis: 그 특징이 의미하는 바. 한 문장, 150자 이내 (공백 포함)
   예: "말하게 만드는 쪽에 가깝습니다" (15자)
   길이를 반드시 지킨다. 넘칠 것 같으면 문장을 줄인다.
 - facts: 구간별로 수집된 지식 문장을 중복 없이 정리한 목록
@@ -443,6 +443,6 @@ def to_contract(
     return (
         profile,
         attachment,
-        _truncate(analysis.observation, 50),
-        _truncate(analysis.ai_analysis, 50),
+        _truncate(analysis.observation, 150),
+        _truncate(analysis.ai_analysis, 150),
     )
