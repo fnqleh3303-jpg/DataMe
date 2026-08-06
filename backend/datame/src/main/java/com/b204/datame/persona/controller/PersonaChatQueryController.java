@@ -13,11 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/persona-chats")
@@ -120,5 +116,16 @@ public class PersonaChatQueryController {
         return ResponseEntity.ok(ApiResponse.success(
                 personaChatQueryService.getChat(principal.getUserId(), personaChatId, limit)
         ));
+    }
+
+    @DeleteMapping("/{personaChatId}")
+    public ResponseEntity<ApiResponse<Void>> leftChat(
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal AuthenticatedUserPrincipal principal,
+
+            @PathVariable long personaChatId
+    ) {
+        personaChatQueryService.leftChat(principal.getUserId(), personaChatId);
+        return ResponseEntity.ok(ApiResponse.success("대화방에서 성공적으로 나갔습니다."));
     }
 }

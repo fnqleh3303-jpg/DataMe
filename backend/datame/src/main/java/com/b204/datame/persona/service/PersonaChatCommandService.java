@@ -69,7 +69,9 @@ public class PersonaChatCommandService {
                 relationName,
                 resolveIsCustom(request.isCustom()),
                 request.isAnonymous(),
-                buildTitle(relationName)
+                buildTitle(relationName),
+                true,
+                true
         );
         PersonaChat savedChat = personaChatRepository.save(personaChat);
         eventPublisher.publishEvent(new PersonaChatStartedEvent(
