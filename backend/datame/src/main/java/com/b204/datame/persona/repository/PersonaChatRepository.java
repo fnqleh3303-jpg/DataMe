@@ -3,6 +3,7 @@ package com.b204.datame.persona.repository;
 import com.b204.datame.persona.domain.PersonaChat;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -39,7 +40,7 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
     @Query("""
             select personaChat
             from PersonaChat personaChat
-            join fetch personaChat.visitor visitor
+            left join fetch personaChat.visitor visitor
             where personaChat.personaChatId = :personaChatId
               and visitor.userId = :visitorId
             """)
@@ -65,11 +66,11 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
     @Query("""
             select personaChat
             from PersonaChat personaChat
-            join fetch personaChat.visitor visitor
+            left join fetch personaChat.visitor visitor
             left join fetch visitor.userImageEntity
             where personaChat.owner.userId = :ownerId
               and personaChat.personaChatId < :cursorExclusive
-              and personaChat.isOwnerVisiable = true
+              and personaChat.isOwnerVisible = true
             order by personaChat.personaChatId desc
             """)
     List<PersonaChat> findReceivedSlice(
@@ -90,7 +91,7 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
             left join fetch owner.userImageEntity
             where personaChat.visitor.userId = :visitorId
               and personaChat.personaChatId < :cursorExclusive
-              and personaChat.isVistorVisible = true
+              and personaChat.isVisitorVisible = true
             order by personaChat.personaChatId desc
             """)
     List<PersonaChat> findSentSlice(
@@ -117,7 +118,7 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
             from PersonaChat personaChat
             join fetch personaChat.owner owner
             left join fetch owner.userImageEntity
-            join fetch personaChat.visitor visitor
+            left join fetch personaChat.visitor visitor
             left join fetch visitor.userImageEntity
             where personaChat.personaChatId = :personaChatId
               and (owner.userId = :userId or visitor.userId = :userId)
@@ -126,4 +127,12 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
             @Param("personaChatId") Long personaChatId,
             @Param("userId") Long userId
     );
+
+    @Modifying
+    @Query("""
+            update PersonaChat personaChat
+            set personaChat.visitor = null
+            where personaChat.visitor.userId = :visitorId
+            """)
+    int clearVisitorByUserId(@Param("visitorId") Long visitorId);
 }

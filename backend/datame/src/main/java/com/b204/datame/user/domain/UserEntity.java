@@ -2,7 +2,12 @@ package com.b204.datame.user.domain;
 
 import com.b204.datame.analysis.domain.AnalysisJobEntity;
 import com.b204.datame.notification.domain.NotificationEntity;
+import com.b204.datame.persona.domain.PersonaChat;
 import com.b204.datame.profile.domain.ProfileEntity;
+import com.b204.datame.profile.share.domain.ProfileShareSettingEntity;
+import com.b204.datame.profile_update_log.domain.ProfileUpdateLogEntity;
+import com.b204.datame.public_chat.domain.PublicChatEntity;
+import com.b204.datame.public_request.domain.PublicRequestEntity;
 import com.b204.datame.settings.domain.SettingsEntity;
 import com.b204.datame.user.account.domain.FollowEntity;
 import jakarta.persistence.*;
@@ -120,6 +125,48 @@ public class UserEntity {
             orphanRemoval = true
     )
     private List<FollowEntity> followers = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<ProfileShareSettingEntity> profileShareSettings = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "user",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<ProfileUpdateLogEntity> profileUpdateLogs = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "requester",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<PublicRequestEntity> sentPublicRequests = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "approver",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<PublicRequestEntity> receivedPublicRequests = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "personaOwner",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<PublicChatEntity> publicChats = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "owner",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<PersonaChat> ownedPersonaChats = new ArrayList<>();
 
     @OneToOne(
             mappedBy = "user",

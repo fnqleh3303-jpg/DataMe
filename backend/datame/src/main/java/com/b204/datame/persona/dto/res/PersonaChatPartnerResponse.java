@@ -15,10 +15,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * 정하고, 여기서는 {@link #of}와 {@link #anonymous}로 결과만 만든다.</p>
  */
 public record PersonaChatPartnerResponse(
-        @Schema(description = "상대방 사용자 ID. 익명 방문자면 null이다.", example = "77")
+        @Schema(description = "상대방 사용자 ID. 익명 방문자면 null이다.")
         Long userId,
 
-        @Schema(description = "상대방 닉네임. 익명 방문자면 '익명'이다.", example = "은하")
+        @Schema(description = "상대방 닉네임. 익명 방문자면 '익명'이다.")
         String nickname,
 
         @Schema(description = "상대방 프로필 이미지 URL. 익명이거나 등록한 이미지가 없으면 null이다.")
@@ -27,6 +27,7 @@ public record PersonaChatPartnerResponse(
 
     /** 익명 방문자를 대신할 표시 이름이다. 실제 닉네임과 겹쳐도 userId가 null이라 구분된다. */
     private static final String ANONYMOUS_NICKNAME = "익명";
+    private static final String DELETED_NICKNAME = "(알 수 없음)";
 
     /**
      * 실제 사용자 정보를 그대로 노출한다.
@@ -52,5 +53,9 @@ public record PersonaChatPartnerResponse(
      */
     public static PersonaChatPartnerResponse anonymous() {
         return new PersonaChatPartnerResponse(null, ANONYMOUS_NICKNAME, null);
+    }
+
+    public static PersonaChatPartnerResponse deletedUser() {
+        return new PersonaChatPartnerResponse(null, DELETED_NICKNAME, null);
     }
 }

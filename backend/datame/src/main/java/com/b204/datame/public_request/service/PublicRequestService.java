@@ -43,6 +43,10 @@ public class PublicRequestService {
                 .findByParticipant(chatId, requesterId)
                 .orElseThrow(() -> new PublicRequestException(PublicRequestErrorCode.CHAT_NOT_FOUND));
 
+        if (personaChat.getVisitor() == null) {
+            throw new PublicRequestException(PublicRequestErrorCode.CHAT_PARTICIPANT_WITHDRAWN);
+        }
+
         UserEntity requester = resolveRequester(personaChat, requesterId);
         UserEntity approver = resolveApprover(personaChat, requesterId);
         if (personaChat.isAnonymous() && !request.isAnonymous()) {
@@ -156,7 +160,8 @@ public class PublicRequestService {
             UserEntity recipient
     ) {
         boolean isAnonymousVisitor = publicRequest.isAnonymous()
-                && publicRequest.getPersonaChat().getVisitorId().equals(actor.getUserId());
+                && (publicRequest.getPersonaChat().getVisitor() != null
+                && publicRequest.getPersonaChat().getVisitor().getUserId().equals(actor.getUserId()));
 
         eventPublisher.publishEvent(new PublicRequestNotificationEvent(
                 publicRequest.getPublicRequestId(),
@@ -172,12 +177,12 @@ public class PublicRequestService {
     private UserEntity resolveRequester(PersonaChat personaChat, Long requesterId) {
         return personaChat.getOwnerId().equals(requesterId)
                 ? personaChat.getOwner()
-                : personaChat.getVisitor();
+                : personaChat.getVisitor() != null ? personaChat.getVisitor() : null;
     }
 
     private UserEntity resolveApprover(PersonaChat personaChat, Long requesterId) {
         UserEntity expectedApprover = personaChat.getOwnerId().equals(requesterId)
-                ? personaChat.getVisitor()
+                ? personaChat.getVisitor() != null ? personaChat.getVisitor() : null
                 : personaChat.getOwner();
 
         return expectedApprover;
@@ -210,7 +215,7 @@ public class PublicRequestService {
     ) {
         PublicChatEntity publicChat = PublicChatEntity.pending(
                 personaChat.getOwner(),
-                personaChat.getVisitor(),
+                personaChat.getVisitor() != null ? personaChat.getVisitor() : null,
                 personaChat.getRelationName(),
                 isAnonymous
         );

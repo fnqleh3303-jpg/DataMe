@@ -1,6 +1,8 @@
 package com.b204.datame.persona.domain;
 
+import com.b204.datame.public_request.domain.PublicRequestEntity;
 import com.b204.datame.user.domain.UserEntity;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -17,6 +20,8 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 방문자가 프로필 주인의 페르소나와 나누는 대화 한 건을 보관한다.
@@ -53,9 +58,16 @@ public class PersonaChat {
     private UserEntity owner;
 
     /** 대화를 시작한 방문자. 주인과 반드시 다른 사용자다. */
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "visitor_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "visitor_id", nullable = true)
     private UserEntity visitor;
+
+    @OneToMany(
+            mappedBy = "personaChat",
+            cascade = CascadeType.REMOVE,
+            orphanRemoval = true
+    )
+    private List<PublicRequestEntity> publicRequests = new ArrayList<>();
 
     /**
      * 방문자가 입력한 관계 설명 원문이다.
@@ -81,11 +93,11 @@ public class PersonaChat {
 
     /** 방문자가 익명으로 대화할지 여부다. 공개 요청 시 방문자 표기를 가릴 때 함께 쓰인다. */
     @Column(name = "is_owner_visible", nullable = false)
-    private boolean isOwnerVisiable;
+    private boolean isOwnerVisible;
 
     /** 방문자가 익명으로 대화할지 여부다. 공개 요청 시 방문자 표기를 가릴 때 함께 쓰인다. */
     @Column(name = "is_visitor_visible", nullable = false)
-    private boolean isVistorVisible;
+    private boolean isVisitorVisible;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -98,8 +110,8 @@ public class PersonaChat {
             boolean isCustom,
             boolean isAnonymous,
             String title,
-            boolean isOwnerVisiable,
-            boolean isVistorVisible
+            boolean isOwnerVisible,
+            boolean isVisitorVisible
     ) {
         this.owner = owner;
         this.visitor = visitor;
@@ -107,8 +119,8 @@ public class PersonaChat {
         this.isCustom = isCustom;
         this.isAnonymous = isAnonymous;
         this.title = title;
-        this.isOwnerVisiable = isOwnerVisiable;
-        this.isVistorVisible = isVistorVisible;
+        this.isOwnerVisible = isOwnerVisible;
+        this.isVisitorVisible = isVisitorVisible;
     }
 
     /**
@@ -123,10 +135,10 @@ public class PersonaChat {
             boolean isCustom,
             boolean isAnonymous,
             String title,
-            boolean isOwnerVisiable,
-            boolean isVistorVisible
+            boolean isOwnerVisible,
+            boolean isVisitorVisible
     ) {
-        return new PersonaChat(owner, visitor, relationName, isCustom, isAnonymous, title, isOwnerVisiable, isVistorVisible);
+        return new PersonaChat(owner, visitor, relationName, isCustom, isAnonymous, title, isOwnerVisible, isVisitorVisible);
     }
 
     /** 지연 로딩 프록시를 초기화하지 않고 주인의 식별자만 얻는다. */
@@ -136,19 +148,19 @@ public class PersonaChat {
 
     /** 지연 로딩 프록시를 초기화하지 않고 방문자의 식별자만 얻는다. */
     public Long getVisitorId() {
-        return visitor.getUserId();
+        return visitor != null ? visitor.getUserId() : null;
     }
 
     public void setVisitorVisible() {
-        this.isVistorVisible = true;
+        this.isVisitorVisible = true;
     }
     public void setVisitorInvisible() {
-        this.isVistorVisible = false;
+        this.isVisitorVisible = false;
     }
     public void setOwnerVisible() {
-        this.isOwnerVisiable = true;
+        this.isOwnerVisible = true;
     }
     public void setOwnerInvisible() {
-        this.isOwnerVisiable = false;
+        this.isOwnerVisible = false;
     }
 }

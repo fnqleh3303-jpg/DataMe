@@ -5,6 +5,7 @@ import com.b204.datame._util.storage.Exception.StorageException;
 import com.b204.datame._util.storage.dto.FileUploadResult;
 import com.b204.datame._util.storage.service.StorageFileService;
 import com.b204.datame._util.storage.service.StorageService;
+import com.b204.datame.persona.repository.PersonaChatRepository;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserException;
 import com.b204.datame.user.account.domain.FollowEntity;
@@ -13,6 +14,8 @@ import com.b204.datame.user.account.dto.res.UserInfoResponseDto;
 import com.b204.datame.user.account.dto.res.UserSearchResponseDto;
 import com.b204.datame.user.account.event.FollowCreatedEvent;
 import com.b204.datame.user.account.repository.FollowRepository;
+import com.b204.datame.user.auth.service.AccessTokenRevocationService;
+import com.b204.datame.user.auth.service.RefreshTokenService;
 import com.b204.datame.user.domain.UserEntity;
 import com.b204.datame.user.domain.UserImageEntity;
 import com.b204.datame.user.repository.UserRepository;
@@ -42,6 +45,9 @@ public class UserService {
     private final StorageFileService storageFileService;
     private final FollowRepository followRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AccessTokenRevocationService accessTokenRevocationService;
+    private final RefreshTokenService refreshTokenService;
+    private final PersonaChatRepository personaChatRepository;
 
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
@@ -103,6 +109,9 @@ public class UserService {
         if (userImage != null) {
             registerStorageCleanup(null, userImage.getFileKey());
         }
+
+        registerTokenRevocation(userId);
+        personaChatRepository.clearVisitorByUserId(userId);
 
         userRepository.delete(user);
     }
@@ -261,6 +270,20 @@ public class UserService {
                 if (status != TransactionSynchronization.STATUS_COMMITTED) {
                     deleteSafely(newFileKey, "롤백된 새 프로필 이미지 정리");
                 }
+            }
+        });
+    }
+
+    private void registerTokenRevocation(Long userId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("회원 탈퇴에는 활성 트랜잭션이 필요합니다.");
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                accessTokenRevocationService.revokeAllByUserId(userId);
+                refreshTokenService.revokeAllByUserId(userId);
             }
         });
     }

@@ -161,11 +161,14 @@ public class PersonaChatQueryService {
         if (viewerRole == PersonaChatViewerRole.VISITOR) {
             return PersonaChatPartnerResponse.of(personaChat.getOwner());
         }
-
+        UserEntity visitor = personaChat.getVisitor();
+    
+        // 익명 여부를 먼저 검사
+        if(visitor == null)
+            return PersonaChatPartnerResponse.deletedUser();
         if (personaChat.isAnonymous()) {
             return PersonaChatPartnerResponse.anonymous();
         }
-        UserEntity visitor = personaChat.getVisitor();
         return PersonaChatPartnerResponse.of(visitor);
     }
 
@@ -197,7 +200,9 @@ public class PersonaChatQueryService {
                 .orElseThrow(() -> new PersonaException(PersonaErrorCode.CHAT_NOT_FOUND));
         if(personaChat.getOwnerId().equals(userId))
             personaChat.setOwnerInvisible();
-        else if(personaChat.getVisitorId().equals(userId))
+        else if(personaChat.getVisitorId() != null
+                ? personaChat.getVisitorId().equals(userId)
+                : false)
             personaChat.setVisitorInvisible();
         else
             throw new PersonaException(PersonaErrorCode.CHAT_NOT_FOUND);

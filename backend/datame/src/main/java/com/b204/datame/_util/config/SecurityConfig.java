@@ -1,6 +1,7 @@
 package com.b204.datame._util.config;
 
 import com.b204.datame._util.security.converter.DataMeJwtPrincipalConverter;
+import com.b204.datame._util.security.RevokedUserJwtValidator;
 import com.b204.datame.user.auth.oauth.OAuth2LoginFailureHandler;
 import com.b204.datame.user.auth.oauth.OAuth2LoginSuccessHandler;
 import com.b204.datame.user.auth.oauth.RedisOAuth2AuthorizationRequestRepository;
@@ -17,6 +18,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -137,18 +140,20 @@ public class SecurityConfig {
     @Bean
     public JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey,
-            JwtProperties jwtProperties) {
+            JwtProperties jwtProperties,
+            RevokedUserJwtValidator revokedUserJwtValidator) {
 
         NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder
                 .withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
 
-        jwtDecoder.setJwtValidator(
-                JwtValidators.createDefaultWithIssuer(
-                        jwtProperties.issuer()
-                )
-        );
+        OAuth2TokenValidator<Jwt> defaultValidator =
+                JwtValidators.createDefaultWithIssuer(jwtProperties.issuer());
+        jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                defaultValidator,
+                revokedUserJwtValidator
+        ));
 
         return jwtDecoder;
     }

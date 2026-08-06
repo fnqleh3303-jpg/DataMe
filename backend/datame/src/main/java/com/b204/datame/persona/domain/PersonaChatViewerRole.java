@@ -43,7 +43,7 @@ public enum PersonaChatViewerRole {
         if (personaChat.getOwnerId() == viewerId) {
             return OWNER;
         }
-        if (personaChat.getVisitorId() == viewerId) {
+        if (personaChat.getVisitorId() != null && personaChat.getVisitorId() == viewerId) {
             return VISITOR;
         }
         throw new IllegalArgumentException("대화의 참여자가 아닙니다. viewerId=" + viewerId);
