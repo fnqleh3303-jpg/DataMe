@@ -33,10 +33,12 @@ import ChatUploadSection from '@/components/upload/ChatUploadSection.vue'
 import { getMyInfo } from '@/api/user'
 import { fetchRelationProfile, fetchRelationComparison } from '@/api/profile'
 import * as personaApi from '@/api/personaChat'
+import * as requestApi from '@/api/publicRequest'
 import { fetchRelations, readChatFiles, requestAnalysis } from '@/api/analysis'
 import { useNotificationStore } from '@/stores/notifications'
 import { useToastStore } from '@/stores/toast'
 import { scrollToId } from '@/utils/scroll'
+import { subjectParticle } from '@/utils/korean'
 
 const router = useRouter()
 const notifications = useNotificationStore()
@@ -168,19 +170,58 @@ function askQuestion(text) {
 // ── 내 AI 에게 도착한 새 채팅 ────────────────
 const receivedChats = ref([])
 
-async function loadChats() {
-  try {
-    const { items } = await personaApi.getChats('receive', undefined, 5)
-    receivedChats.value = (items ?? []).map((item) => ({
-      id: item.personaChatId,
-      name: item.partner?.nickname || '익명',
-      imageUrl: item.partner?.userImageUrl || '',
-      relationName: item.relationName,
-      time: formatRelative(new Date(item.createdAt)),
-    }))
-  } catch {
-    receivedChats.value = []
-  }
+/*
+  받은 대화 목록과 "답해야 할 공개 요청"을 함께 불러온다.
+
+  요청 응답(public-requests)에는 상대 이름이 없고 personaChatId 만 있어서,
+  같은 대화 목록으로 이름을 맞춰야 한다. 그래서 한 번에 받아 나눠 쓴다.
+  (목록은 이름을 찾을 수 있게 넉넉히 받고, 화면에는 최근 몇 개만 보여준다)
+*/
+const SHOWN_CHATS = 5
+
+// 이름에 "님" 붙이기 — 익명이면 그대로 둔다
+function honorific(nickname) {
+  return !nickname || nickname === '익명' ? '익명' : `${nickname} 님`
+}
+
+async function loadInbox() {
+  const [chats, requests] = await Promise.all([
+    personaApi.getChats('receive', undefined, 50).catch(() => ({ items: [] })),
+    requestApi.getReceivedRequests().catch(() => []),
+  ])
+
+  const items = chats?.items ?? []
+
+  receivedChats.value = items.slice(0, SHOWN_CHATS).map((item) => ({
+    id: item.personaChatId,
+    name: item.partner?.nickname || '익명',
+    /*
+      화면에 쓰는 이름 — 익명에는 "님"을 붙이지 않는다 ("익명 님" 은 어색하다).
+      ⚠️ 서버는 익명 방문자의 닉네임을 문자열 '익명' 으로 주므로 그 값도 걸러낸다.
+    */
+    who: honorific(item.partner?.nickname),
+    imageUrl: item.partner?.userImageUrl || '',
+    relationName: item.relationName,
+    time: formatRelative(new Date(item.createdAt)),
+  }))
+
+  // 아직 답하지 않은(pending) 요청만 홈에 올린다
+  const partnerName = new Map(
+    items.map((item) => [item.personaChatId, item.partner?.nickname || '익명']),
+  )
+  pendingRequests.value = (requests ?? [])
+    .filter((req) => req.status === 'pending')
+    .map((req) => {
+      const name = partnerName.get(req.personaChatId)
+      // 익명이면 "익명의 방문자" 로 부른다 (요청 문장에서 "익명이" 는 어색하다)
+      const who = honorific(name) === '익명' ? '익명의 방문자' : honorific(name)
+      return {
+        id: req.requestId,
+        // 받침에 따라 이/가 를 골라 붙인다 ("민서 님이" · "익명의 방문자가")
+        who: `${who}${subjectParticle(who)}`,
+        text: '내 AI와 나눈 대화를 공개해달라고 했어요',
+      }
+    })
 }
 
 function formatRelative(date) {
@@ -197,16 +238,14 @@ function formatRelative(date) {
 }
 
 /*
-  ── 아래 셋은 아직 백엔드 API 가 없어 더미다 ──
+  ── 아래 둘은 아직 백엔드 API 가 없어 더미다 ──
   API 가 생기면 이 배열만 응답으로 바꾸면 화면은 그대로 동작한다.
-    · 답해야 할 공개 요청 (지금은 /share-requests 도 더미를 쓴다)
     · 친구의 공유 대화
     · 친구 프로필 갱신
 */
-const pendingRequests = ref([
-  { id: 1, name: '민준', text: '내 AI와 나눈 대화를 공개해달라고 했어요' },
-  { id: 2, name: '하늘', text: '내 AI와 나눈 대화를 공개해달라고 했어요' },
-])
+
+// 답해야 할 공개 요청 — GET /public-requests/received (loadInbox 가 채운다)
+const pendingRequests = ref([])
 
 // friendId = 누르면 갈 친구의 사용자 id (그 사람의 공개 프로필로 간다)
 const sharedConvos = ref([
@@ -327,7 +366,7 @@ async function startAnalysis(payload) {
 
 onMounted(async () => {
   notifications.fetch()
-  loadChats()
+  loadInbox()
 
   getMyInfo()
     .then((info) => {
@@ -384,7 +423,7 @@ onMounted(async () => {
             <ul class="req-list">
               <li v-for="req in pendingRequests" :key="req.id" class="req">
                 <span class="req-text">
-                  <strong>{{ req.name }}</strong> 님이 {{ req.text }}
+                  <strong>{{ req.who }}</strong> {{ req.text }}
                 </span>
                 <RouterLink to="/share-requests" class="req-btn">보기</RouterLink>
               </li>
@@ -397,13 +436,18 @@ onMounted(async () => {
           <!-- 2. 오늘의 발견 -->
           <TodayInsightCard :candidates="insights" :loading="profileLoading" />
 
-          <!-- 3. 오늘의 질문 -->
-          <HomeCard
-            title="오늘의 질문"
-            desc="누르면 바로 대화가 시작돼요"
-            action-label="내 AI로 가기"
-            action-to="/chat"
-          >
+          <!--
+            3. 오늘의 질문
+            겉 카드 없이 제목만 두고 질문 하나하나를 카드로 세운다.
+            (카드 안에 카드를 넣으면 답답해 보여서 겉 상자를 뺐다)
+          -->
+          <section class="bare">
+            <header class="bare-head">
+              <h2 class="bare-title">내 AI에게 물어볼 오늘의 질문</h2>
+              <p class="bare-desc">누르면 바로 대화가 시작돼요</p>
+              <RouterLink to="/chat" class="bare-action">내 AI로 가기 ›</RouterLink>
+            </header>
+
             <div class="q-grid">
               <button
                 v-for="q in questions"
@@ -416,7 +460,7 @@ onMounted(async () => {
                 <span class="q-text">{{ q.text }}</span>
               </button>
             </div>
-          </HomeCard>
+          </section>
 
           <!--
             4. 친구의 공유 대화
@@ -424,10 +468,14 @@ onMounted(async () => {
                인기 기준이 좋아요 수였고, 공개 대화에서 좋아요·싫어요를 빼면서
                기준이 사라졌다. 지금은 최신순으로만 보여준다.
           -->
-          <HomeCard title="친구의 공유 대화">
+          <section class="bare">
+            <header class="bare-head">
+              <h2 class="bare-title">친구의 공유 대화</h2>
+            </header>
+
             <ul class="convo-list">
               <li v-for="item in shownConvos" :key="item.id">
-                <!-- 줄 전체가 그 공개 대화로 가는 링크다 -->
+                <!-- 줄 하나가 카드이면서 그 공개 대화로 가는 링크다 -->
                 <RouterLink :to="`/friends/${item.friendId}?convo=${item.id}`" class="convo">
                   <span class="convo-avatar" :class="item.tone">{{ item.initial }}</span>
                   <span class="convo-body">
@@ -437,7 +485,7 @@ onMounted(async () => {
                 </RouterLink>
               </li>
             </ul>
-          </HomeCard>
+          </section>
         </div>
 
         <!-- ══ 오른쪽 레일 ══ -->
@@ -455,7 +503,7 @@ onMounted(async () => {
             <ul class="req-list">
               <li v-for="req in pendingRequests" :key="req.id" class="req">
                 <span class="req-text">
-                  <strong>{{ req.name }}</strong> 님이 {{ req.text }}
+                  <strong>{{ req.who }}</strong> {{ req.text }}
                 </span>
                 <RouterLink to="/share-requests" class="req-btn">보기</RouterLink>
               </li>
@@ -477,7 +525,7 @@ onMounted(async () => {
                 <RouterLink :to="`/messages?chat=${chat.id}`" class="chat">
                   <ProfileAvatar :size="34" :src="chat.imageUrl" />
                   <span class="chat-body">
-                    <span class="chat-name">{{ chat.name }} 님</span>
+                    <span class="chat-name">{{ chat.who }}</span>
                     <span class="chat-desc">
                       {{
                         chat.relationName
@@ -496,7 +544,7 @@ onMounted(async () => {
           </HomeCard>
 
           <!-- 4. 친구 프로필 갱신 -->
-          <HomeCard title="친구 프로필 갱신" rail>
+          <HomeCard title="친구 프로필 갱신" rail list>
             <ul class="update-list">
               <li v-for="u in friendUpdates" :key="u.id">
                 <!-- 누르면 그 친구의 공개 프로필로 간다 -->
@@ -755,6 +803,7 @@ onMounted(async () => {
   flex-direction: column;
   gap: 2px;
   list-style: none;
+  padding-left: 0;
 }
 .req {
   display: flex;
@@ -800,30 +849,78 @@ onMounted(async () => {
 }
 
 /* ── 오늘의 질문 ──────────────────────────── */
+/*
+  ── 겉 카드 없는 구역 ─────────────────────────
+  제목은 배경 위에 바로 놓고, 항목 하나하나가 카드가 된다.
+  (카드 안에 카드를 넣으면 테두리가 겹쳐 답답해 보였다)
+  카드가 없어진 만큼 제목을 키워야 읽히므로 18px/800 으로 둔다.
+*/
+.bare {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.bare-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 2px;
+}
+.bare-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-violet-18);
+  white-space: nowrap;
+}
+.bare-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-placeholder);
+}
+.bare-action {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-brand-purple);
+  white-space: nowrap;
+}
+.bare-action:hover {
+  text-decoration: underline;
+}
+
 .q-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
+/* 질문 하나가 카드 — 겉 상자가 없어 흰 배경과 그림자로 세운다 */
 .q {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 18px;
-  border: 1px solid var(--dm-border-violet-40);
+  padding: 18px 20px;
+  border: 1px solid var(--dm-white-90);
   border-radius: 16px;
-  background: var(--dm-surface-white-60);
+  background: var(--dm-white-85);
+  box-shadow: 0 6px 18px rgba(124, 102, 217, 0.08);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
   transition:
     background 0.2s,
-    border-color 0.2s,
+    box-shadow 0.2s,
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .q:hover {
-  background: var(--dm-white-90);
-  border-color: var(--dm-blue-63-30);
+  background: #fff;
+  box-shadow: 0 14px 30px rgba(124, 102, 217, 0.16);
   transform: translateY(-3px);
 }
 .q-no {
@@ -846,6 +943,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   list-style: none;
+  padding-left: 0;
 }
 /* 줄 전체가 링크 — 옆으로 조금 넓혀 누를 자리를 넉넉히 둔다 */
 .chat {
@@ -899,32 +997,41 @@ onMounted(async () => {
   넘치면 카드 안에서만 스크롤된다 (페이지가 길어지지 않는다).
   스크롤바가 글자에 붙지 않게 오른쪽을 띄우고 그만큼 음수 마진으로 되돌린다.
 */
+/*
+  겉 카드가 없어서 줄 사이를 구분선이 아니라 간격으로 벌린다.
+  넘치면 이 목록만 스크롤된다 (스크롤바가 카드에 닿지 않게 오른쪽을 띄운다)
+*/
 .convo-list {
   flex: 1;
   min-height: 0;
-  max-height: 280px;
+  max-height: 300px;
   display: flex;
   flex-direction: column;
+  gap: 10px;
   list-style: none;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 4px;
+  padding: 2px 6px 2px 0;
 }
-/* 줄 전체가 그 공개 대화로 가는 링크 */
+/* 줄 하나가 카드 (질문 카드와 같은 규칙) */
 .convo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 8px;
-  border-radius: 12px;
-  transition: background 0.15s;
-}
-.convo-list li + li .convo {
-  box-shadow: inset 0 1px 0 var(--dm-divider-violet-16, var(--dm-border-violet-30));
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--dm-white-90);
+  border-radius: 16px;
+  background: var(--dm-white-85);
+  box-shadow: 0 6px 18px rgba(124, 102, 217, 0.08);
+  transition:
+    background 0.2s,
+    box-shadow 0.2s,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .convo:hover {
-  background: var(--dm-surface-white-60);
-  box-shadow: none;
+  background: #fff;
+  box-shadow: 0 14px 30px rgba(124, 102, 217, 0.16);
+  transform: translateY(-2px);
 }
 .convo-avatar {
   display: grid;
@@ -982,14 +1089,14 @@ onMounted(async () => {
   list-style: none;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 4px;
+  padding: 0 4px 0 0;
 }
 /* 줄 전체가 그 친구의 공개 프로필로 가는 링크 (공유 대화와 같은 규칙) */
 .update {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 8px;
+  padding: 12px 4px;
   border-radius: 12px;
   transition: background 0.15s;
 }
@@ -1086,7 +1193,8 @@ onMounted(async () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .q:hover {
+  .q:hover,
+  .convo:hover {
     transform: none;
   }
   .mini-fill {

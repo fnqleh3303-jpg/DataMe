@@ -6,40 +6,87 @@
   재밌었던 대화 구간을 골라 상대에게 공개 동의를 요청하는 화면.
     - 메시지 선택: 말풍선을 탭해서 시작/끝 지정 (보라=시작, 코랄=끝 핸들)
     - 기간으로 선택: 프리셋 또는 날짜별 대화량 막대를 탭해서 기간 지정
-  보내기를 누르면 공개 요청 목록(보낸 요청)에 대기중 카드로 쌓인다.
+  보내기를 누르면 실제로 요청이 만들어지고(POST /persona-chats/{id}/public-requests)
+  공개 요청 목록(보낸 요청)으로 이동한다.
 
-  ⚠️ 시안(1.35배)을 다른 화면과 같은 기준으로 축소했고,
-     대화·대화량 데이터는 시안 속 더미다. (API 연결 시 교체)
+  들어올 때 쿼리로 받는 값
+    ?chat=12&approver=77&friend=민서   (메시지함이 붙여 보낸다)
+  chat 이 있으면 그 대화의 실제 메시지를 불러와 범위를 고른다.
+
+  ⚠️ 기간(날짜)별 대화량 막대는 아직 더미다. 요청 API 가 기간을 날짜가 아니라
+     메시지 id 범위로 받기 때문에, 기간을 골라도 그 구간의 첫·끝 메시지 id 로 보낸다.
 -->
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
+import * as personaApi from '@/api/personaChat'
+import { createPublicRequest } from '@/api/publicRequest'
+import { getMyInfo } from '@/api/user'
+import { useToastStore } from '@/stores/toast'
 
 const route = useRoute()
 const router = useRouter()
+const toast = useToastStore()
 
-// 로그인/프로필 기능이 붙으면 교체
-const userName = '김준형'
-const friendName = String(route.query.friend ?? '김민서')
+// 어느 대화의 무엇을 공개할지 — 메시지함이 넘겨준다
+const chatId = Number(route.query.chat) || null
+const approverId = Number(route.query.approver) || null
+
+const userName = ref('나')
+const friendName = String(route.query.friend ?? '상대')
 // 내가 익명으로 진행한 대화 — 실명 공개를 고를 수 없고 익명으로만 공개된다
 const isAnonymousChat = route.query.anonymous === '1'
 
 // ── 공개 범위 탭
 const scopeTab = ref('messages') // 'messages' | 'period'
 
-// ── 메시지 선택 (Figma 245:1005 의 대화 그대로)
-const messages = [
-  { id: 1, from: 'mine', text: '안녕하세요 민서님! 준형이에요. 좋아하는 노래가 뭐예요?' },
-  { id: 2, from: 'them', text: '이찬혁의 멸종위기사랑 좋아합니다! 힙합은 안 멋져~' },
-  { id: 3, from: 'mine', text: '예?? 민서님 실망이에요' },
-  { id: 4, from: 'them', text: '아.. 죄송해요 준형님은 힙합 좋아하세요?' },
-  { id: 5, from: 'mine', text: '저는 식케이 사랑해요' },
-  { id: 6, from: 'them', text: '음. 그렇군요.' },
-]
-// 시안 기본값: 2번째~5번째 메시지 (6개 중 4개)
-const msgStart = ref(1)
-const msgEnd = ref(4)
+/*
+  ── 메시지 목록 ──────────────────────────────
+  대화 id 가 있으면 서버에서 실제 메시지를 받아 온다.
+  범위를 서버에 보낼 때 messageId 가 필요하므로 id 를 그대로 들고 있는다.
+  (id 없이 들어온 경우엔 고를 게 없어 안내만 띄운다)
+*/
+const messages = ref([])
+const loadingMessages = ref(!!chatId)
+const loadError = ref('')
+
+// 고른 범위 (인덱스)
+const msgStart = ref(0)
+const msgEnd = ref(0)
+
+onMounted(async () => {
+  getMyInfo()
+    .then((me) => {
+      const name = me?.name || me?.nickname
+      if (name) userName.value = name
+    })
+    .catch(() => {})
+
+  if (!chatId) {
+    loadError.value = '어느 대화를 공개할지 알 수 없어요. 메시지함에서 다시 시도해 주세요.'
+    return
+  }
+
+  try {
+    const detail = await personaApi.getChat(chatId)
+    messages.value = (detail.messages ?? []).map((m) => ({
+      id: m.messageId,
+      // 방문자(user)가 보낸 것이 내 말이다 — 내가 찾아간 대화이므로
+      from: m.role === 'user' ? 'mine' : 'them',
+      text: m.content,
+    }))
+    // 기본값: 마지막 여섯 개쯤 (너무 넓게 잡히지 않도록)
+    const count = messages.value.length
+    msgStart.value = Math.max(0, count - 6)
+    msgEnd.value = Math.max(0, count - 1)
+    if (!count) loadError.value = '이 대화에는 아직 공개할 메시지가 없어요.'
+  } catch (error) {
+    loadError.value = error?.message ?? '대화를 불러오지 못했어요.'
+  } finally {
+    loadingMessages.value = false
+  }
+})
 
 // 말풍선 탭: 범위 밖을 누르면 그쪽으로 넓히고, 범위 안을 누르면 거기서 다시 시작
 function tapMessage(i) {
@@ -50,7 +97,9 @@ function tapMessage(i) {
     msgEnd.value = i
   }
 }
-const msgCount = computed(() => msgEnd.value - msgStart.value + 1)
+const msgCount = computed(() =>
+  messages.value.length ? msgEnd.value - msgStart.value + 1 : 0,
+)
 
 // ── 기간으로 선택 (날짜별 대화량 — 시안 245:1190 비율의 더미)
 const days = [
@@ -100,14 +149,58 @@ const toDate = (i) => `2026.07.${days[i].label.replace('일', '').padStart(2, '0
 // ── 내 이름 공개 여부 (시안 기본: 익명)
 const nameMode = ref('anonymous') // 'real' | 'anonymous'
 
-// ── 보내기 → 공개 요청 목록(보낸 요청)에 대기중 카드로 쌓인다
-function send() {
-  const desc =
-    scopeTab.value === 'messages'
-      ? `${nameMode.value === 'anonymous' ? '익명으로 ' : ''}메시지 ${msgCount.value}개 공개 요청`
-      : `${toDate(dayStart.value).slice(5).replace('.', '/')} ~ ${toDate(dayEnd.value).slice(5).replace('.', '/')} 대화 공개 요청`
-  // TODO: 공개 요청 생성 API 연결
-  router.push({ path: '/share-requests', query: { newTo: friendName, newDesc: desc } })
+/*
+  ── 보내기 ───────────────────────────────────
+  요청 API 는 범위를 "메시지 id 두 개" 로 받는다.
+  기간을 골랐을 때도 그 기간에 해당하는 첫·끝 메시지 id 로 바꿔 보낸다.
+  (⚠️ 날짜별 막대가 아직 더미라, 기간 탭은 지금 전체 메시지의 첫·끝을 쓴다)
+*/
+const sending = ref(false)
+
+function pickedRange() {
+  const list = messages.value
+  if (!list.length) return null
+
+  if (scopeTab.value === 'messages') {
+    return { start: list[msgStart.value]?.id, end: list[msgEnd.value]?.id }
+  }
+  // 기간 탭 — 날짜 → 메시지 id 로 좁힐 데이터가 없어 전체를 보낸다
+  return { start: list[0].id, end: list[list.length - 1].id }
+}
+
+async function send() {
+  if (!chatId || !approverId) {
+    toast.show('어느 대화를 누구에게 요청할지 알 수 없어요. 메시지함에서 다시 시도해 주세요.')
+    return
+  }
+  const range = pickedRange()
+  if (!range?.start || !range?.end) {
+    toast.show('공개할 메시지를 먼저 골라주세요.')
+    return
+  }
+  if (sending.value) return
+  sending.value = true
+
+  try {
+    await createPublicRequest(chatId, {
+      approverId,
+      scopeType: scopeTab.value === 'messages' ? 'message' : 'period',
+      // 익명 대화는 실명을 고를 수 없어 항상 익명이다
+      isAnonymous: isAnonymousChat || nameMode.value === 'anonymous',
+      startMessageId: range.start,
+      endMessageId: range.end,
+    })
+    toast.show(`${friendName}님에게 공개 요청을 보냈어요.`)
+    router.push('/share-requests')
+  } catch (error) {
+    toast.show(
+      error?.status === 409
+        ? '이미 보낸 요청이 있어요. 공개 요청 목록에서 확인해 주세요.'
+        : (error?.message ?? '공개 요청을 보내지 못했어요.'),
+    )
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 
@@ -177,9 +270,11 @@ function send() {
 
         <!-- ── 메시지 선택 (245:1001) ─────────────── -->
         <template v-if="scopeTab === 'messages'">
-          <p class="hint">말풍선을 탭해서 공개할 시작과 끝 메시지를 골라주세요.</p>
+          <p v-if="loadingMessages" class="hint">대화를 불러오는 중이에요…</p>
+          <p v-else-if="loadError" class="hint error">{{ loadError }}</p>
+          <p v-else class="hint">말풍선을 탭해서 공개할 시작과 끝 메시지를 골라주세요.</p>
 
-          <div class="range-box">
+          <div v-if="messages.length" class="range-box">
             <template v-for="(m, i) in messages" :key="m.id">
               <!-- 여기서부터 공개 (245:1012) -->
               <div v-if="i === msgStart" class="handle start">
@@ -211,7 +306,7 @@ function send() {
             </template>
           </div>
 
-          <p class="hint">
+          <p v-if="messages.length" class="hint">
             총 {{ messages.length }}개 메시지 중 {{ msgCount }}개({{ msgCount }}턴)가 공개돼요.
           </p>
         </template>
@@ -334,7 +429,14 @@ function send() {
 
     <!-- 하단 고정 CTA (245:1078) -->
     <div class="sticky-cta">
-      <button type="button" class="cta" @click="send">공개 요청 보내기</button>
+      <button
+        type="button"
+        class="cta"
+        :disabled="sending || !messages.length || !chatId || !approverId"
+        @click="send"
+      >
+        {{ sending ? '보내는 중…' : '공개 요청 보내기' }}
+      </button>
     </div>
   </div>
 </template>
@@ -481,6 +583,10 @@ function send() {
   font-size: 12px;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-muted);
+}
+/* 대화를 못 불러왔을 때 */
+.hint.error {
+  color: var(--dm-red-62);
 }
 
 /* 범위 토글 (245:995 — 다른 화면 토글과 같은 패턴) */
@@ -837,6 +943,11 @@ function send() {
   color: #fff;
   cursor: pointer;
   transition: filter 0.2s;
+}
+/* 고를 대화가 없거나 보내는 중이면 잠근다 */
+.cta:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .cta:hover {
   filter: brightness(1.05);
