@@ -19,12 +19,18 @@
   (작은 글자가 더 가벼워 멀리 간다)
 
   x / y 는 구름 상자를 기준으로 한 % 라서 상자 크기가 바뀌어도 배치가 유지된다.
+
+  자리(x/y/size)가 없는 목록([{text,count}])을 주면 여기서 직접 배치한다.
+  개수를 골라 보는 화면(30/20/10개)은 칸 수가 정해진 시안 틀을 쓸 수 없어서,
+  실제로 그려진 상자 크기를 재서 layoutWords 로 자리를 만든다.
 -->
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { layoutWords } from '@/utils/wordCloud'
 
 const props = defineProps({
   // [{ text, count, size, x, y, bold }] — x/y 는 단어 중심 위치(%), size 는 글자 크기(px)
+  // 자리 없이 [{ text, count }] 만 줘도 된다 (상자 크기에 맞춰 알아서 배치)
   words: {
     type: Array,
     required: true,
@@ -47,9 +53,26 @@ const RAINBOW_STEPS = 7
 // 떠다니는 궤적 4종을 돌려 쓴다 (전부 같은 방향으로 움직이면 어색하다)
 const FLOAT_VARIANTS = 4
 
+/*
+  실제로 그려진 상자 크기. 자리를 직접 만들 때만 쓴다.
+  처음에는 prop 값으로 시작하고, 그려진 뒤 재서 갈아끼운다.
+  (폭이 null 이면 부모를 채우므로 재보기 전에는 알 수 없다)
+*/
+const measured = ref({ w: props.width ?? 300, h: props.height })
+// 폭이 조금 흔들릴 때마다 다시 배치하면 어지러워서 이만큼 바뀔 때만 다시 잡는다
+const RELAYOUT_STEP = 8
+
+// 자리가 없는 목록이면 상자 크기에 맞춰 직접 배치한다
+const PLACED = computed(() => {
+  if (!props.words.length) return []
+  if (props.words[0]?.x !== undefined) return props.words
+
+  return layoutWords(props.words, { width: measured.value.w, height: measured.value.h })
+})
+
 // 사용량 내림차순으로 정렬한다. 이 순서가 아래 모든 배열의 기준이 된다.
 const WORDS = computed(() => {
-  const sorted = [...props.words].sort((a, b) => b.count - a.count)
+  const sorted = [...PLACED.value].sort((a, b) => b.count - a.count)
 
   return sorted.map((word, index) => ({
     ...word,
@@ -95,10 +118,10 @@ let bodies = []
 let boxW = props.width ?? 300
 let boxH = props.height
 
-// 단어 목록이 바뀌면(관계 전환 등) 위치·속도를 처음 상태로 되돌린다
+// 단어 목록이 바뀌면(관계 전환·개수 변경 등) 위치·속도를 처음 상태로 되돌린다
 watch(
   WORDS,
-  (list) => {
+  async (list) => {
     positions.value = list.map(() => ({ x: 0, y: 0 }))
     bodies = list.map((word) => ({
       vx: 0,
@@ -108,6 +131,10 @@ watch(
       // 글자가 클수록 무거워서 작은 글자를 더 잘 밀어낸다
       mass: word.size,
     }))
+
+    // 새 글자가 그려진 뒤에 크기를 재서 겹친 것만 떼어놓는다
+    await nextTick()
+    settle()
   },
   { immediate: true },
 )
@@ -135,6 +162,14 @@ function measure() {
   if (box) {
     boxW = box.width
     boxH = box.height
+
+    // 자리를 직접 만드는 경우, 상자가 눈에 띄게 달라졌으면 다시 배치한다
+    if (
+      Math.abs(measured.value.w - box.width) >= RELAYOUT_STEP ||
+      Math.abs(measured.value.h - box.height) >= RELAYOUT_STEP
+    ) {
+      measured.value = { w: box.width, h: box.height }
+    }
   }
   anchorRefs.value.forEach((element, index) => {
     if (!element || !bodies[index]) return
@@ -281,6 +316,25 @@ function startLoop() {
   frameId = requestAnimationFrame(step)
 }
 
+/*
+  겹친 글자 떼어놓기 — 처음 그려질 때와 목록이 바뀔 때 한 번씩 돈다.
+  자리를 격자로 잡아도 글자 길이가 저마다 달라서 옆 칸과 살짝 겹칠 수 있다.
+  움직임 없이 위치만 밀어내므로(속도는 전부 0) 화면이 흔들리지 않는다.
+  한 번에 다 안 떨어지는 경우(줄줄이 겹친 경우)가 있어 몇 번 반복한다.
+*/
+function settle(passes = 6) {
+  if (!cloudRef.value) return
+  measure()
+
+  const count = WORDS.value.length
+  for (let pass = 0; pass < passes; pass += 1) {
+    for (let a = 0; a < count; a += 1) {
+      for (let b = a + 1; b < count; b += 1) collidePair(a, b)
+    }
+    for (let index = 0; index < count; index += 1) collideWall(index)
+  }
+}
+
 // ── 끌기 ────────────────────────────────────────
 function onPointerDown(event, index) {
   const anchor = event.currentTarget
@@ -410,9 +464,29 @@ function onScroll() {
   startLoop()
 }
 
+/*
+  상자 크기 지켜보기 — 자리를 직접 만들 때 필요하다.
+  관계 탭을 바꾸면 카드 폭이 0.45초 동안 자라거나 줄어들기 때문에
+  창 크기 변화만으로는 알 수 없어서 ResizeObserver 로 본다.
+*/
+let sizeWatcher = null
+
 onMounted(() => {
   lastScrollY = window.scrollY
   window.addEventListener('scroll', onScroll, { passive: true })
+
+  settle()
+  if (cloudRef.value && typeof ResizeObserver !== 'undefined') {
+    /*
+      상자 크기가 바뀌면 다시 재고(자리를 직접 만드는 경우 새로 배치된다),
+      바뀐 폭에서 겹친 글자를 떼어놓는다.
+    */
+    sizeWatcher = new ResizeObserver(() => {
+      measure()
+      settle(2)
+    })
+    sizeWatcher.observe(cloudRef.value)
+  }
 })
 
 function anchorStyle(word, index) {
@@ -426,6 +500,7 @@ function anchorStyle(word, index) {
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  sizeWatcher?.disconnect()
   if (frameId !== null) cancelAnimationFrame(frameId)
 })
 </script>

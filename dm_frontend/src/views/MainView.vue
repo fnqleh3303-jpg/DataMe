@@ -94,7 +94,8 @@ async function startAnalysis(payload) {
   }
 
   // 이 jobId 의 상태를 물어가며 실제 진행률을 보여준다
-  notifications.startAnalysis(jobId)
+  // (관계도 같이 넘겨서 끝난 뒤 그 관계 프로필로 갈 수 있게 한다)
+  notifications.startAnalysis(jobId, payload.relationType)
 
   toast.show('대화 분석이 진행중이에요. 끝나면 알림으로 알려드려요.', { spinner: true })
 

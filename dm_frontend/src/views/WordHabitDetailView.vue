@@ -5,17 +5,25 @@
   ⚠️ 시안 값이 1.35배로 확대돼 있어 ÷1.35 한 값으로 옮겼다.
      (Column 810 → 600, 본문 745.2 → 552, 구름 756×459 → 560×340)
 
-  카드 오른쪽 위 버튼 3개로 보기를 바꾼다.
+  카드 오른쪽 위에서 보기를 고른다.
     · 버블   — 떠다니는 단어. 잡아서 끌고 던질 수 있다 (벽에 튕기고 서로 밀어냄)
     · 세로   — 사용량을 세로 막대로
     · 가로   — 순위·단어·막대·횟수 한 줄씩 (시안의 숨은 TopWords 구성)
+
+  단어 수(30/20/10)는 버블에서만 고른다. 프로필 카드에서 고른 값이 ?words= 로 따라온다.
+  막대 그래프는 개수를 늘리면 막대와 이름이 뭉개져서 상위 10개로 고정한다.
+
+  버블의 단어 자리와 글자 크기는 WordCloudField 가 상자 크기에 맞춰 잡는다.
+  (시안 배치 틀은 12칸 고정이라 30개를 담을 수 없다)
 -->
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { RELATION_LABELS, fetchWordHabits, resolveRelationId } from '@/api/profile'
 import WordCloudField from '@/components/word/WordCloudField.vue'
+import WordCountTabs from '@/components/word/WordCountTabs.vue'
 import WordFrequencyChart from '@/components/word/WordFrequencyChart.vue'
+import { DEFAULT_WORD_LIMIT, WORD_LIMITS } from '@/utils/wordCloud'
 import iconBubble from '@/assets/icons/view-bubble.svg'
 import iconVBar from '@/assets/icons/view-vbar.svg'
 import iconHBar from '@/assets/icons/view-hbar.svg'
@@ -27,30 +35,20 @@ const views = [
 ]
 const activeView = ref('bubble')
 
-/*
-  ── 배치 틀 ──────────────────────────────────
-  단어 위치·글자 크기는 시안이 정한 자리를 그대로 쓰고, 어떤 단어가 몇 번
-  쓰였는지만 서버 값으로 채운다. (x/y 는 구름 상자 560×340 기준 중심 위치 %)
-*/
-const SLOTS = [
-  { size: 52, x: 30, y: 21.9, bold: true },
-  { size: 44, x: 68.1, y: 16.8, bold: true },
-  { size: 34, x: 50, y: 51, bold: true },
-  { size: 26, x: 16, y: 54.9, bold: true },
-  { size: 30, x: 84, y: 48.5, bold: true },
-  { size: 18, x: 29.9, y: 77.9, bold: true },
-  { size: 20, x: 62, y: 79.6, bold: true },
-  { size: 14, x: 10, y: 18.4, bold: false },
-  { size: 13, x: 88, y: 84.5, bold: false },
-  { size: 13, x: 44, y: 12.5, bold: false },
-  { size: 12, x: 9.9, y: 88.5, bold: false },
-  { size: 11, x: 92, y: 28.7, bold: false },
-]
-
 // 프로필에서 고른 관계 (?relation=friend) — 없거나 이상하면 종합
 const route = useRoute()
+const router = useRouter()
 const relation = RELATION_LABELS[route.query.relation] ? String(route.query.relation) : 'all'
 const relationLabel = RELATION_LABELS[relation]
+
+// 보여줄 단어 수 — 프로필에서 고른 값(?words=)을 이어받고, 바꾸면 주소에 남긴다
+const wordLimit = ref(
+  WORD_LIMITS.includes(Number(route.query.words)) ? Number(route.query.words) : DEFAULT_WORD_LIMIT,
+)
+watch(wordLimit, (limit) => {
+  if (Number(route.query.words) === limit) return
+  router.replace({ query: { ...route.query, words: String(limit) } })
+})
 
 const habits = ref(null)
 const loading = ref(true)
@@ -67,15 +65,21 @@ onMounted(async () => {
   }
 })
 
-// 많이 쓴 단어부터 배치 틀에 채운다 (칸보다 많으면 잘라낸다)
-const words = computed(() =>
-  SLOTS.map((slot, index) => {
-    const item = habits.value?.wordCount?.[index]
-    return item ? { ...slot, text: item.word, count: item.count } : null
-  }).filter(Boolean),
+// 막대 그래프에 세울 단어 수 — 더 늘리면 막대와 이름이 뭉개진다
+const CHART_LIMIT = 10
+
+// 많이 쓴 순서로 정렬해 둔다 (자리·글자 크기는 그리는 쪽에서 잡는다)
+const sortedWords = computed(() =>
+  [...(habits.value?.wordCount ?? [])]
+    .map((item) => ({ text: item.word, count: item.count }))
+    .sort((a, b) => b.count - a.count),
 )
 
-const hasProfile = computed(() => words.value.length > 0)
+// 버블은 고른 개수만큼, 막대는 늘 상위 10개
+const bubbleWords = computed(() => sortedWords.value.slice(0, wordLimit.value))
+const chartWords = computed(() => sortedWords.value.slice(0, CHART_LIMIT))
+
+const hasProfile = computed(() => sortedWords.value.length > 0)
 
 // 서버 wordAnalysis → 화면 숫자 네 칸
 const stats = computed(() => {
@@ -104,21 +108,26 @@ const aiAnalysis = computed(() => habits.value?.wordAnalysis?.aiAnalysis ?? '')
             <!-- 프로필에서 고른 관계 표시 (여기서는 바꿀 수 없다) -->
             <span class="relation-pill">{{ relationLabel }}</span>
           </h1>
-          <div class="tabs" role="tablist">
-            <button
-              v-for="view in views"
-              :key="view.key"
-              type="button"
-              role="tab"
-              class="tab"
-              :class="{ active: activeView === view.key }"
-              :aria-selected="activeView === view.key"
-              :aria-label="view.label"
-              :title="view.label"
-              @click="activeView = view.key"
-            >
-              <img :src="view.icon" alt="" />
-            </button>
+          <div class="controls">
+            <!-- 개수는 떠다니는 단어(버블)에서만 고른다 -->
+            <WordCountTabs v-if="activeView === 'bubble'" v-model="wordLimit" />
+
+            <div class="tabs" role="tablist">
+              <button
+                v-for="view in views"
+                :key="view.key"
+                type="button"
+                role="tab"
+                class="tab"
+                :class="{ active: activeView === view.key }"
+                :aria-selected="activeView === view.key"
+                :aria-label="view.label"
+                :title="view.label"
+                @click="activeView = view.key"
+              >
+                <img :src="view.icon" alt="" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -128,17 +137,17 @@ const aiAnalysis = computed(() => habits.value?.wordAnalysis?.aiAnalysis ?? '')
           이 관계의 분석 결과가 아직 없어요. 메인 화면에서 대화를 업로드하면 분석이 시작돼요.
         </p>
 
-        <!-- 버블: 잡아서 던질 수 있는 단어 구름 -->
+        <!-- 버블: 잡아서 던질 수 있는 단어 구름 (고른 개수만큼) -->
         <WordCloudField
           v-else-if="activeView === 'bubble'"
-          :words="words"
+          :words="bubbleWords"
           :width="560"
           :height="340"
           :count-size="9"
           :tinted="false"
         />
-        <!-- 세로 / 가로 막대 -->
-        <WordFrequencyChart v-else :words="words" :orientation="activeView" :height="340" />
+        <!-- 세로 / 가로 막대 — 상위 10개 -->
+        <WordFrequencyChart v-else :words="chartWords" :orientation="activeView" :height="340" />
       </section>
 
       <ul class="stats">
@@ -227,6 +236,14 @@ const aiAnalysis = computed(() => habits.value?.wordAnalysis?.aiAnalysis ?? '')
   font-weight: 700;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
+}
+
+/* 오른쪽 위 조작부 — 단어 수 + 보기 전환 */
+.controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
 }
 
 .tabs {

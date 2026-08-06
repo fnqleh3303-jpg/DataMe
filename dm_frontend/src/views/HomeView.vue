@@ -356,7 +356,8 @@ async function startAnalysis(payload) {
     return
   }
 
-  notifications.startAnalysis(jobId)
+  // 관계를 같이 넘겨야 분석이 끝난 뒤 "결과 보기" 가 그 관계 프로필로 간다
+  notifications.startAnalysis(jobId, payload.relationType)
   toast.show('대화 분석이 진행중이에요. 끝나면 알림으로 알려드려요.', { spinner: true })
 
   // 맨 위 분석 카드에서 진행률을 볼 수 있게 올려보낸다

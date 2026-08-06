@@ -19,6 +19,7 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import * as notificationApi from '@/api/notification'
 import * as analysisApi from '@/api/analysis'
+import { KEY_BY_TYPE } from '@/api/profile'
 
 /*
   알림 종류별 아이콘·색 — 백엔드 NotificationType 7종과 1:1 이다.
@@ -26,6 +27,9 @@ import * as analysisApi from '@/api/analysis'
 
   색은 세 갈래로만 쓴다. 아이콘이 주된 구분이고 색은 결만 잡아준다.
     mint   — 잘 풀린 일   coral — 실패·거절   violet/blue — 그 밖의 소식
+
+  누르면 갈 곳은 서버가 준 link 를 toRoute() 로 옮겨 쓴다.
+  (분석 완료만 예외 — 아래 fetch() 에서 방금 분석한 관계 프로필로 바꿔 준다)
 */
 const TYPE_META = {
   ANALYSIS_COMPLETED: { icon: '📊', tone: 'violet' },
@@ -122,7 +126,16 @@ export const useNotificationStore = defineStore('notifications', () => {
     loading.value = true
     try {
       const list = await notificationApi.getNotifications()
-      items.value = list.map(toItem)
+      items.value = list.map((dto) => {
+        const item = toItem(dto)
+        /*
+          분석 완료 알림은 방금 분석한 관계의 프로필로 보낸다.
+          (서버 link 는 종합 프로필(/profile)이라 어느 관계가 새로 분석됐는지
+           알려주지 못한다. 관계는 화면이 기억하고 있어서 여기서 붙인다)
+        */
+        if (dto.type === 'ANALYSIS_COMPLETED') item.to = analysisResultTo.value
+        return item
+      })
       error.value = null
     } catch (err) {
       // 로그인 전(401)이면 조용히 빈 목록, 그 밖에는 안내문을 남긴다
@@ -190,6 +203,33 @@ export const useNotificationStore = defineStore('notifications', () => {
     try {
       if (at) localStorage.setItem(FINISHED_KEY, String(at))
       else localStorage.removeItem(FINISHED_KEY)
+    } catch {
+      // 시크릿 모드 등 — 이번 세션에서만 유지된다
+    }
+  }
+
+  /*
+    방금 분석한 관계(서버 코드 — friend / romantic …).
+    "결과 보기" 를 누르면 이 관계의 프로필로 바로 보내려고 들고 있는다.
+    새로고침해도 남아 있어야 해서 완료 시각과 같이 저장한다.
+  */
+  const RELATION_KEY = 'dm.analysisRelationType'
+
+  function readRelationType() {
+    try {
+      return localStorage.getItem(RELATION_KEY) || ''
+    } catch {
+      return ''
+    }
+  }
+
+  const analysisRelationType = ref(readRelationType())
+
+  function rememberRelationType(type) {
+    analysisRelationType.value = type || ''
+    try {
+      if (type) localStorage.setItem(RELATION_KEY, type)
+      else localStorage.removeItem(RELATION_KEY)
     } catch {
       // 시크릿 모드 등 — 이번 세션에서만 유지된다
     }
@@ -277,12 +317,22 @@ export const useNotificationStore = defineStore('notifications', () => {
     if (TERMINAL.has(status)) finishAnalysis()
   }
 
+  /*
+    분석 결과를 보여줄 곳 — 방금 분석한 관계의 내 프로필.
+    (예전에는 더미 화면 /analysis-done 으로 보냈다)
+  */
+  const analysisResultTo = computed(
+    () => `/profile?relation=${KEY_BY_TYPE[analysisRelationType.value] ?? 'all'}`,
+  )
+
   /**
    * 분석 진행률 추적 시작.
    * @param {number} jobId  POST /analysis-jobs 가 준 값
+   * @param {string} [relationType]  분석한 관계 코드(friend / romantic …)
    */
-  function startAnalysis(jobId) {
+  function startAnalysis(jobId, relationType) {
     stopTicking()
+    if (relationType !== undefined) rememberRelationType(relationType)
     // 첫 응답이 오기 전에도 조금은 움직이도록 QUEUED 직전까지를 상한으로 둔다
     ceiling = STAGES[2][1] - CREEP_MARGIN
     analysis.value = { running: true, progress: 0 }
@@ -355,7 +405,7 @@ export const useNotificationStore = defineStore('notifications', () => {
       time: '방금',
       unread: true,
       group: 'today',
-      to: '/analysis-done',
+      to: analysisResultTo.value,
       local: true,
     })
     fetch()
@@ -372,6 +422,8 @@ export const useNotificationStore = defineStore('notifications', () => {
     remove,
     analysis,
     analysisFinishedAt,
+    analysisRelationType,
+    analysisResultTo,
     startAnalysis,
     resumeAnalysis,
     setProgress,

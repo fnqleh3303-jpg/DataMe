@@ -272,26 +272,24 @@ function goShareRequests() {
   router.push('/share-requests')
 }
 
-// 상세 헤더 "공개 요청하기" — 이 대화의 재밌는 구간을 골라 공개 요청을 보낸다
 /*
   공개 요청하기 — 어느 대화의 어떤 구간을 공개할지 고르는 화면으로 보낸다.
-  요청 생성 API 가 대화 id 와 승인자(상대) id 를 요구하므로 같이 넘긴다.
-  상대가 익명 방문자면 승인해줄 사람을 특정할 수 없어 요청할 수 없다.
+
+  승인자는 넘기지 않는다. 서버가 대화의 주인·방문자 중 내가 아닌 쪽을 승인자로
+  잡으므로, userId 를 알 수 없는 익명 방문자와의 대화도 요청할 수 있다.
+  다만 상대를 드러낼 수 없으니 실명 공개를 못 고르게 익명으로 고정해서 넘긴다.
 */
 function requestShare() {
   if (!current.value) return
-  if (!current.value.partnerId) {
-    toast.show('익명으로 온 대화는 공개 요청을 보낼 수 없어요')
-    return
-  }
+
+  const anonymousOnly = current.value.anonymous || !current.value.partnerId
+
   router.push({
     path: '/share-request',
     query: {
       chat: current.value.id,
-      approver: current.value.partnerId,
       friend: current.value.name,
-      // 익명으로 진행한 대화면 공개 요청 화면에서 실명 공개를 잠근다
-      ...(current.value.anonymous ? { anonymous: '1' } : {}),
+      ...(anonymousOnly ? { anonymous: '1' } : {}),
     },
   })
 }

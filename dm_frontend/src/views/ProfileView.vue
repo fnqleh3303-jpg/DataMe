@@ -33,6 +33,7 @@ import PublicConvoDetail from '@/components/friend/PublicConvoDetail.vue'
 import { usePublicConvoStore } from '@/stores/publicConvos'
 import { useAuthStore } from '@/stores/auth'
 import { subjectParticle } from '@/utils/korean'
+import { DEFAULT_WORD_LIMIT, WORD_LIMITS } from '@/utils/wordCloud'
 
 /*
   탭은 서버(GET /relation)가 주는 관계 목록으로 만든다.
@@ -89,37 +90,19 @@ watch(activeTab, (key) => {
 })
 const isAll = computed(() => activeTab.value === 'all')
 
-// ── 종합 상태 데이터 ──────────────────────────────
-// 16개 단어 (시안 231:1294). x/y 는 구름 상자 기준 중심 위치(%)
-const allWords = [
-  { text: '근데', count: 1240, size: 44, x: 14, y: 16, bold: true },
-  { text: '진짜', count: 986, size: 38, x: 40, y: 13, bold: true },
-  { text: '좋겠습니다', count: 754, size: 26, x: 72, y: 17.3, bold: true },
-  { text: '아니', count: 621, size: 20, x: 6, y: 51.4, bold: true },
-  { text: '할인', count: 610, size: 22, x: 90, y: 26, bold: true },
-  { text: 'ㅋㅋ', count: 543, size: 24, x: 26, y: 47.6, bold: true },
-  { text: '다양한', count: 400, size: 20, x: 53, y: 51.4, bold: true },
-  { text: '약간', count: 390, size: 19, x: 83, y: 54.5, bold: true },
-  { text: '오늘', count: 305, size: 15, x: 14, y: 79.3, bold: false },
-  { text: '그냥', count: 280, size: 14, x: 33, y: 77.5, bold: false },
-  { text: '맞아', count: 250, size: 13, x: 47, y: 82.6, bold: false },
-  { text: '진심', count: 220, size: 13, x: 62, y: 79.6, bold: false },
-  { text: '완전', count: 200, size: 12, x: 75, y: 82.9, bold: false },
-  { text: '그럼', count: 190, size: 12, x: 5, y: 27.9, bold: false },
-  { text: '쿠폰', count: 150, size: 11, x: 92, y: 78, bold: false },
-  { text: '근처', count: 130, size: 11, x: 60, y: 30, bold: false },
-]
-
-// ── 관계 상태 데이터 (시안 231:1090 — 7개 단어) ──
-const relationWords = [
-  { text: '근데', count: 1240, size: 30, x: 61.9, y: 22.8, bold: true },
-  { text: '진짜', count: 986, size: 24, x: 23.9, y: 49.3, bold: true },
-  { text: '약간', count: 754, size: 18, x: 80, y: 57.8, bold: true },
-  { text: '아니', count: 621, size: 16, x: 19.9, y: 18.2, bold: true },
-  { text: 'ㅋㅋ', count: 543, size: 15, x: 55, y: 81.5, bold: true },
-  { text: '오늘', count: 305, size: 12, x: 9.9, y: 82.3, bold: false },
-  { text: '그냥', count: 280, size: 11, x: 85, y: 17.4, bold: false },
-]
+/*
+  자주 쓰는 단어를 몇 개까지 보여줄지 (30/20/10).
+  고른 값을 주소에 남겨서 상세 화면으로 넘어가도 같은 개수로 이어진다.
+*/
+const wordLimit = ref(
+  WORD_LIMITS.includes(Number(route.query.words))
+    ? Number(route.query.words)
+    : DEFAULT_WORD_LIMIT,
+)
+watch(wordLimit, (limit) => {
+  if (Number(route.query.words) === limit) return
+  router.replace({ query: { ...route.query, words: String(limit) } })
+})
 
 /*
   육각형 6개 축 (순서가 꼭짓점 순서 — 12시부터 시계 방향)
@@ -185,9 +168,11 @@ function toViewModel(bundle, label) {
   상세 화면 링크. 과거 기록을 보고 있으면 그 시점을 함께 넘겨,
   상세도 같은 시점의 값을 보여주게 한다.
 */
-function detailLink(path, relationKey) {
+function detailLink(path, relationKey, extra) {
   const query = new URLSearchParams({ relation: relationKey })
   if (snapshotId.value) query.set('snapshot', String(snapshotId.value))
+  // 화면마다 더 넘길 값이 있으면 얹는다 (말습관 상세의 단어 개수 등)
+  for (const [key, value] of Object.entries(extra ?? {})) query.set(key, String(value))
   return `${path}?${query}`
 }
 
@@ -360,15 +345,6 @@ const spectrumSummary = computed(() => {
   return `${top.label}${subjectParticle(top.label)} ${top.score}점으로 가장 높아요`
 })
 
-// 말습관 한 줄 요약 — 서버가 준 관찰 문장을 쓰고, 없으면 많이 쓴 단어로 만든다
-const wordHabitSummary = computed(() => {
-  const analysis = current.value.wordAnalysis
-  if (analysis?.observation) return analysis.observation
-
-  const top = current.value.wordCount.slice(0, 2).map((item) => `“${item.word}”`)
-  return top.length ? `${top.join('와 ')}를 자주 써요` : '아직 분석된 말습관이 없어요'
-})
-
 /*
   관계인 나 — 왼쪽 연한 막대는 종합 점수, 오른쪽은 그 관계 점수.
   종합으로 돌아가는 동안에도 내용이 남아 있어야 하므로 lastRelation 을 따른다.
@@ -388,19 +364,21 @@ const compareGroups = computed(() => {
 })
 
 /*
-  말습관 단어 — 서버가 준 단어를 시안의 배치 틀(위치·글자 크기)에 순서대로 채운다.
-  종합은 16칸, 관계는 7칸이라 많이 쓴 단어부터 그만큼만 보여준다.
+  말습관 단어 — 많이 쓴 순서로 고른 개수(30/20/10)만큼 넘긴다.
+  자리와 글자 크기는 WordCloudField 가 실제 상자 크기를 재서 잡는다.
 */
-const habitWords = computed(() => {
-  const slots = isAll.value ? allWords : relationWords
-  const words = current.value.wordCount
+const habitWords = computed(() =>
+  [...current.value.wordCount]
+    .map((item) => ({ text: item.word, count: item.count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, wordLimit.value),
+)
 
-  return slots
-    .map((slot, index) => {
-      const word = words[index]
-      return word ? { ...slot, text: word.word, count: word.count } : null
-    })
-    .filter(Boolean)
+// 단어가 많으면 구름 상자를 조금 키운다 (30개를 좁은 상자에 넣으면 빽빽하다)
+const cloudHeight = computed(() => {
+  const roomy = wordLimit.value >= 30
+  if (isAll.value) return roomy ? 280 : 220
+  return roomy ? 220 : 170
 })
 
 /*
@@ -503,12 +481,13 @@ watch(activeTab, () => {
             />
           </div>
 
+          <!-- 요약 문장은 말습관 상세 화면에서 보면 되므로 카드에는 두지 않는다 -->
           <WordHabitCard
+            v-model:limit="wordLimit"
             :words="habitWords"
             :cloud-width="null"
-            :cloud-height="isAll ? 220 : 170"
-            :summary="wordHabitSummary"
-            :to="detailLink('/word-habit', activeTab)"
+            :cloud-height="cloudHeight"
+            :to="detailLink('/word-habit', activeTab, { words: wordLimit })"
           />
         </div>
 
