@@ -84,12 +84,11 @@ public class PersonaChatMessageService {
 
         PersonaMessageAcceptedResponse accepted;
         PersonaAiChatRequest aiRequest;
+        // 존재 여부와 소유권을 구분하지 않아 다른 사용자의 대화 ID 탐색을 막는다.
+        PersonaChat personaChat = personaChatRepository
+                .findOwnedByVisitor(personaChatId, visitorId)
+                .orElseThrow(() -> new PersonaException(PersonaErrorCode.CHAT_NOT_FOUND));
         try {
-            // 존재 여부와 소유권을 구분하지 않아 다른 사용자의 대화 ID 탐색을 막는다.
-            PersonaChat personaChat = personaChatRepository
-                    .findOwnedByVisitor(personaChatId, visitorId)
-                    .orElseThrow(() -> new PersonaException(PersonaErrorCode.CHAT_NOT_FOUND));
-
             // 클라이언트가 보낸 값이 아니라 저장된 대화에서 주인을 확정한다.
             Long ownerId = personaChat.getOwnerId();
 
@@ -124,6 +123,8 @@ public class PersonaChatMessageService {
                     idempotencyKey
             );
             requireAccepted(reservation);
+            // 주인에게 해당 대화방이 보이도록 한다.
+            personaChat.setOwnerVisible();
 
             accepted = new PersonaMessageAcceptedResponse(personaChatId, userMessageId);
             aiRequest = new PersonaAiChatRequest(
@@ -148,7 +149,7 @@ public class PersonaChatMessageService {
             throw new PersonaException(PersonaErrorCode.INVALID_STORE_STATE, exception);
         }
 
-        return startStream(personaChatId, accepted.userMessageId(), accepted, aiRequest);
+        return startStream(personaChat, accepted.userMessageId(), accepted, aiRequest);
     }
 
     /**
@@ -181,7 +182,7 @@ public class PersonaChatMessageService {
      * 답변을 저장한다. 그래서 emitter의 완료·만료 콜백에 정리할 일이 없다.</p>
      */
     private SseEmitter startStream(
-            long personaChatId,
+            PersonaChat personaChat,
             long userMessageId,
             PersonaMessageAcceptedResponse acceptedPayload,
             PersonaAiChatRequest aiRequest
@@ -189,7 +190,7 @@ public class PersonaChatMessageService {
         SseEmitter emitter = new SseEmitter(aiChatProperties.streamTimeout().toMillis());
         PersonaChatStreamHandler handler = new PersonaChatStreamHandler(
                 emitter,
-                personaChatId,
+                personaChat.getPersonaChatId(),
                 userMessageId,
                 chatRedisRepository
         );
@@ -207,6 +208,8 @@ public class PersonaChatMessageService {
                     PersonaErrorCode.AI_BUSY.getMessage()
             );
         }
+        personaChat.setVisitorVisible();
+
         return emitter;
     }
 

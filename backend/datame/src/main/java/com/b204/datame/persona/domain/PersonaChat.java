@@ -79,6 +79,14 @@ public class PersonaChat {
     @Column(name = "title", nullable = false, length = 120)
     private String title;
 
+    /** 방문자가 익명으로 대화할지 여부다. 공개 요청 시 방문자 표기를 가릴 때 함께 쓰인다. */
+    @Column(name = "is_owner_visible", nullable = false)
+    private boolean isOwnerVisiable;
+
+    /** 방문자가 익명으로 대화할지 여부다. 공개 요청 시 방문자 표기를 가릴 때 함께 쓰인다. */
+    @Column(name = "is_visitor_visible", nullable = false)
+    private boolean isVistorVisible;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -89,7 +97,9 @@ public class PersonaChat {
             String relationName,
             boolean isCustom,
             boolean isAnonymous,
-            String title
+            String title,
+            boolean isOwnerVisiable,
+            boolean isVistorVisible
     ) {
         this.owner = owner;
         this.visitor = visitor;
@@ -97,6 +107,8 @@ public class PersonaChat {
         this.isCustom = isCustom;
         this.isAnonymous = isAnonymous;
         this.title = title;
+        this.isOwnerVisiable = isOwnerVisiable;
+        this.isVistorVisible = isVistorVisible;
     }
 
     /**
@@ -110,9 +122,11 @@ public class PersonaChat {
             String relationName,
             boolean isCustom,
             boolean isAnonymous,
-            String title
+            String title,
+            boolean isOwnerVisiable,
+            boolean isVistorVisible
     ) {
-        return new PersonaChat(owner, visitor, relationName, isCustom, isAnonymous, title);
+        return new PersonaChat(owner, visitor, relationName, isCustom, isAnonymous, title, isOwnerVisiable, isVistorVisible);
     }
 
     /** 지연 로딩 프록시를 초기화하지 않고 주인의 식별자만 얻는다. */
@@ -123,5 +137,18 @@ public class PersonaChat {
     /** 지연 로딩 프록시를 초기화하지 않고 방문자의 식별자만 얻는다. */
     public Long getVisitorId() {
         return visitor.getUserId();
+    }
+
+    public void setVisitorVisible() {
+        this.isVistorVisible = true;
+    }
+    public void setVisitorInvisible() {
+        this.isVistorVisible = false;
+    }
+    public void setOwnerVisible() {
+        this.isOwnerVisiable = true;
+    }
+    public void setOwnerInvisible() {
+        this.isOwnerVisiable = false;
     }
 }

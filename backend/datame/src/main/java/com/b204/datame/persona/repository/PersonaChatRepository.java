@@ -69,6 +69,7 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
             left join fetch visitor.userImageEntity
             where personaChat.owner.userId = :ownerId
               and personaChat.personaChatId < :cursorExclusive
+              and personaChat.isOwnerVisiable = true
             order by personaChat.personaChatId desc
             """)
     List<PersonaChat> findReceivedSlice(
@@ -89,6 +90,7 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
             left join fetch owner.userImageEntity
             where personaChat.visitor.userId = :visitorId
               and personaChat.personaChatId < :cursorExclusive
+              and personaChat.isVistorVisible = true
             order by personaChat.personaChatId desc
             """)
     List<PersonaChat> findSentSlice(

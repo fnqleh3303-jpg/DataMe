@@ -190,4 +190,16 @@ public class PersonaChatQueryService {
             throw new PersonaException(PersonaErrorCode.INVALID_CHAT_ID);
         }
     }
+
+    @Transactional
+    public void leftChat(Long userId, long personaChatId) {
+        PersonaChat personaChat = personaChatRepository.findByParticipant(personaChatId, userId)
+                .orElseThrow(() -> new PersonaException(PersonaErrorCode.CHAT_NOT_FOUND));
+        if(personaChat.getOwnerId().equals(userId))
+            personaChat.setOwnerInvisible();
+        else if(personaChat.getVisitorId().equals(userId))
+            personaChat.setVisitorInvisible();
+        else
+            throw new PersonaException(PersonaErrorCode.CHAT_NOT_FOUND);
+    }
 }
