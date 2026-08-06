@@ -10,8 +10,9 @@
   공개 요청 목록(보낸 요청)으로 이동한다.
 
   들어올 때 쿼리로 받는 값
-    ?chat=12&friend=민서   (메시지함이 붙여 보낸다)
+    ?chat=12&friend=민서   (메시지함이 붙여 보낸다 — 이름을 받아오기 전 임시 표시용)
   chat 이 있으면 그 대화의 실제 메시지를 불러와 범위를 고른다.
+  머리글의 두 사람은 각자의 프로필 사진과 이름으로 보여준다 (닉네임이 아니다).
   익명이 걸린 대화는 ?anonymous=1 이 붙어 오고, 실명 공개를 잠근다.
   승인자는 보내지 않는다 — 서버가 대화의 주인·방문자 중 내가 아닌 쪽으로 잡는다.
 
@@ -24,6 +25,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import * as personaApi from '@/api/personaChat'
 import { createPublicRequest } from '@/api/publicRequest'
+import { getPublicProfile } from '@/api/profileShare'
 import { getMyInfo } from '@/api/user'
 import { useToastStore } from '@/stores/toast'
 
@@ -34,11 +36,25 @@ const toast = useToastStore()
 // 어느 대화의 무엇을 공개할지 — 메시지함이 넘겨준다
 const chatId = Number(route.query.chat) || null
 
-const userName = ref('나')
-const friendName = String(route.query.friend ?? '상대')
+/*
+  ── 요청을 주고받는 두 사람 ───────────────────
+  머리글에 각자의 프로필 사진과 "이름" 을 보여준다 (닉네임이 아니다).
+
+  나   — GET /users/me 가 이름·사진을 준다.
+  상대 — 대화 상세(GET /persona-chats/{id})의 partner 에는 사진과 닉네임만 있고
+         이름이 없다. 그래서 공개 프로필(GET /users/{id}/public-profile)의
+         owner.name 을 한 번 더 물어본다. 못 받으면 닉네임으로 물러난다
+         (공개한 프로필이 없으면 서버가 막는다).
+  익명 방문자는 userId 가 없어서 물어볼 것도 없다 — 기본 사진에 "익명 방문자".
+*/
+const me = ref({ name: '', imageUrl: '' })
+const friend = ref({ name: String(route.query.friend ?? '상대'), imageUrl: '' })
+
+// 보내기 문구에 쓰는 내 이름 (못 받았으면 "나")
+const userName = computed(() => me.value.name || '나')
 // 상대가 익명이면 "익명님" 이 아니라 "익명 방문자" 로 부른다
 const friendTitle = computed(() =>
-  friendName === '익명' ? '익명 방문자' : `${friendName}님`,
+  friend.value.name === '익명' ? '익명 방문자' : `${friend.value.name}님`,
 )
 // 내가 익명으로 진행한 대화 — 실명 공개를 고를 수 없고 익명으로만 공개된다
 const isAnonymousChat = route.query.anonymous === '1'
@@ -60,11 +76,26 @@ const loadError = ref('')
 const msgStart = ref(0)
 const msgEnd = ref(0)
 
+/* 상대 이름 — 공개 프로필의 owner.name. 못 받으면 닉네임으로 물러난다 */
+async function resolveFriendName(partner) {
+  const fallback = partner?.nickname || '상대'
+  if (!partner?.userId) return fallback
+
+  try {
+    const profile = await getPublicProfile(partner.userId)
+    return profile?.owner?.name || fallback
+  } catch {
+    return fallback
+  }
+}
+
 onMounted(async () => {
   getMyInfo()
-    .then((me) => {
-      const name = me?.name || me?.nickname
-      if (name) userName.value = name
+    .then((info) => {
+      me.value = {
+        name: info?.name || info?.nickname || '',
+        imageUrl: info?.userImageUrl || '',
+      }
     })
     .catch(() => {})
 
@@ -75,6 +106,16 @@ onMounted(async () => {
 
   try {
     const detail = await personaApi.getChat(chatId)
+
+    // 사진은 대화 상세에 있고, 이름은 한 번 더 물어봐야 한다
+    friend.value = {
+      name: detail.partner?.nickname || friend.value.name,
+      imageUrl: detail.partner?.userImageUrl || '',
+    }
+    resolveFriendName(detail.partner).then((name) => {
+      friend.value = { ...friend.value, name }
+    })
+
     messages.value = (detail.messages ?? []).map((m) => ({
       id: m.messageId,
       // 방문자(user)가 보낸 것이 내 말이다 — 내가 찾아간 대화이므로
@@ -211,9 +252,9 @@ async function send() {
 <template>
   <div class="page">
     <div class="column">
-      <!-- 요청 대상 (245:976) — 종이비행기가 내 아바타에서 상대에게 날아간다 -->
+      <!-- 요청 대상 (245:976) — 종이비행기가 내 사진에서 상대에게 날아간다 -->
       <div class="request-to">
-        <ProfileAvatar :size="44" />
+        <ProfileAvatar :size="44" :src="me.imageUrl" />
         <span class="plane" aria-hidden="true">
           <svg
             width="20"
@@ -242,7 +283,7 @@ async function send() {
             />
           </svg>
         </span>
-        <ProfileAvatar :size="44" />
+        <ProfileAvatar :size="44" :src="friend.imageUrl" />
         <div class="req-info">
           <p class="req-title">{{ friendTitle }}에게 요청을 보내요</p>
           <p class="req-sub">이 대화를 공개해도 되는지 상대방의 동의를 먼저 구해요.</p>

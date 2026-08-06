@@ -89,3 +89,25 @@ export function unfollowUser(userId) {
 export function banFollower(userId) {
   return api.delete(`/users/${userId}/follow/ban`)
 }
+
+/*
+  ── 친구 프로필 갱신 로그 ─────────────────────
+  내가 팔로우하는 사람들이 프로필을 새로 만들거나 갱신한 기록이다
+  (ProfileUpdateLogRepository.findLatestLogsOfFollowing — 팔로우한 사람만 나온다).
+
+  log 는 서버가 이미 문장으로 만들어 준다.
+    "민서 님이 (친구) 관계가 갱신됐어요." · "민서 님이 새 관계(연인)를 채웠어요."
+*/
+
+/**
+ * 프로필 갱신 로그 — GET /users/profile-update-log?limit=N
+ *
+ * @param {number} limit 몇 건까지 (1 이상, 서버가 필수로 받는다)
+ * @returns {Promise<Array<{profileUpdateLogId: number, userId: number,
+ *   userImageUrl: string|null, name: string, relationId: number,
+ *   log: string, createdAt: string}>>}
+ */
+export async function getProfileUpdateLog(limit = 6) {
+  const body = await api.get(`/users/profile-update-log?limit=${limit}`)
+  return body.data ?? []
+}

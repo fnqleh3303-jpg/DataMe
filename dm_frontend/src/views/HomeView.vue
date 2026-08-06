@@ -10,7 +10,7 @@
     3. 오늘의 발견 + 내 프로필 완성도
     4. 내 AI 에게 물어볼 오늘의 질문
     5. 오늘의 궁합 추천 + 내 AI 에게 도착한 새 채팅
-    6. 친구의 공유 대화 (팔로우한 사람들의 공개 대화) / 친구 프로필 갱신 ⚠️ 더미
+    6. 친구의 공유 대화 · 친구 프로필 갱신 (모두 팔로우한 사람들의 소식)
     7. 대화 올리기 (#analyze) — 평소에는 접어 두고, "대화 올리기" 를 누르면
        펼쳐지면서 그 자리로 내려간다.
 
@@ -30,7 +30,7 @@ import TodayInsightCard from '@/components/home/TodayInsightCard.vue'
 import ProfileProgressCard from '@/components/home/ProfileProgressCard.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import ChatUploadSection from '@/components/upload/ChatUploadSection.vue'
-import { getFollowing, getMyInfo } from '@/api/user'
+import { getFollowing, getMyInfo, getProfileUpdateLog } from '@/api/user'
 import { fetchRelationProfile, fetchRelationComparison } from '@/api/profile'
 import * as personaApi from '@/api/personaChat'
 import * as requestApi from '@/api/publicRequest'
@@ -314,40 +314,44 @@ async function loadFriendFeed() {
   feedLoading.value = false
 }
 
-const friendUpdates = ref([
-  {
-    id: 1,
-    friendId: 104,
-    initial: '서',
-    tone: 'violet',
-    text: '서연 님의 말투 스펙트럼이 갱신됐어요',
-    time: '3시간 전',
-  },
-  {
-    id: 2,
-    friendId: 103,
-    initial: '도',
-    tone: 'coral',
-    text: '도윤 님이 새 관계(동료)를 채웠어요',
-    time: '어제',
-  },
-  {
-    id: 3,
-    friendId: 101,
-    initial: '민',
-    tone: 'violet',
-    text: '민준 님의 AI가 더 정확해졌어요',
-    time: '어제',
-  },
-  {
-    id: 4,
-    friendId: 102,
-    initial: '하',
-    tone: 'mint',
-    text: '하늘 님이 연인 관계 프로필을 공개했어요',
-    time: '2일 전',
-  },
-])
+/*
+  ── 친구 프로필 갱신 ─────────────────────────
+  GET /users/profile-update-log?limit=N — 내가 팔로우하는 사람들의 갱신 기록.
+  문장(log)은 서버가 만들어 주므로 그대로 쓴다.
+  줄을 누르면 그 사람의 공개 프로필(/friends/{userId})로 간다.
+*/
+const SHOWN_UPDATES = 6
+const UPDATE_TONES = ['violet', 'mint', 'coral']
+
+const friendUpdates = ref([])
+const updateLoading = ref(true)
+
+async function loadUpdateLog() {
+  let logs
+  try {
+    logs = (await getProfileUpdateLog(SHOWN_UPDATES)) ?? []
+  } catch {
+    // 로그인 전(401)이거나 서버가 막으면 보여줄 게 없다
+    friendUpdates.value = []
+    updateLoading.value = false
+    return
+  }
+
+  friendUpdates.value = logs.map((item) => {
+    const at = toDate(item.createdAt)
+    const name = item.name || '친구'
+    return {
+      id: item.profileUpdateLogId,
+      friendId: item.userId,
+      initial: name.trim().charAt(0),
+      tone: UPDATE_TONES[Number(item.profileUpdateLogId) % UPDATE_TONES.length],
+      // 서버가 만들어 준 문장 ("○○ 님이 새 관계(연인)를 채웠어요.")
+      text: item.log,
+      time: at ? formatRelative(at) : '',
+    }
+  })
+  updateLoading.value = false
+}
 
 /*
   ── 대화 올리기 ──────────────────────────────
@@ -399,6 +403,7 @@ onMounted(async () => {
   notifications.fetch()
   loadInbox()
   loadFriendFeed()
+  loadUpdateLog()
 
   getMyInfo()
     .then((info) => {
@@ -583,9 +588,10 @@ onMounted(async () => {
             </p>
           </HomeCard>
 
-          <!-- 4. 친구 프로필 갱신 -->
+          <!-- 4. 친구 프로필 갱신 (팔로우한 사람들의 갱신 기록) -->
           <HomeCard title="친구 프로필 갱신" rail list>
-            <ul class="update-list">
+            <p v-if="updateLoading" class="empty">갱신된 프로필을 찾아보는 중이에요…</p>
+            <ul v-else-if="friendUpdates.length" class="update-list">
               <li v-for="u in friendUpdates" :key="u.id">
                 <!-- 누르면 그 친구의 공개 프로필로 간다 -->
                 <RouterLink :to="`/friends/${u.friendId}`" class="update">
@@ -597,6 +603,9 @@ onMounted(async () => {
                 </RouterLink>
               </li>
             </ul>
+            <p v-else class="empty">
+              팔로우한 친구가 프로필을 갱신하면 여기에 알려드려요.
+            </p>
           </HomeCard>
         </aside>
       </div>
