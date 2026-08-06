@@ -4,12 +4,12 @@
 //   · GET  /persona-chats?type=receive|send   — 대화 목록
 //       receive = 내가 주인인 대화 (남이 내 AI 와 나눈 것 = 받은 대화)
 //       send    = 내가 방문자인 대화 (내가 남의 AI 와 나눈 것 = 보낸 대화)
-//   · GET  /persona-chats/{id}                — 대화 상세 + 메시지
-//   · POST /persona-chats                     — 대화 생성 (상대·관계 지정)
-//   · POST /persona-chats/{id}/messages       — 질문 전송 (SSE 스트리밍)
+//   · GET    /persona-chats/{id}              — 대화 상세 + 메시지
+//   · POST   /persona-chats                   — 대화 생성 (상대·관계 지정)
+//   · POST   /persona-chats/{id}/messages     — 질문 전송 (SSE 스트리밍)
+//   · DELETE /persona-chats/{id}              — 나가기 (내 목록에서만 사라진다)
 //
 // 답변은 SSE 로 흘러온다 (api/sse.js 가 읽어준다).
-// 삭제 API 는 아직 없어서 "나가기"는 화면에서만 지운다.
 // ────────────────────────────────────────────────────────────
 
 import { api } from './client'
@@ -33,6 +33,18 @@ export async function getChats(type, cursor, size = 20) {
 export async function getChat(personaChatId, limit = 100) {
   const body = await api.get(`/persona-chats/${personaChatId}?limit=${limit}`)
   return body.data
+}
+
+/**
+ * 나가기 — DELETE /persona-chats/{id}
+ *
+ * 대화가 지워지는 게 아니라 내 쪽에서만 안 보이게 된다
+ * (PersonaChatQueryService.leftChat — 주인/방문자 각각 invisible 로 표시).
+ * 그래서 상대는 그대로 볼 수 있고, 나만 목록에서 사라진다.
+ * 참여자가 아니면 404 가 온다.
+ */
+export function leaveChat(personaChatId) {
+  return api.delete(`/persona-chats/${personaChatId}`)
 }
 
 /**

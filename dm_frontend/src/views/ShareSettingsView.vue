@@ -259,6 +259,17 @@ async function openConvo(convo) {
   await publicConvoStore.loadMessages(convo)
 }
 
+/*
+  공개 내리기 — 이 화면이 바로 "무엇이 공개 중인지" 관리하는 곳이라
+  여기서도 내릴 수 있게 둔다 (내 프로필 아래 목록과 같은 스토어·같은 부품).
+*/
+async function removeConvo(convo) {
+  if (picked.value?.id === convo.id) picked.value = null
+
+  const failed = await publicConvoStore.remove(convo.id)
+  toast.show(failed || '공개를 내렸어요.')
+}
+
 // ── 공유 링크 ────────────────────────────────
 // 서버가 준 상대 경로(/u/123) 앞에 지금 접속한 주소를 붙인다
 const shareUrl = computed(() => {
@@ -427,7 +438,9 @@ onBeforeUnmount(() => clearTimeout(copyTimer))
             :view-label="isOverall ? '' : relationLabel"
             :loading="publicConvoStore.loading"
             :error="publicConvoStore.error"
+            deletable
             @open="openConvo"
+            @remove="removeConvo"
           />
         </div>
       </section>

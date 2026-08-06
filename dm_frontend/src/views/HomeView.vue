@@ -10,7 +10,7 @@
     3. 오늘의 발견 + 내 프로필 완성도
     4. 내 AI 에게 물어볼 오늘의 질문
     5. 오늘의 궁합 추천 + 내 AI 에게 도착한 새 채팅
-    6. 친구의 공유 대화 / 친구 프로필 갱신   ⚠️ 백엔드 API 가 없어 더미
+    6. 친구의 공유 대화 (팔로우한 사람들의 공개 대화) / 친구 프로필 갱신 ⚠️ 더미
     7. 대화 올리기 (#analyze) — 평소에는 접어 두고, "대화 올리기" 를 누르면
        펼쳐지면서 그 자리로 내려간다.
 
@@ -30,10 +30,11 @@ import TodayInsightCard from '@/components/home/TodayInsightCard.vue'
 import ProfileProgressCard from '@/components/home/ProfileProgressCard.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
 import ChatUploadSection from '@/components/upload/ChatUploadSection.vue'
-import { getMyInfo } from '@/api/user'
+import { getFollowing, getMyInfo } from '@/api/user'
 import { fetchRelationProfile, fetchRelationComparison } from '@/api/profile'
 import * as personaApi from '@/api/personaChat'
 import * as requestApi from '@/api/publicRequest'
+import { fetchPublicChats } from '@/api/publicChat'
 import { fetchRelations, readChatFiles, requestAnalysis } from '@/api/analysis'
 import { useNotificationStore } from '@/stores/notifications'
 import { useToastStore } from '@/stores/toast'
@@ -238,51 +239,80 @@ function formatRelative(date) {
 }
 
 /*
-  ── 아래 둘은 아직 백엔드 API 가 없어 더미다 ──
-  API 가 생기면 이 배열만 응답으로 바꾸면 화면은 그대로 동작한다.
-    · 친구의 공유 대화
-    · 친구 프로필 갱신
+  ⚠️ "친구 프로필 갱신" 은 아직 백엔드 API 가 없어 더미다.
+     (누가 언제 프로필을 갱신했는지 알려주는 엔드포인트가 필요하다)
 */
 
 // 답해야 할 공개 요청 — GET /public-requests/received (loadInbox 가 채운다)
 const pendingRequests = ref([])
 
-// friendId = 누르면 갈 친구의 사용자 id (그 사람의 공개 프로필로 간다)
-const sharedConvos = ref([
-  {
-    id: 1,
-    friendId: 101,
-    initial: '민',
-    tone: 'violet',
-    title: 'MBTI 논쟁 풀버전',
-    who: '민준 님의 AI와의 대화',
-    time: '1시간 전',
-    recency: 2,
-  },
-  {
-    id: 2,
-    friendId: 102,
-    initial: '하',
-    tone: 'mint',
-    title: '고민 상담 받아본 대화',
-    who: '하늘 님 공개',
-    time: '어제',
-    recency: 3,
-  },
-  {
-    id: 3,
-    friendId: 103,
-    initial: '도',
-    tone: 'coral',
-    title: '팀장님 말투 분석해봄',
-    who: '도윤 님의 AI와의 대화',
-    time: '30분 전',
-    recency: 1,
-  },
-])
+/*
+  ── 친구의 공유 대화 ─────────────────────────
+  피드 엔드포인트가 없어서 두 걸음으로 모은다.
+    1. GET /users/me/following            — 내가 팔로우하는 사람
+    2. GET /users/{id}/public-chats       — 그 사람이 공개한 대화 (한 사람당 한 번)
 
-// 최신순 (recency 가 작을수록 최근이다)
-const shownConvos = computed(() => [...sharedConvos.value].sort((a, b) => a.recency - b.recency))
+  한 사람당 요청이 하나라 팔로우가 많으면 느려진다. 앞쪽 몇 명만 본다.
+  (백엔드에 팔로우한 사람들의 공개 대화를 한 번에 주는 API 가 생기면
+   loadFriendFeed 안만 바꾸면 된다)
+*/
+const FEED_FRIENDS = 12
+const SHOWN_FEED = 5
+const FEED_TONES = ['violet', 'mint', 'coral']
+
+const sharedConvos = ref([])
+const feedLoading = ref(true)
+
+/*
+  서버 시각은 LocalDateTime 이라 소수점 아래가 6자리로 온다.
+  자바스크립트 Date 가 표준으로 아는 건 3자리까지라 잘라서 넘긴다.
+*/
+function toDate(value) {
+  if (!value) return null
+  const date = new Date(String(value).replace(/(\.\d{3})\d+/, '$1'))
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+async function loadFriendFeed() {
+  let following
+  try {
+    following = (await getFollowing()) ?? []
+  } catch {
+    // 팔로우 목록을 못 받으면 보여줄 게 없다 (로그인 전이면 401)
+    sharedConvos.value = []
+    feedLoading.value = false
+    return
+  }
+
+  const targets = following.slice(0, FEED_FRIENDS)
+  // 한 사람이 실패해도 나머지는 보여준다
+  const lists = await Promise.all(
+    targets.map((friend) => fetchPublicChats(friend.userId).catch(() => [])),
+  )
+
+  const rows = []
+  targets.forEach((friend, index) => {
+    const name = friend.nickname || friend.name || '친구'
+    for (const chat of lists[index] ?? []) {
+      const at = toDate(chat.createdAt)
+      rows.push({
+        id: chat.publicChatId,
+        friendId: friend.userId,
+        initial: name.trim().charAt(0),
+        tone: FEED_TONES[Number(chat.publicChatId) % FEED_TONES.length],
+        title: chat.title || '공개된 대화',
+        who: `${name} 님의 AI와의 대화`,
+        time: at ? formatRelative(at) : '',
+        // 정렬용 (시각을 못 읽으면 맨 뒤로)
+        at: at ? at.getTime() : 0,
+      })
+    }
+  })
+
+  // 최신순으로 몇 개만
+  sharedConvos.value = rows.sort((a, b) => b.at - a.at).slice(0, SHOWN_FEED)
+  feedLoading.value = false
+}
 
 const friendUpdates = ref([
   {
@@ -368,6 +398,7 @@ async function startAnalysis(payload) {
 onMounted(async () => {
   notifications.fetch()
   loadInbox()
+  loadFriendFeed()
 
   getMyInfo()
     .then((info) => {
@@ -472,20 +503,28 @@ onMounted(async () => {
           <section class="bare">
             <header class="bare-head">
               <h2 class="bare-title">친구의 공유 대화</h2>
+              <p v-if="!feedLoading && sharedConvos.length" class="bare-desc">
+                내가 팔로우한 사람들이 공개한 대화예요
+              </p>
+              <RouterLink to="/friends" class="bare-action">친구 목록 ›</RouterLink>
             </header>
 
-            <ul class="convo-list">
-              <li v-for="item in shownConvos" :key="item.id">
+            <p v-if="feedLoading" class="feed-empty">공개된 대화를 찾아보는 중이에요…</p>
+            <ul v-else-if="sharedConvos.length" class="convo-list">
+              <li v-for="item in sharedConvos" :key="item.id">
                 <!-- 줄 하나가 카드이면서 그 공개 대화로 가는 링크다 -->
                 <RouterLink :to="`/friends/${item.friendId}?convo=${item.id}`" class="convo">
                   <span class="convo-avatar" :class="item.tone">{{ item.initial }}</span>
                   <span class="convo-body">
                     <span class="convo-title">{{ item.title }}</span>
-                    <span class="convo-meta">{{ item.who }} · {{ item.time }}</span>
+                    <span class="convo-meta">{{ item.who }}{{ item.time ? ` · ${item.time}` : '' }}</span>
                   </span>
                 </RouterLink>
               </li>
             </ul>
+            <p v-else class="feed-empty">
+              아직 볼 수 있는 공개 대화가 없어요. 친구를 팔로우하면 여기에 모여요.
+            </p>
           </section>
         </div>
 
@@ -998,6 +1037,15 @@ onMounted(async () => {
   넘치면 카드 안에서만 스크롤된다 (페이지가 길어지지 않는다).
   스크롤바가 글자에 붙지 않게 오른쪽을 띄우고 그만큼 음수 마진으로 되돌린다.
 */
+/* 아직 못 받았거나 볼 게 없을 때 (겉 카드가 없어 글만 둔다) */
+.feed-empty {
+  padding: 18px 2px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dm-text-muted);
+  word-break: keep-all;
+}
+
 /*
   겉 카드가 없어서 줄 사이를 구분선이 아니라 간격으로 벌린다.
   넘치면 이 목록만 스크롤된다 (스크롤바가 카드에 닿지 않게 오른쪽을 띄운다)

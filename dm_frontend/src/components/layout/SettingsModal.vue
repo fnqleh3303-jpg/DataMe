@@ -71,6 +71,14 @@ function onAccountItem(item) {
 const withdrawOpen = ref(false)
 const withdrawing = ref(false)
 
+// 탈퇴하면 사라지는 것들 — 확인 모달에서 그대로 보여준다
+const WITHDRAW_LOSSES = [
+  '관계별 프로필과 대화 분석 결과',
+  '공개해 둔 대화와 주고받은 공개 요청',
+  '내 AI · 친구 AI 와 나눈 대화',
+  '팔로우·팔로워 목록',
+]
+
 async function confirmWithdraw() {
   if (withdrawing.value) return
   withdrawing.value = true
@@ -149,17 +157,25 @@ async function confirmWithdraw() {
       </section>
     </div>
 
-    <!-- 회원 탈퇴 확인 -->
+    <!--
+      회원 탈퇴 확인 — 되돌릴 수 없는 일이라 무엇이 지워지는지 항목으로 알린다.
+      (지워지는 범위를 모른 채 누르는 게 가장 위험하다)
+    -->
     <ConfirmModal
       :open="withdrawOpen"
+      :width="420"
       title="정말 탈퇴하시겠어요?"
-      message="계정과 분석 데이터가 모두 삭제돼요."
-      note="이 작업은 되돌릴 수 없어요."
+      message="탈퇴하면 아래 데이터가 모두 지워지고, 복구할 수 없어요."
+      note="같은 이메일로 다시 가입해도 지워진 데이터는 돌아오지 않아요."
       :confirm-label="withdrawing ? '탈퇴 중…' : '탈퇴하기'"
       danger
       @confirm="confirmWithdraw"
       @cancel="withdrawOpen = false"
-    />
+    >
+      <ul class="loss-list">
+        <li v-for="loss in WITHDRAW_LOSSES" :key="loss">{{ loss }}</li>
+      </ul>
+    </ConfirmModal>
   </BaseModal>
 </template>
 
@@ -273,6 +289,31 @@ async function confirmWithdraw() {
 /* 회원 탈퇴 (289:1204 — 빨간 글씨, 시안 #c2554b) */
 .acc-item.danger {
   font-weight: 400;
+  color: #c2554b;
+}
+
+/* 탈퇴 확인 모달 — 사라지는 것들 */
+.loss-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(194, 85, 75, 0.07);
+  list-style: none;
+}
+.loss-list li {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dm-text-heading);
+  word-break: keep-all;
+}
+.loss-list li::before {
+  content: '·';
+  flex-shrink: 0;
   color: #c2554b;
 }
 </style>

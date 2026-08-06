@@ -19,8 +19,10 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import InboxSidebar from '@/components/chat/InboxSidebar.vue'
 import ProfileAvatar from '@/components/chat/ProfileAvatar.vue'
+import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import * as personaApi from '@/api/personaChat'
 import { useToastStore } from '@/stores/toast'
+import { withParticle } from '@/utils/korean'
 
 const route = useRoute()
 const router = useRouter()
@@ -301,15 +303,50 @@ function blockChat() {
 function reportChat() {
   // TODO: 신고 API 연결
 }
+/*
+  나가기 — DELETE /persona-chats/{id}
+
+  대화가 지워지는 게 아니라 내 쪽에서만 안 보이게 된다 (상대는 그대로 본다).
+  목록 조회가 안 보이는 대화를 걸러내므로(isOwnerVisiable / isVistorVisible)
+  한 번 나가면 되돌릴 방법이 없다. 그래서 먼저 물어본다.
+*/
+const leaveTarget = ref(null)
+
+// 확인창 문구 — 익명에는 "님" 을 붙이지 않는다 ("익명 님" 은 어색하다)
+const leaveWho = computed(() => {
+  const name = leaveTarget.value?.name
+  return !name || name === '익명' ? '익명 방문자' : `${name} 님`
+})
+
 function leaveChat(chat) {
-  // 목록에서 제거하고, 열려 있던 대화면 다른 대화로 넘어간다
-  // TODO: 친구 AI 대화에는 삭제·나가기 API 가 아직 없다 (지금은 화면에서만 사라진다)
+  leaveTarget.value = chat
+}
+
+// 기다리게 하지 않으려고 먼저 목록에서 지우고 API 를 보내고, 실패하면 되돌린다
+async function confirmLeave() {
+  const chat = leaveTarget.value
+  leaveTarget.value = null
+  if (!chat) return
+
   const list = activeTab.value === 'received' ? receivedChats : sentChats
-  list.value = list.value.filter((c) => c.id !== chat.id)
-  if (selectedId.value === chat.id) {
+  const kept = list.value
+  const wasOpen = selectedId.value === chat.id
+
+  list.value = kept.filter((c) => c.id !== chat.id)
+  if (wasOpen) {
+    if (streaming.value) aborter?.abort()
     current.value = null
     selectedId.value = null
     if (chats.value[0]) openChat(chats.value[0])
+  }
+
+  try {
+    await personaApi.leaveChat(chat.id)
+  } catch (error) {
+    // 되돌린다 (원래 순서 그대로)
+    list.value = kept
+    if (wasOpen) openChat(chat)
+    toast.show(error.status === 404 ? '이미 나간 대화예요' : '대화를 나가지 못했어요')
   }
 }
 </script>
@@ -435,6 +472,18 @@ function leaveChat(chat) {
       </p>
       <p v-else>왼쪽에서 대화를 선택해 주세요</p>
     </div>
+
+    <!-- 나가기 확인 — 한 번 나가면 내 목록에서 되돌릴 수 없다 -->
+    <ConfirmModal
+      :open="!!leaveTarget"
+      title="이 대화를 나갈까요?"
+      :message="`${leaveWho}${withParticle(leaveWho)}의 대화가 내 목록에서 사라져요.`"
+      note="상대에게는 그대로 남아 있고, 나간 대화는 다시 볼 수 없어요."
+      confirm-label="나가기"
+      danger
+      @confirm="confirmLeave"
+      @cancel="leaveTarget = null"
+    />
   </div>
 </template>
 

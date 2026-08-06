@@ -4,6 +4,8 @@
   되돌릴 수 없는 일(삭제 등) 앞에 한 번 세워 둔다.
   껍데기(Teleport · Esc · 막 클릭 · 스크롤 잠금 · 포커스)는 BaseModal 이 맡는다.
 
+  무엇이 지워지는지 항목으로 알려야 하면 기본 슬롯에 넣는다 (설명과 덧말 사이).
+
   Esc 나 막을 누르면 취소로 본다. (실수로 지워지지 않게 기본은 항상 취소)
   danger 를 주면 실행 버튼이 붉은색이 된다.
 -->
@@ -21,14 +23,18 @@ defineProps({
   cancelLabel: { type: String, default: '취소' },
   // 실행 버튼을 붉게 (지우기처럼 위험한 일)
   danger: { type: Boolean, default: false },
+  // 상자 폭 — 알릴 내용이 많으면 넓힌다
+  width: { type: Number, default: 380 },
 })
 
 defineEmits(['confirm', 'cancel'])
 </script>
 
 <template>
-  <BaseModal :open="open" :width="380" :title="title" @close="$emit('cancel')">
+  <BaseModal :open="open" :width="width" :title="title" @close="$emit('cancel')">
     <p v-if="message" class="message">{{ message }}</p>
+    <!-- 무엇이 지워지는지 항목으로 알려야 할 때 (회원 탈퇴 등) -->
+    <slot />
     <p v-if="note" class="note">{{ note }}</p>
 
     <div class="actions">
