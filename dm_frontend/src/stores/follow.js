@@ -13,11 +13,12 @@
 //   · GET    /users/me/following   — 처음 한 번 (ensureLoaded)
 //   · POST   /users/{userId}/follow
 //   · DELETE /users/{userId}/follow
+//   · DELETE /users/{userId}/follow/ban  — 팔로워 삭제 (방향이 반대다)
 // ────────────────────────────────────────────────────────────
 
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { followUser, unfollowUser, getFollowing } from '@/api/user'
+import { followUser, unfollowUser, banFollower, getFollowing } from '@/api/user'
 
 export const useFollowStore = defineStore('follow', () => {
   // 내가 팔로우 중인 사람들의 userId
@@ -106,6 +107,32 @@ export const useFollowStore = defineStore('follow', () => {
     }
   }
 
+  /**
+   * 팔로워 삭제 — 그 사람이 나를 팔로우한 관계를 지운다.
+   *
+   * ⚠️ followingIds 는 건드리지 않는다. 그 값은 "내가 팔로우하는 사람"이라
+   *    팔로워를 지우는 것과 아무 상관이 없다. (맞팔이던 사람을 지워도 내가
+   *    그 사람을 팔로우한 것은 그대로 남는다)
+   * 다만 맞팔 배지가 달라지므로 revision 을 올려 목록을 다시 받게 한다.
+   *
+   * @returns {Promise<{ok: boolean, message?: string}>}
+   */
+  async function removeFollower(userId) {
+    if (!userId || isPending(userId)) return { ok: false }
+
+    setPending(userId, true)
+    try {
+      await banFollower(userId)
+      // 서버에 반영된 뒤에만 올린다 (목록 화면이 이때 다시 받아 온다)
+      revision.value += 1
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, message: error?.message }
+    } finally {
+      setPending(userId, false)
+    }
+  }
+
   /** 목록 화면처럼 이미 서버 목록을 받은 곳에서 상태를 맞춰줄 때 */
   function syncFollowing(list) {
     followingIds.value = new Set(list.map((person) => person.userId))
@@ -120,6 +147,7 @@ export const useFollowStore = defineStore('follow', () => {
     isFollowing,
     isPending,
     toggle,
+    removeFollower,
     syncFollowing,
   }
 })

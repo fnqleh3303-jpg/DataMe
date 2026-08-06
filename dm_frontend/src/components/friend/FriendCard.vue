@@ -10,7 +10,8 @@
 
   ⚠️ 시안 오른쪽 끝의 전송 버튼(Send 36×36) 자리에 X 버튼을 뒀다.
      같은 크기·같은 위치라 시안 격자는 그대로다.
-     이 버튼으로 나중에 팔로우 / 팔로워를 취소한다. (지금은 클릭만 위로 알린다)
+     이 버튼이 팔로잉 탭에서는 팔로우 취소, 팔로워 탭에서는 팔로워 삭제다.
+     어느 쪽인지는 쓰는 화면이 cancelLabel 로 정한다.
 
   ⚠️ 카드 전체가 공개 프로필(8-2)로 가는 링크인데, 링크 안에 버튼을 넣으면
      잘못된 HTML 이 된다. 그래서 바깥 상자(li)가 카드 모양과 확대를 맡고,
@@ -30,8 +31,10 @@ defineProps({
   badge: { type: String, default: '' },
   // "유쾌한 공감형 · 프로필 완성도 76%" — 없으면 줄을 그리지 않는다
   summary: { type: String, default: '' },
-  // X 버튼을 보여줄지. 팔로워 목록에는 지울 수단이 없어 감춘다
+  // X 버튼을 보여줄지 (지울 수 없는 목록에 쓸 때 끈다)
   cancellable: { type: Boolean, default: true },
+  // 요청이 나가 있는 동안 — 연타로 두 번 보내지 않게 버튼을 잠근다
+  busy: { type: Boolean, default: false },
   // 8-2. 공개 프로필 경로 (예: '/friends/1')
   to: { type: String, required: true },
   // X 버튼 설명 — 목록에 따라 "팔로우 취소" / "팔로워 삭제" 로 달라진다
@@ -57,13 +60,13 @@ defineEmits(['cancel'])
       </div>
     </RouterLink>
 
-    <!-- TODO: 팔로우 / 팔로워 취소 요청 (지금은 클릭만 위로 알린다) -->
     <button
       v-if="cancellable"
       type="button"
       class="cancel"
       :aria-label="`${name} ${cancelLabel}`"
       :title="cancelLabel"
+      :disabled="busy"
       @click="$emit('cancel')"
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -188,13 +191,18 @@ defineEmits(['cancel'])
     color 0.24s ease,
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.cancel:hover {
+.cancel:hover:not(:disabled) {
   transform: scale(1.08);
   background: var(--dm-red-82-30);
   color: var(--dm-red-62);
 }
-.cancel:active {
+.cancel:active:not(:disabled) {
   transform: scale(0.96);
+}
+/* 요청이 나가 있는 동안 */
+.cancel:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 @media (prefers-reduced-motion: reduce) {

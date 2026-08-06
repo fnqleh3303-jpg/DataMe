@@ -7,6 +7,28 @@
 // ────────────────────────────────────────────────────────────
 
 import { api } from './client'
+import { env } from '@/config/env'
+
+/*
+  ── 소셜 로그인 ──────────────────────────────
+  백엔드에 등록된 제공자만 쓸 수 있다. 지금은 카카오 하나다.
+  (backend application.yaml 의 spring.security.oauth2.client.registration)
+*/
+export const SOCIAL_PROVIDERS = ['kakao']
+
+/**
+ * 소셜 로그인 시작 주소 — GET {api}/auth/oauth/{provider}
+ *
+ * ⚠️ 이 주소는 fetch 로 부르면 안 된다. 카카오 동의 화면으로 갔다 돌아오는
+ *    과정이 브라우저 화면 이동(302)으로 이뤄지고, 그 사이 서버가 심는
+ *    인가 요청 쿠키와 리프레시 토큰 쿠키를 브라우저가 직접 받아야 한다.
+ *    그래서 주소만 만들고, 이동은 stores/auth.js 가 window.location 으로 한다.
+ *
+ * 끝나면 백엔드가 datame.oauth2.success-url / failure-url 로 되돌려보낸다.
+ */
+export function socialLoginUrl(provider) {
+  return `${env.apiBaseUrl}/auth/oauth/${provider}`
+}
 
 /**
  * 로그인 — POST /auth/login
