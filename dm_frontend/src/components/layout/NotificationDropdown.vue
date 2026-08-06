@@ -110,6 +110,12 @@ onBeforeUnmount(() => {
         <span class="icon-circle" :class="n.tone">{{ n.icon }}</span>
         <span class="text-col">
           <span class="row-title">{{ n.title }}</span>
+          <!--
+            제목만으로는 "누가·무엇을" 이 빠진다. 서버가 그 문장을 content 로
+            같이 보내므로 제목 아래에 둔다.
+            여기는 훑어보는 곳이라 한 줄로 자른다 (전문은 알림 페이지에서 본다).
+          -->
+          <span v-if="n.content" class="row-content">{{ n.content }}</span>
           <span class="row-time">{{ n.time }}</span>
         </span>
         <span v-if="n.unread" class="unread-dot" aria-label="읽지 않음" />
@@ -345,6 +351,9 @@ onBeforeUnmount(() => {
 .icon-circle.mint {
   background: rgba(153, 229, 199, 0.2);
 }
+.icon-circle.blue {
+  background: rgba(185, 167, 245, 0.28);
+}
 .icon-circle.coral {
   background: rgba(250, 148, 140, 0.2);
 }
@@ -361,6 +370,15 @@ onBeforeUnmount(() => {
   font-weight: 500;
   line-height: var(--dm-lh-tight);
   color: var(--dm-text-heading);
+}
+/* 제목보다 작고 옅게. 길면 한 줄에서 잘린다 */
+.row-content {
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--dm-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .row-time {
   font-size: 12px;
