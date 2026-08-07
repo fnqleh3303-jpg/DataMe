@@ -31,6 +31,17 @@ export function updateMyInfo(nickname, imageFile) {
   return api.patchForm('/users/me', form)
 }
 
+/**
+ * 프로필 사진 삭제 — DELETE /users/me/image
+ *
+ * 사진만 지운다 (닉네임 등 나머지 정보는 그대로).
+ * 지우고 나면 getMyInfo 의 userImageUrl 이 비어서 기본 이미지가 보인다.
+ * 원래 사진이 없었어도 서버가 조용히 성공으로 답한다.
+ */
+export function deleteMyImage() {
+  return api.delete('/users/me/image')
+}
+
 /** 회원 탈퇴 — DELETE /users/me */
 export function deleteMe() {
   return api.delete('/users/me')

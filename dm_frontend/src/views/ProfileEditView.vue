@@ -59,7 +59,25 @@ const newImageFile = ref(null)
 // 새로 고른 파일의 미리보기 주소 (안 골랐으면 서버 사진 → 없으면 기본 이미지)
 const previewUrl = ref('')
 
-const avatarSrc = computed(() => previewUrl.value || me.value.userImageUrl || avatarDefault)
+/*
+  저장을 누를 때 서버 사진을 지울지 (DELETE /users/me/image).
+
+  ⚠️ 누르는 즉시 지우지 않는다. 이 화면은 닉네임·비밀번호까지 모두
+     "저장" 을 눌러야 반영되는데, 사진만 바로 사라지면 저장을 누르지 않고
+     나가도 되돌릴 수 없다. 그래서 표시만 해 두고 저장할 때 함께 보낸다.
+  새 사진을 고르는 것과는 동시에 성립하지 않아 한쪽을 켜면 다른 쪽을 끈다.
+*/
+const removeImage = ref(false)
+
+// 서버에 지울 사진이 있는지 (없으면 삭제 버튼을 보여줄 이유가 없다)
+const hasServerImage = computed(() => !!me.value.userImageUrl)
+
+const avatarSrc = computed(() => {
+  if (previewUrl.value) return previewUrl.value
+  // 지우기로 표시했으면 저장 뒤 모습(기본 이미지)을 미리 보여준다
+  if (removeImage.value) return avatarDefault
+  return me.value.userImageUrl || avatarDefault
+})
 
 function onPickImage(event) {
   const file = event.target.files?.[0]
@@ -71,15 +89,31 @@ function onPickImage(event) {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   newImageFile.value = file
   previewUrl.value = URL.createObjectURL(file)
+  // 새로 고른 사진이 있으면 지울 이유가 없다
+  removeImage.value = false
 }
 
-// 시안의 "기본 이미지로 되돌리기" — API 에 초기화가 없어서
-// "새로 고른 사진 취소" (지금 서버에 저장된 사진으로 되돌리기) 로 동작한다
+/** 새로 고른 사진 취소 (지금 서버에 저장된 사진으로 되돌린다) */
 function resetImage() {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   newImageFile.value = null
   previewUrl.value = ''
+  removeImage.value = false
   if (fileInput.value) fileInput.value.value = ''
+}
+
+/** 사진 삭제 표시 / 표시 해제 */
+function toggleRemoveImage() {
+  if (removeImage.value) {
+    removeImage.value = false
+    return
+  }
+  // 고르던 사진이 있으면 비우고 "지우기" 로 바꾼다
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  newImageFile.value = null
+  previewUrl.value = ''
+  if (fileInput.value) fileInput.value.value = ''
+  removeImage.value = true
 }
 
 // ── 닉네임 중복 확인 (auth/nickname-validation 재사용)
@@ -164,6 +198,13 @@ async function save() {
   saving.value = true
   try {
     await userApi.updateMyInfo(nickname, newImageFile.value ?? undefined)
+    /*
+      사진 삭제는 따로 있는 엔드포인트라 저장 뒤에 이어서 보낸다.
+      닉네임 저장이 먼저다 — 그게 실패하면 사진은 그대로 남는 편이 낫다.
+    */
+    if (removeImage.value) {
+      await userApi.deleteMyImage()
+    }
     if (wantsPasswordChange) {
       await authApi.changePassword(currentPassword, newPassword)
     }
@@ -215,6 +256,21 @@ async function save() {
               <button v-if="newImageFile" type="button" class="avatar-reset" @click="resetImage">
                 고른 사진 취소
               </button>
+              <!--
+                서버에 사진이 있을 때만 지울 수 있다.
+                누르면 바로 지우지 않고 표시만 해 두었다가 저장할 때 함께 보낸다.
+              -->
+              <button
+                v-else-if="hasServerImage"
+                type="button"
+                class="avatar-reset"
+                :class="{ marked: removeImage }"
+                @click="toggleRemoveImage"
+              >
+                {{ removeImage ? '삭제 취소' : '사진 삭제' }}
+              </button>
+              <!-- 아직 안 지워졌다는 걸 알려준다 (저장을 안 누르고 나가면 그대로 남는다) -->
+              <span v-if="removeImage" class="avatar-note">저장을 누르면 지워져요</span>
             </div>
             <input
               ref="fileInput"
@@ -414,6 +470,17 @@ async function save() {
 }
 .avatar-reset:hover {
   color: var(--dm-brand-purple);
+}
+/* 지우기로 표시해 둔 상태 — 저장을 눌러야 실제로 지워진다 */
+.avatar-reset.marked {
+  color: var(--dm-red-62);
+  font-weight: 500;
+}
+.avatar-note {
+  font-size: 12px;
+  line-height: var(--dm-lh-tight);
+  color: var(--dm-text-placeholder);
+  white-space: nowrap;
 }
 .file-input {
   display: none;
