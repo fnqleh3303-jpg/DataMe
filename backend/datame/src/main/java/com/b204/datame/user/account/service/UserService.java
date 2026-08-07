@@ -1,10 +1,13 @@
 package com.b204.datame.user.account.service;
 
+import com.b204.datame._util.cleanup.domain.StorageCleanupTaskType;
+import com.b204.datame._util.cleanup.service.StorageCleanupTaskService;
 import com.b204.datame._util.storage.Exception.StorageErrorCode;
 import com.b204.datame._util.storage.Exception.StorageException;
 import com.b204.datame._util.storage.dto.FileUploadResult;
 import com.b204.datame._util.storage.service.StorageFileService;
 import com.b204.datame._util.storage.service.StorageService;
+import com.b204.datame.mirror.repository.MirrorChatRedisRepository;
 import com.b204.datame.persona.repository.PersonaChatRepository;
 import com.b204.datame.user.Exception.UserErrorCode;
 import com.b204.datame.user.Exception.UserException;
@@ -48,6 +51,8 @@ public class UserService {
     private final AccessTokenRevocationService accessTokenRevocationService;
     private final RefreshTokenService refreshTokenService;
     private final PersonaChatRepository personaChatRepository;
+    private final MirrorChatRedisRepository mirrorChatRedisRepository;
+    private final StorageCleanupTaskService storageCleanupTaskService;
 
     @Transactional(readOnly = true)
     public UserInfoResponseDto getUserInfo(Long userId) {
@@ -87,8 +92,10 @@ public class UserService {
 
             FileUploadResult result = storageService.upload(image, "profile-img/");
 
-            registerStorageCleanup(result.getFileKey(), previousFileKey);
-            // cascade로 인한 save() 무용
+            enqueueS3Cleanup(userId, previousFileKey);
+            registerUploadedFileRollbackCleanup(result.getFileKey());
+
+            // 연관관계 매핑으로 인한 save() 무용
             UserImageEntity newImage = UserImageEntity.builder()
                     .imageName(result.getStoredFileName())
                     .imagePath(result.getFileUrl())
@@ -105,10 +112,42 @@ public class UserService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
 
+        List<Long> mirrorChatIds = mirrorChatRedisRepository.findAllChatIdsByUserId(userId);
+        List<Long> personaChatIds = personaChatRepository.findChatIdsByOwnerUserId(userId);
+
         UserImageEntity userImage = user.getUserImageEntity();
-        if (userImage != null) {
-            registerStorageCleanup(null, userImage.getFileKey());
+
+        if (userImage != null && StringUtils.hasText(userImage.getFileKey())) {
+            storageCleanupTaskService.enqueue(
+                    userId,
+                    StorageCleanupTaskType.S3_OBJECT,
+                    userImage.getFileKey()
+            );
         }
+        for (Long mirrorChatId : mirrorChatIds) {
+            storageCleanupTaskService.enqueue(
+                    userId,
+                    StorageCleanupTaskType.MIRROR_CHAT,
+                    mirrorChatId.toString()
+            );
+        }
+        for (Long personaChatId : personaChatIds) {
+            storageCleanupTaskService.enqueue(
+                    userId,
+                    StorageCleanupTaskType.PERSONA_CHAT,
+                    personaChatId.toString()
+            );
+        }
+        storageCleanupTaskService.enqueue(
+                userId,
+                StorageCleanupTaskType.ACCESS_TOKEN_REVOCATION,
+                userId.toString()
+        );
+        storageCleanupTaskService.enqueue(
+                userId,
+                StorageCleanupTaskType.REFRESH_TOKEN_REVOCATION,
+                userId.toString()
+        );
 
         registerTokenRevocation(userId);
         personaChatRepository.clearVisitorByUserId(userId);
@@ -122,9 +161,9 @@ public class UserService {
                 .orElseThrow(() -> new UserException(UserErrorCode.NOT_EXISTS_USER));
         UserImageEntity userImageEntity = user.getUserImageEntity();
 
-        // 이전 file 안전하게 삭제
+        // DB 변경과 같은 트랜잭션에 삭제 작업을 남기고 실제 S3 삭제는 scheduler에 맡긴다.
         if(userImageEntity != null){
-            registerStorageCleanup(null, userImageEntity.getFileKey());
+            enqueueS3Cleanup(userId, userImageEntity.getFileKey());
             user.setUserImageEntity(null);
         }
     }
@@ -252,19 +291,25 @@ public class UserService {
         }
     }
 
-    // 트랜잭션과 저장소 동기화(커밋 성공/실패 시 저장소 상태 동기화)
-    private void registerStorageCleanup(String newFileKey, String previousFileKey) {
+    private void enqueueS3Cleanup(Long userId, String fileKey) {
+        if (!StringUtils.hasText(fileKey)) {
+            return;
+        }
+        storageCleanupTaskService.enqueue(
+                userId,
+                StorageCleanupTaskType.S3_OBJECT,
+                fileKey
+        );
+    }
+
+    // 새 파일 업로드 뒤 DB 트랜잭션이 롤백되면 새 파일만 즉시 보상 삭제한다.
+    private void registerUploadedFileRollbackCleanup(String newFileKey) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             deleteSafely(newFileKey, "트랜잭션 동기화 등록 실패로 새 프로필 이미지 정리");
             throw new IllegalStateException("프로필 이미지 변경에는 활성 트랜잭션이 필요합니다.");
         }
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                deleteSafely(previousFileKey, "이전 프로필 이미지 정리");
-            }
-
             @Override
             public void afterCompletion(int status) {
                 if (status != TransactionSynchronization.STATUS_COMMITTED) {
@@ -282,10 +327,28 @@ public class UserService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                accessTokenRevocationService.revokeAllByUserId(userId);
-                refreshTokenService.revokeAllByUserId(userId);
+                revokeAccessTokensSafely(userId);
+                revokeRefreshTokensSafely(userId);
             }
         });
+    }
+
+    private void revokeAccessTokensSafely(Long userId) {
+        try {
+            accessTokenRevocationService.revokeAllByUserId(userId);
+        } catch (RuntimeException exception) {
+            log.error("Access token 즉시 폐기에 실패했습니다. cleanup scheduler가 재시도합니다. userId={}",
+                    userId, exception);
+        }
+    }
+
+    private void revokeRefreshTokensSafely(Long userId) {
+        try {
+            refreshTokenService.revokeAllByUserId(userId);
+        } catch (RuntimeException exception) {
+            log.error("Refresh token 즉시 폐기에 실패했습니다. cleanup scheduler가 재시도합니다. userId={}",
+                    userId, exception);
+        }
     }
 
     private void deleteSafely(String fileKey, String operation) {

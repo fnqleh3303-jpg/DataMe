@@ -2,7 +2,11 @@ package com.b204.datame.analysis.repository;
 
 import com.b204.datame.analysis.domain.AnalysisJobEntity;
 import com.b204.datame.analysis.domain.JobStatus;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -24,5 +28,35 @@ public interface AnalysisJobRepository extends JpaRepository<AnalysisJobEntity, 
     List<AnalysisJobEntity> findAllByStatusInAndUpdatedAtBefore(
             Collection<JobStatus> statuses,
             LocalDateTime threshold
+    );
+
+    @Query("""
+            SELECT job.id
+            FROM AnalysisJobEntity job
+            WHERE (job.status = :completedStatus AND job.updatedAt < :completedCutoff)
+               OR (job.status = :failedStatus AND job.updatedAt < :failedCutoff)
+            ORDER BY job.updatedAt ASC, job.id ASC
+            """)
+    List<Long> findCleanupTargetIds(
+            @Param("completedStatus") JobStatus completedStatus,
+            @Param("completedCutoff") LocalDateTime completedCutoff,
+            @Param("failedStatus") JobStatus failedStatus,
+            @Param("failedCutoff") LocalDateTime failedCutoff,
+            Pageable pageable
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            DELETE FROM AnalysisJobEntity job
+            WHERE job.id IN :ids
+              AND ((job.status = :completedStatus AND job.updatedAt < :completedCutoff)
+                OR (job.status = :failedStatus AND job.updatedAt < :failedCutoff))
+            """)
+    int deleteCleanupTargets(
+            @Param("ids") Collection<Long> ids,
+            @Param("completedStatus") JobStatus completedStatus,
+            @Param("completedCutoff") LocalDateTime completedCutoff,
+            @Param("failedStatus") JobStatus failedStatus,
+            @Param("failedCutoff") LocalDateTime failedCutoff
     );
 }

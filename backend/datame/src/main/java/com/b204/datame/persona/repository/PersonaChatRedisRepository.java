@@ -126,6 +126,23 @@ public class PersonaChatRedisRepository {
                     Long.class
             );
 
+    /** 채팅별 멱등성 키를 포함한 Persona 채팅 데이터를 원자적으로 삭제한다. */
+    private static final DefaultRedisScript<Long> DELETE_CHAT_SCRIPT =
+            new DefaultRedisScript<>(
+                    """
+                    local indexType = redis.call('TYPE', KEYS[4]).ok
+                    if indexType ~= 'none' and indexType ~= 'set' then return -1 end
+
+                    local idempotencyKeys = redis.call('SMEMBERS', KEYS[4])
+                    for _, idempotencyKey in ipairs(idempotencyKeys) do
+                        redis.call('DEL', idempotencyKey)
+                    end
+
+                    return redis.call('DEL', KEYS[1], KEYS[2], KEYS[3], KEYS[4])
+                    """,
+                    Long.class
+            );
+
     private final StringRedisTemplate redisTemplate;
     private final PersonaRedisProperties properties;
 
@@ -221,6 +238,29 @@ public class PersonaChatRedisRepository {
                 Long.toString(userMessageId)
         );
         return result != null && result == 1L;
+    }
+
+    /**
+     * Persona 채팅의 메시지, 메시지 ID 인덱스, 활성 lease와 멱등성 키를 모두 삭제한다.
+     * 이미 삭제된 채팅에 다시 호출해도 성공한다.
+     */
+    public void deleteChat(long personaChatId) {
+        Long result = redisTemplate.execute(
+                DELETE_CHAT_SCRIPT,
+                List.of(
+                        PersonaRedisKeys.chatMessages(personaChatId),
+                        PersonaRedisKeys.chatMessageIds(personaChatId),
+                        PersonaRedisKeys.activeUserMessage(personaChatId),
+                        PersonaRedisKeys.chatIdempotencyKeys(personaChatId)
+                )
+        );
+
+        if (result == null) {
+            throw new IllegalStateException("Redis에서 Persona 채팅 삭제 결과를 반환하지 않았습니다.");
+        }
+        if (result < 0) {
+            throw new IllegalStateException("Persona 채팅 멱등성 인덱스 자료형이 올바르지 않습니다.");
+        }
     }
 
     /**

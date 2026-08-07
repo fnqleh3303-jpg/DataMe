@@ -289,6 +289,34 @@ public class MirrorChatRedisRepository {
         return findOwnedBy(mirrorChatId, userId).isPresent();
     }
 
+    /** 회원 탈퇴 cleanup task 등록에 필요한 사용자의 전체 채팅 ID를 조회한다. */
+    public List<Long> findAllChatIdsByUserId(long userId) {
+        if (userId <= 0) {
+            throw new IllegalArgumentException("userId는 양수여야 합니다.");
+        }
+
+        Set<String> chatIds = redisTemplate.opsForZSet()
+                .reverseRange(MirrorRedisKeys.userChats(userId), 0, -1);
+        if (chatIds == null || chatIds.isEmpty()) {
+            return List.of();
+        }
+
+        return chatIds.stream()
+                .map(value -> parseLong(value, "mirrorChatId"))
+                .toList();
+    }
+
+    /** 메타데이터가 이미 사라진 채팅의 사용자별 인덱스를 멱등하게 정리한다. */
+    public void removeFromUserIndex(long userId, long mirrorChatId) {
+        if (userId <= 0 || mirrorChatId <= 0) {
+            throw new IllegalArgumentException("userId와 mirrorChatId는 양수여야 합니다.");
+        }
+        redisTemplate.opsForZSet().remove(
+                MirrorRedisKeys.userChats(userId),
+                Long.toString(mirrorChatId)
+        );
+    }
+
     public List<MirrorChatSummary> findRecentByUserId(long userId, long offset, int limit) {
         validatePage(offset, limit, MAX_PAGE_SIZE);
 

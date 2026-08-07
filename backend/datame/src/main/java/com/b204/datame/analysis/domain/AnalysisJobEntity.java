@@ -16,7 +16,13 @@ import java.time.LocalDateTime;
  * 평문은 어느 컬럼에도 저장하지 않으며 복호화는 FastAPI 워커만 수행한다.
  */
 @Entity
-@Table(name = "analysis_job")
+@Table(
+        name = "analysis_job",
+        indexes = @Index(
+                name = "idx_analysis_job_cleanup",
+                columnList = "status, updated_at, job_id"
+        )
+)
 @Getter
 @RequiredArgsConstructor
 public class AnalysisJobEntity {

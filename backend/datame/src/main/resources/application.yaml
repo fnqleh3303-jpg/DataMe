@@ -57,6 +57,10 @@ spring:
             user-name-attribute: id
 
 datame:
+  cleanup:
+    scheduler:
+      fixed-delay: ${STORAGE_CLEANUP_FIXED_DELAY:PT10S}
+      batch-size: ${STORAGE_CLEANUP_BATCH_SIZE:100}
   auth:
     jwt:
       issuer: ${JWT_ISSUER}
@@ -77,6 +81,11 @@ datame:
   analysis:
     # 이 시간 동안 상태 콜백이 없으면 배치가 FAILED 로 만든다
     job-timeout: PT15M
+    cleanup:
+      fixed-delay: ${ANALYSIS_CLEANUP_FIXED_DELAY:PT10M}
+      batch-size: ${ANALYSIS_CLEANUP_BATCH_SIZE:500}
+      completed-retention: ${ANALYSIS_COMPLETED_RETENTION:P7D}
+      failed-retention: ${ANALYSIS_FAILED_RETENTION:P7D}
   mirror:
     redis:
       # 활성 생성 작업은 갱신 가능한 임대이며 오래된 워커는 잠금을 자동으로 잃는다.
