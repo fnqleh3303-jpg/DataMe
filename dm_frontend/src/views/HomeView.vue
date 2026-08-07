@@ -441,7 +441,7 @@ onMounted(async () => {
     <div class="column">
       <!-- ── 인사 (이름 + @닉네임 + 완성도 미니 게이지) ── -->
       <header class="greet">
-        <ProfileAvatar :size="56" :src="me.userImageUrl" ring />
+        <ProfileAvatar :size="56" :src="me.userImageUrl" />
         <div class="greet-text">
           <h1 class="hello">{{ displayName }} 님, 안녕하세요</h1>
           <p v-if="me.nickname" class="handle">@{{ me.nickname }}</p>
@@ -535,7 +535,9 @@ onMounted(async () => {
                   <span class="convo-avatar" :class="item.tone">{{ item.initial }}</span>
                   <span class="convo-body">
                     <span class="convo-title">{{ item.title }}</span>
-                    <span class="convo-meta">{{ item.who }}{{ item.time ? ` · ${item.time}` : '' }}</span>
+                    <span class="convo-meta"
+                      >{{ item.who }}{{ item.time ? ` · ${item.time}` : '' }}</span
+                    >
                   </span>
                 </RouterLink>
               </li>
@@ -616,9 +618,7 @@ onMounted(async () => {
                 </RouterLink>
               </li>
             </ul>
-            <p v-else class="empty">
-              팔로우한 친구가 프로필을 갱신하면 여기에 알려드려요.
-            </p>
+            <p v-else class="empty">팔로우한 친구가 프로필을 갱신하면 여기에 알려드려요.</p>
           </HomeCard>
         </aside>
       </div>

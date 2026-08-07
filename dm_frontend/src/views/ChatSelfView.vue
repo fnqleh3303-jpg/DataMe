@@ -301,7 +301,7 @@ async function confirmDelete() {
         <div v-if="messages.length === 0" class="empty-col">
           <!-- 내 프로필 사진이 AI 처럼 신나서 둠칫둠칫 -->
           <div class="groove">
-            <ProfileAvatar :size="64" :src="userImage" ring />
+            <ProfileAvatar :size="64" :src="userImage" />
           </div>
           <h1 class="empty-title">나를 닮은 AI와 대화해요</h1>
           <p class="empty-sub">내 대화 데이터를 기반으로 나에 대해 이야기해요.</p>
