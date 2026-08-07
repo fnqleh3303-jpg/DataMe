@@ -34,8 +34,6 @@ defineProps({
   // 박스 안 관계 버튼 [{ key, label }] — 비우면 버튼을 그리지 않는다
   views: { type: Array, default: () => [] },
   activeView: { type: String, default: '' },
-  // 맨 아래 고지문
-  disclaimer: { type: Boolean, default: true },
 })
 
 defineEmits(['update:activeView'])
@@ -109,10 +107,6 @@ defineEmits(['update:activeView'])
     </div>
 
     <slot name="footer" />
-
-    <p v-if="disclaimer" class="disclaimer">
-      실제 인물이 아닌 대화 데이터를 기반으로 만든 AI 프로필입니다.
-    </p>
   </section>
 </template>
 
@@ -330,12 +324,6 @@ defineEmits(['update:activeView'])
   line-height: var(--dm-lh-tight);
   color: var(--dm-brand-purple);
   text-align: right;
-}
-
-.disclaimer {
-  font-size: 12px;
-  line-height: var(--dm-lh-tight);
-  color: var(--dm-text-placeholder);
 }
 
 @media (prefers-reduced-motion: reduce) {

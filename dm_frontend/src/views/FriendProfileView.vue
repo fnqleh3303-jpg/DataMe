@@ -27,6 +27,7 @@
               글 "유머로 마음을 여는 공감형"(흰 글자), "✦ AI 한마디", "● 대표 성향",
                  "◎ 대화 속 역할", "● 4개 공개 중", "공개 대화 보기",
                  "실제 인물이 아닌 대화 데이터를 기반으로 만든 AI 프로필입니다."
+                 ↑ 맨 아래 고지문은 시안에는 있었으나 화면에서 뺐다 (FriendProfileCard)
               색 AI Card #111111(어두운 카드) / Traits·Spectrum #f6f6f6 /
                  Track #dddddd + Bar #111111(90%) / Chip #f3f3f3 / Seg·SegTab #f2f2f2 /
                  배지 친구 #eef7f0·#39724a, 연인 #fde9f0·#9d3b63
