@@ -128,6 +128,15 @@ public interface PersonaChatRepository extends JpaRepository<PersonaChat, Long> 
             @Param("userId") Long userId
     );
 
+    /** 회원 삭제 전에 Redis cleanup 대상으로 보존할 소유 채팅 ID를 조회한다. */
+    @Query("""
+            select distinct personaChat.personaChatId
+            from PersonaChat personaChat
+            where personaChat.owner.userId = :userId
+            order by personaChat.personaChatId
+            """)
+    List<Long> findChatIdsByOwnerUserId(@Param("userId") Long userId);
+
     @Modifying
     @Query("""
             update PersonaChat personaChat
