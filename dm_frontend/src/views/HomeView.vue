@@ -317,14 +317,27 @@ async function loadFriendFeed() {
 /*
   ── 친구 프로필 갱신 ─────────────────────────
   GET /users/profile-update-log?limit=N — 내가 팔로우하는 사람들의 갱신 기록.
-  문장(log)은 서버가 만들어 주므로 그대로 쓴다.
   줄을 누르면 그 사람의 공개 프로필(/friends/{userId})로 간다.
+
+  문장(log)은 서버가 만들어 주는데, 관계 자리에 코드가 영문으로 들어 있다.
+    "민서 님이 (friend) 관계가 갱신됐어요."
+  화면에서는 다른 곳과 같은 우리말 이름으로 바꿔 보여준다 (친구 · 연인 …).
 */
 const SHOWN_UPDATES = 6
 const UPDATE_TONES = ['violet', 'mint', 'coral']
 
 const friendUpdates = ref([])
 const updateLoading = ref(true)
+
+// 문장 속 관계 코드를 우리말로 (괄호 모양이 {} 로 와도 () 로 맞춘다)
+function withKoreanRelation(text = '') {
+  return text
+    .replace(/[[{]([A-Za-z]+)[\]}]/g, '($1)')
+    .replace(
+      /\b(overall|friend|romantic|family|colleague|other)s?\b/gi,
+      (match, code) => RELATION_VIEW[code.toLowerCase()]?.name ?? match,
+    )
+}
 
 async function loadUpdateLog() {
   let logs
@@ -345,8 +358,8 @@ async function loadUpdateLog() {
       friendId: item.userId,
       initial: name.trim().charAt(0),
       tone: UPDATE_TONES[Number(item.profileUpdateLogId) % UPDATE_TONES.length],
-      // 서버가 만들어 준 문장 ("○○ 님이 새 관계(연인)를 채웠어요.")
-      text: item.log,
+      // 서버 문장의 관계 코드만 우리말로 바꿔 쓴다 ("○○ 님이 새 관계(연인)를 채웠어요.")
+      text: withKoreanRelation(item.log),
       time: at ? formatRelative(at) : '',
     }
   })
