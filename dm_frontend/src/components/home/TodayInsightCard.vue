@@ -15,6 +15,7 @@
 <script setup>
 import { computed } from 'vue'
 import HomeCard from '@/components/home/HomeCard.vue'
+import { subjectParticle } from '@/utils/korean'
 
 const props = defineProps({
   /*
@@ -48,8 +49,14 @@ const to = computed(() => (picked.value ? `/spectrum?relation=${picked.value.rel
 
     <div v-else-if="picked" class="split">
       <!-- 왼쪽: 문장 -->
+      <!--
+        지표 이름은 받침이 있는 것과 없는 것이 섞여 있다.
+          "관계 안정성이" · "공감 반응이"   (받침 O)
+          "성향 에너지가" · "답장 속도가"   (받침 X)
+        그래서 조사를 글자에 맞춰 붙인다. (에게는 은 받침과 무관해 그대로 둔다)
+      -->
       <p class="sentence">
-        {{ picked.relationName }}에게는 {{ picked.label }}이<br />
+        {{ picked.relationName }}에게는 {{ picked.label }}{{ subjectParticle(picked.label) }}<br />
         <em>{{ gap }}점</em> {{ higher ? '더 높아요' : '더 낮아요' }}
       </p>
 

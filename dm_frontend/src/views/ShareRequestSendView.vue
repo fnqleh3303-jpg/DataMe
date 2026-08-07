@@ -28,6 +28,7 @@ import { createPublicRequest } from '@/api/publicRequest'
 import { getPublicProfile } from '@/api/profileShare'
 import { getMyInfo } from '@/api/user'
 import { useToastStore } from '@/stores/toast'
+import { subjectParticle } from '@/utils/korean'
 
 const route = useRoute()
 const router = useRouter()
@@ -143,9 +144,7 @@ function tapMessage(i) {
     msgEnd.value = i
   }
 }
-const msgCount = computed(() =>
-  messages.value.length ? msgEnd.value - msgStart.value + 1 : 0,
-)
+const msgCount = computed(() => (messages.value.length ? msgEnd.value - msgStart.value + 1 : 0))
 
 // ── 기간으로 선택 (날짜별 대화량 — 시안 245:1190 비율의 더미)
 const days = [
@@ -466,7 +465,9 @@ async function send() {
 
       <!-- 안내 (245:1076) -->
       <div class="note">
-        {{ friendTitle }}이 요청을 승인해야 실제로 공개돼요. 승인 전까지는 나에게만 보여요.
+        <!-- "민주님이" / "익명 방문자가" — 뒤에 오는 말에 맞춰 조사를 붙인다 -->
+        {{ friendTitle }}{{ subjectParticle(friendTitle) }} 요청을 승인해야 실제로 공개돼요. 승인
+        전까지는 나에게만 보여요.
       </div>
     </div>
 
