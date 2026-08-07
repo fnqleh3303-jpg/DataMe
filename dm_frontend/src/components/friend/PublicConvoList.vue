@@ -85,7 +85,7 @@ watch(
 
     <!-- 누르면 8-4. 공개 대화 상세가 가운데 모달로 뜬다 (페이지는 그대로) -->
     <ul v-else-if="convos.length" class="items">
-      <li v-for="convo in convos" :key="convo.id" class="row-wrap">
+      <li v-for="convo in convos" :key="convo.id" class="row-wrap" :class="{ deletable }">
         <button
           type="button"
           class="item"
@@ -263,11 +263,25 @@ watch(
   flex-direction: column;
   gap: 4px;
 }
+/*
+  제목과 시각을 붙여 놓는다.
+
+  ⚠️ 예전에는 space-between 이라 시각이 줄 맨 오른쪽으로 밀렸는데,
+     그 자리가 카드 오른쪽 위의 공개 내리기(✕) 버튼과 정확히 겹쳤다.
+     시각을 제목 바로 옆에 두면 오른쪽 위가 비어 ✕ 와 부딪히지 않는다.
+*/
 .row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 8px;
+}
+/*
+  ✕ 가 뜨는 목록에서는 긴 제목·시각이 그 밑으로 파고들지 않게 자리를 비워 둔다.
+  ✕ 는 22px 이고 카드 오른쪽에서 10px 떨어져 있어, 카드 안쪽 여백(14px)을
+  감안하면 이 줄을 18px 만큼 침범한다. 30px 을 비워 12px 이 남게 뒀다.
+*/
+.row-wrap.deletable .row {
+  padding-right: 30px;
 }
 .item-title {
   min-width: 0;
