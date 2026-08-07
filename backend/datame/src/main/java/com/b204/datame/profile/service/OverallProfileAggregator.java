@@ -43,7 +43,7 @@ public class OverallProfileAggregator {
     // ProfileCommandService.DEFAULT_PUBLIC(=false) 정책의 의도적 예외로,
     // 관계별 프로필은 그대로 비공개로 남고 '전체'만 처음부터 열려 있다.
     private static final boolean OVERALL_DEFAULT_PUBLIC = true;
-
+    private static final int NEUTRAL_SCORE = 50;
     private final ProfileRepository profileRepository;
     private final WordCountRepository wordCountRepository;
     private final RelationTypeRepository relationTypeRepository;
@@ -108,11 +108,11 @@ public class OverallProfileAggregator {
                 // 평균이 아니라 평균 애착 점수로 다시 계산한다.
                 .stableRelationship(
                         stableRelationshipCalculator.calculate(avgSecure, avgAnxious, avgAvoidant))
-                .preferenceEnergy(average(targets, ProfileEntity::getPreferenceEnergy))
-                .reaction(average(targets, ProfileEntity::getReaction))
-                .replySpeed(average(targets, ProfileEntity::getReplySpeed))
-                .participationRate(average(targets, ProfileEntity::getParticipationRate))
-                .expression(average(targets, ProfileEntity::getExpression))
+                .preferenceEnergy(averageNonNeutral(targets, ProfileEntity::getPreferenceEnergy))
+                .reaction(averageNonNeutral(targets, ProfileEntity::getReaction))
+                .replySpeed(averageNonNeutral(targets, ProfileEntity::getReplySpeed))
+                .participationRate(averageNonNeutral(targets, ProfileEntity::getParticipationRate))
+                .expression(averageNonNeutral(targets, ProfileEntity::getExpression))
                 .isPublic(OVERALL_DEFAULT_PUBLIC)
                 .build();
 
@@ -144,6 +144,21 @@ public class OverallProfileAggregator {
     private int average(List<ProfileEntity> targets, ToIntFunction<ProfileEntity> field) {
         double sum = targets.stream().mapToInt(field).sum();
         return (int) Math.round(sum / targets.size());
+    }
+    // 5축 평균이 정확히 50이면 대표 유형을 정할 수 없다.
+    // AI 계약(NonNeutralScore)과 읽기 검증(validateBinaryScore)이 모두 50을 금지하므로
+    // 파생 값인 종합 프로필도 같은 계약을 지켜야 한다.
+    // 원본 값이 기울어진 쪽으로 1점 밀고, 반반이면 51로 둔다.
+    private int averageNonNeutral(List<ProfileEntity> targets, ToIntFunction<ProfileEntity> field) {
+        int value = average(targets, field);
+        if (value != NEUTRAL_SCORE) {
+            return value;
+        }
+
+        long above = targets.stream().mapToInt(field).filter(score -> score > NEUTRAL_SCORE).count();
+        long below = targets.stream().mapToInt(field).filter(score -> score < NEUTRAL_SCORE).count();
+
+        return above >= below ? NEUTRAL_SCORE + 1 : NEUTRAL_SCORE - 1;
     }
 
     // word_count는 (profile_id, word)가 UNIQUE다.
