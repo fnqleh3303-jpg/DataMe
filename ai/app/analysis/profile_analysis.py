@@ -42,12 +42,16 @@ class SegmentObservation(StrictModel):
 
     점수를 매기지 않고 서술만 남긴다. 부분만 보고 매긴 점수를 평균 내면
     구간마다 다른 기준이 섞여 종합 결과가 흐려지기 때문이다.
+
+    문자열 길이는 제약하지 않는다. 길이 제한의 목적은 종합 프롬프트가
+    길어지지 않게 하는 것이라, 파싱 단계에서 실패시키는 대신
+    _format_observations 에서 절삭한다.
     """
 
-    topic: str = Field(max_length=_OBSERVATION_MAX)
-    tone: str = Field(max_length=_OBSERVATION_MAX)
-    emotion: str = Field(max_length=_OBSERVATION_MAX)
-    relationship: str = Field(max_length=_OBSERVATION_MAX)
+    topic: str
+    tone: str
+    emotion: str
+    relationship: str
     facts: list[str] = Field(default_factory=list)
 
 
@@ -156,8 +160,8 @@ _MAP_INSTRUCTIONS: Final = """\
 - facts: 대화에서 드러난 화자 "나"에 관한 사실. 최대 8개
 
 규칙:
-- 점수를 매기지 말고 관찰한 사실만 서술한다
-- 각 항목은 200자 이내 한국어로 쓴다
+- 각 항목은 200자 이내 한국어로 쓴다 
+- 점수를 매기지 말고 관찰한 사실만 서술한다 
 - 근거가 부족하면 단정하지 말고 "판단하기 어렵다"고 쓴다
 - 반드시 JSON 형식으로만 답한다
 - facts 는 다음 기준으로 뽑는다
@@ -278,10 +282,10 @@ def _format_observations(observations: list[SegmentObservation]) -> str:
         facts = "\n".join(f"  - {fact}" for fact in item.facts) or "  - 없음"
         blocks.append(
             f"[구간 {index}]\n"
-            f"주제: {item.topic}\n"
-            f"말투: {item.tone}\n"
-            f"감정: {item.emotion}\n"
-            f"관계: {item.relationship}\n"
+            f"주제: {_truncate(item.topic, _OBSERVATION_MAX)}\n"
+            f"말투: {_truncate(item.tone, _OBSERVATION_MAX)}\n"
+            f"감정: {_truncate(item.emotion, _OBSERVATION_MAX)}\n"
+            f"관계: {_truncate(item.relationship, _OBSERVATION_MAX)}\n"
             f"사실:\n{facts}"
         )
 

@@ -51,6 +51,21 @@ def translate_error(error: Exception) -> AIServiceError:
         return ProviderTimeoutError()
     return ProviderError()
 
+def _diagnose(response: types.GenerateContentResponse) -> str:
+    """검증 실패 원인 추적용 요약.
+
+    thoughts_token_count 가 크고 finish_reason 이 MAX_TOKENS 면
+    thinking 이 출력 예산을 잠식한 것이다.
+    """
+    candidate = (response.candidates or [None])[0]
+    usage = response.usage_metadata
+
+    return (
+        f"finish_reason={getattr(candidate, 'finish_reason', None)}, "
+        f"prompt_tokens={getattr(usage, 'prompt_token_count', None)}, "
+        f"thoughts_tokens={getattr(usage, 'thoughts_token_count', None)}, "
+        f"output_tokens={getattr(usage, 'candidates_token_count', None)}"
+    )
 
 class GeminiProvider(LLMProvider):
     """Gemini 기반 구현체.
@@ -103,27 +118,41 @@ class GeminiProvider(LLMProvider):
             response_mime_type="application/json",
             temperature=temperature,
             max_output_tokens=4096,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
         )
 
-        async def _call() -> str | None:
+        async def _call() -> types.GenerateContentResponse:
             try:
-                response = await self._client.aio.models.generate_content(
+                return await self._client.aio.models.generate_content(
                     model=self._model, contents=user_content, config=config
                 )
             except Exception as e:
                 raise translate_error(e) from e
-            return response.text
 
-        content = await call_with_retry(
+        response = await call_with_retry(
             _call, max_retries=self._max_retries, base_delay=self._base_delay
         )
+        content = response.text
 
         if not content:
+            logger.warning(
+                "빈 응답을 받았습니다: model=%s, schema=%s, %s",
+                self._model,
+                output_model.__name__,
+                _diagnose(response),
+            )
             raise OutputContractError()
 
         try:
             return output_model.model_validate_json(content)
         except ValidationError as e:
+            logger.warning(
+                "구조화 응답 검증에 실패했습니다: model=%s, schema=%s, %s, errors=%s",
+                self._model,
+                output_model.__name__,
+                _diagnose(response),
+                e.errors(include_url=False),
+            )
             raise OutputContractError() from e
 
     async def stream_text(
