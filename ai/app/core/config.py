@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     openai_base_url: str | None = None
     gemini_base_url: str | None = None
 
-    gemini_model: str = "gemini-2.5-flash-lite"
-    openai_model: str = "gpt-4o-mini"
+    gemini_model: str = "gemini-2.5-flash"
+    openai_model: str = "gpt-5.4-mini"
     provider_max_retries: int = Field(default=2, ge=0, le=5)
     provider_retry_base_delay: float = Field(default=1.0, gt=0, le=10)
 
