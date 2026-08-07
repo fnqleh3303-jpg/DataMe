@@ -233,6 +233,8 @@ public class ProfileDetailService {
     /**
      * 스펙트럼 조회와 관계 비교가 같은 애착 최고점 판정 규칙을 공유하도록 분리합니다.
      */
+    // 애착 최고점이 동률일 수 있다. AI 계약에도 종합 집계에도 동률 방지가 없어서
+    // 예외로 막으면 프로필 화면 전체가 500이 된다. 순서를 고정해 대표 유형을 정한다.
     private ConversationStyleTag resolveDominantAttachmentTag(AttachmentScoreEntity attachment) {
         int avoidant = attachment.getAvoidantAttachment();
         int anxious = attachment.getAnxiousAttachment();
@@ -243,18 +245,13 @@ public class ProfileDetailService {
         validateRange(secure);
 
         int maximum = Math.max(avoidant, Math.max(anxious, secure));
-        int maximumCount = (avoidant == maximum ? 1 : 0)
-                + (anxious == maximum ? 1 : 0)
-                + (secure == maximum ? 1 : 0);
-        if (maximumCount != 1) {
-            throw invalidDetail();
-        }
 
-        return avoidant == maximum
-                ? ConversationStyleTag.AVOIDANT
-                : anxious == maximum
+        if (secure == maximum) {
+            return ConversationStyleTag.SECURE;
+        }
+        return anxious == maximum
                 ? ConversationStyleTag.ANXIOUS
-                : ConversationStyleTag.SECURE;
+                : ConversationStyleTag.AVOIDANT;
     }
 
     private MetricResponse binaryMetric(
