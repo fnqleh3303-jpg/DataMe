@@ -69,6 +69,14 @@ class Settings(BaseSettings):
     # 분석 워커
     worker_enabled: bool = False
 
+    # 빵집 후기 크롤러 (app/crawler). 켜면 lifespan 에서 주기 실행 태스크가 뜬다
+    crawler_enabled: bool = False
+    crawler_interval_hours: int = Field(default=168, gt=0)  # 기본 주 1회
+    crawler_data_dir: str = "data/crawler"  # 체크포인트가 남으므로 볼륨이어야 한다
+    crawler_max_posts: int = Field(default=24, gt=0)  # 빵집당 크롤링 글 수 상한
+    crawler_snowball: int = Field(default=6, ge=0)  # 메뉴명 되먹임 검색어 수 (0=끔)
+    crawler_skip_images: bool = False  # 비전(이미지) 정제 생략 여부
+
     # 분석 llm
     analysis_chunk_size: int = Field(default=300, gt=0)
     analysis_max_chunks: int = Field(default=8, gt=0, le=50)
